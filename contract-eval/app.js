@@ -12,21 +12,29 @@ const CUR={
     lo:[-1.65,-1.31,-.69,-.52,-.35,-.24,0,-.14,-.37,-.53,-.65,-1.26,-1.68,-1.99,-2.41,-2.72,-3.56,-4.25,-4.89,-5.62,-5.78],
     hi:[-.38,-.53,-.26,-.18,0,-.01,0,.10,-.10,-.21,-.35,-.92,-1.24,-1.63,-2.02,-2.18,-2.88,-3.50,-4.04,-4.46,-4.46],
     inj:[[30,.10],[33,.13],[35,.18],[37,.22],[40,.26]]}};
+// relievers: the starters' per-inning curve and its band at 65 IP (relievers per 65 IP, starters per 180)
+CUR.rp={L:CUR.sp.L.map(v=>v*65/180),lo:CUR.sp.lo.map(v=>v*65/180),hi:CUR.sp.hi.map(v=>v*65/180)};
+// what differs by role: the market's price per projected win (relievers' 1.57x, fit to 2021-25 free
+// agents with the curve's shape held) and the simulation's noise (relievers' season-to-season swings in
+// wins are about half a starter's, 2006-26)
+const PM={sp:1,h:1,rp:1.57},NS={sp:1,h:1,rp:.52};
 const PA=2.47,PB=3.33,PC=3,I0=1.065,G=1.03,D=1/1.05,N=20000;
 const $=id=>document.getElementById(id);
 const interp=(x,pts)=>{if(x<=pts[0][0])return pts[0][1];for(let i=1;i<pts.length;i++)if(x<=pts[i][0]){const[a,b]=pts[i-1],[c,d]=pts[i];return b+(d-b)*(x-a)/(c-a)}return pts[pts.length-1][1]};
 function at(arr,age){if(age<=20)return arr[0];if(age<=40)return arr[age-20];const s=arr[20]-arr[19];return arr[20]+s*(age-40)}
-const price=w=>PA+PB*Math.min(Math.max(w,0),PC);
+const price=w=>(PA+PB*Math.min(Math.max(w,0),PC))*PM[role];
 function rng(seed){let a=seed>>>0;return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
 let role='sp';
 // playing-time retention (share of base-age playing time delivered k years later; 0 if out of the majors)
 const RET={sp:{26:[.90,.85,.80,.71,.63,.52,.40,.37],28:[.85,.74,.68,.60,.50,.41,.32,.26],30:[.87,.74,.58,.55,.42,.35,.21,.17],32:[.76,.73,.55,.44,.30,.22,.17,.13],34:[.77,.59,.39,.24,.19,.12,.08,.05]},
- h:{26:[.97,.93,.88,.83,.80,.69,.61,.50],28:[.93,.88,.83,.71,.59,.50,.39,.30],30:[.93,.82,.70,.57,.45,.34,.23,.14],32:[.87,.72,.57,.43,.31,.20,.13,.09],34:[.80,.64,.46,.28,.20,.14,.06,.03]}};
+ h:{26:[.97,.93,.88,.83,.80,.69,.61,.50],28:[.93,.88,.83,.71,.59,.50,.39,.30],30:[.93,.82,.70,.57,.45,.34,.23,.14],32:[.87,.72,.57,.43,.31,.20,.13,.09],34:[.80,.64,.46,.28,.20,.14,.06,.03]},
+ // relievers with 50+ IP in relief at the base age and 40+ the year before, 1990-2017 (MLB Stats API innings)
+ rp:{26:[.89,.78,.68,.57,.48,.38,.34,.27],28:[.81,.69,.58,.49,.40,.30,.22,.19],30:[.76,.61,.50,.43,.28,.22,.16,.12],32:[.78,.61,.42,.34,.23,.16,.09,.06],34:[.71,.59,.44,.32,.21,.13,.09,.07]}};
 function retRow(age){const T=RET[role],a=Math.min(34,Math.max(26,age));if(T[a])return T[a];const l=T[a-1],u=T[a+1];return l.map((v,i)=>(v+u[i])/2)}
 function retention(age,k){if(k===0)return 1;const r=retRow(age);if(k<=8)return r[k-1];const g=r[6]>0?Math.min(1,r[7]/r[6]):.5;return r[7]*g**(k-8)}
 const Phi=x=>{const t=1/(1+.2316419*Math.abs(x)),d=.3989423*Math.exp(-x*x/2),p=d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));return x>0?1-p:p};
 function compute(age,yrs,aav,w1){
- const c=CUR[role],R=rng(12345),nrm=()=>{let u=0;while(!u)u=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*R())};
+ const c=CUR[role],ns=NS[role],R=rng(12345),nrm=()=>{let u=0;while(!u)u=R();return Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*R())};
  const ages=[...Array(yrs)].map((_,t)=>age+t);
  const rate=ages.map(a=>w1+at(c.L,a)-at(c.L,age));                    // step 2: age the rate (fixed-win curve)
  const hw=a=>(at(c.hi,a)-at(c.lo,a))/2, csd=ages.map(a=>Math.sqrt(Math.max(hw(a)**2-hw(age)**2,0))/1.645);
@@ -34,10 +42,10 @@ function compute(age,yrs,aav,w1){
  let Sprev=1;const S=ret.map(r=>{Sprev=Math.min(Sprev,r**.7);return Sprev}), M=ret.map((r,k)=>S[k]>0?r/S[k]:0);
  const PINJ=.2,HN=(1-PINJ)+PINJ*.45,RHO=.4;
  const sims=ages.map(()=>new Float64Array(N)), disc=new Float64Array(N);
- for(let i=0;i<N;i++){const z=nrm(),e0=nrm();let walk=e0*.6,dw=0;
+ for(let i=0;i<N;i++){const z=nrm(),e0=nrm();let walk=e0*.6*ns,dw=0;
   const U=Phi(-RHO*e0+Math.sqrt(1-RHO*RHO)*nrm());                    // weaker-than-projected players leave sooner
-  for(let t=0;t<yrs;t++){if(t>0)walk+=nrm()*.5;let w=0;
-   if(U<S[t]){const share=(R()<PINJ?.1+.7*R():1)/HN*M[t];w=(rate[t]+z*csd[t]+walk)*share+nrm()*.8*Math.sqrt(Math.min(share,1));if(w<-.5)w=-.5}
+  for(let t=0;t<yrs;t++){if(t>0)walk+=nrm()*.5*ns;let w=0;
+   if(U<S[t]){const share=(R()<PINJ?.1+.7*R():1)/HN*M[t];w=(rate[t]+z*csd[t]+walk)*share+nrm()*.8*ns*Math.sqrt(Math.min(share,1));if(w<-.5)w=-.5}
    sims[t][i]=w;dw+=w*D**t}disc[i]=dw}
  const q=(arr,p)=>{const s=Float64Array.from(arr).sort();return s[Math.floor(p*(s.length-1))]};
  const rows=sims.map(s=>{let m=0;for(const v of s)m+=v;return{mean:m/N,p10:q(s,.1),p90:q(s,.9)}});
@@ -112,19 +120,21 @@ function run(){const age=Math.round(clamp($('age').value,20,40,30)),yrs=Math.rou
  $('sh-name').textContent=`${name||'Free Agent'} - ${team}`;
  const tot=aav*yrs;
  $('sh-title').textContent=`${yrs} Year${yrs>1?'s':''}, $${tot>=100?tot.toFixed(0):tot.toFixed(1)}M`;
- $('sh-sub').textContent=`${role==='sp'?'Starting Pitcher':'Hitter'}, Age ${res.ages[0]}${yrs>1?'–'+res.ages[res.ages.length-1]:''} | $${aav.toFixed(1)}M AAV`;
+ $('sh-sub').textContent=`${ROLES[role]}, Age ${res.ages[0]}${yrs>1?'–'+res.ages[res.ages.length-1]:''} | $${aav.toFixed(1)}M AAV`;
  const o=res.odds,k=$('k-odds');k.textContent=Math.round(o*100)+'%';k.className='n '+(o>.75?'g':o<.25?'rd':'');
  const f0=v=>{const r=Math.round(v);return r<0?'−'+(-r):String(r)};$('k-range').textContent=`${f0(res.c10)}–${f0(res.c90)}`;
  let ann=0;for(let t=0;t<yrs;t++)ann+=D**t;const sur=(res.fair-aav)*ann;$('k-surp').textContent=(sur>=0?'+':'−')+'$'+Math.abs(sur).toFixed(0)+'M';$('k-fair').textContent='$'+res.fair.toFixed(1)+'M';$('k-star').textContent=res.Wstar.toFixed(1);
  draw();try{localStorage.setItem('cvp',JSON.stringify({age,yrs,aav,w1,role,name:$('pname').value,team}))}catch(e){}}
-function setRole(r){role=r;$('r-sp').setAttribute('aria-pressed',r==='sp');$('r-h').setAttribute('aria-pressed',r==='h');run()}
+const ROLES={sp:'Starting Pitcher',rp:'Relief Pitcher',h:'Hitter'};
+const pressRole=()=>Object.keys(ROLES).forEach(k=>$('r-'+k).setAttribute('aria-pressed',role===k));
+function setRole(r){role=r;pressRole();run()}
 function setView(v){view=v;$('v-season').setAttribute('aria-pressed',v==='season');$('v-cum').setAttribute('aria-pressed',v==='cum');draw()}
 $('v-season').addEventListener('click',()=>setView('season'));$('v-cum').addEventListener('click',()=>setView('cum'));
-$('r-sp').addEventListener('click',()=>setRole('sp'));$('r-h').addEventListener('click',()=>setRole('h'));
+Object.keys(ROLES).forEach(k=>$('r-'+k).addEventListener('click',()=>setRole(k)));
 $('preset').addEventListener('click',()=>{$('pname').value='Tarik Skubal';$('team').value='NYM';$('age').value=30;$('yrs').value=9;$('aav').value=50;$('w1').value=5.6;setRole('sp')});
 let tmr;['pname','age','yrs','aav','w1'].forEach(id=>$(id).addEventListener('input',()=>{clearTimeout(tmr);tmr=setTimeout(run,120)}));
 $('team').addEventListener('change',run);
-try{const s=JSON.parse(localStorage.getItem('cvp')||'null');if(s){if(typeof s.name==='string')$('pname').value=s.name;if(s.team&&[...$('team').options].some(o=>o.value===s.team))$('team').value=s.team;$('age').value=s.age;$('yrs').value=s.yrs;$('aav').value=s.aav;$('w1').value=s.w1;role=s.role==='h'?'h':'sp';$('r-sp').setAttribute('aria-pressed',role==='sp');$('r-h').setAttribute('aria-pressed',role==='h')}}catch(e){}
+try{const s=JSON.parse(localStorage.getItem('cvp')||'null');if(s){if(typeof s.name==='string')$('pname').value=s.name;if(s.team&&[...$('team').options].some(o=>o.value===s.team))$('team').value=s.team;$('age').value=s.age;$('yrs').value=s.yrs;$('aav').value=s.aav;$('w1').value=s.w1;role=ROLES[s.role]?s.role:'sp';pressRole()}}catch(e){}
 
 // ---- Share Image: draw the card to a 1600x1600 PNG with the page's fonts ----
 let cur={};

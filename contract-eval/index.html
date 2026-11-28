@@ -95,7 +95,7 @@ details ul{padding-left:18px;margin:6px 0 0}details li{margin:4px 0}
     <div><label for="aav">AAV ($M)</label><input id="aav" type="number" min="0.8" max="80" step="0.5" value="50"></div>
     <div><label for="w1">Projected fWAR (Year 1)</label><input id="w1" type="number" min="-1" max="10" step="0.1" value="5.6"></div>
     <div class="wide">
-      <div class="seg" role="group" aria-label="Aging curve"><button id="r-sp" type="button" aria-pressed="true">Starting Pitcher</button><button id="r-h" type="button" aria-pressed="false">Hitter</button></div>
+      <div class="seg" role="group" aria-label="Aging curve"><button id="r-sp" type="button" aria-pressed="true">Starting Pitcher</button><button id="r-rp" type="button" aria-pressed="false">Relief Pitcher</button><button id="r-h" type="button" aria-pressed="false">Hitter</button></div>
       <button class="chip" id="preset" type="button">Load Skubal (9 / $450M)</button>
     </div>
   </div>
@@ -123,17 +123,18 @@ details ul{padding-left:18px;margin:6px 0 0}details li{margin:4px 0}
 <details>
   <summary>How It Works</summary>
   <ul>
-    <li><b>Projection (cyan)</b> follows the three steps in the 2006–2026 fWAR aging-curve write-up: (1) the year-1 projection is his full-season rate; (2) age the rate with the group's smoothed curve, the same number of wins for every player (starters per 180 IP, hitters per 600 PA); (3) multiply by playing-time retention, the share of base-age playing time established players still delivered k years later, counting a season out of the majors as zero. Retention uses the nearest base-age row (odd ages average the two neighbours) and is extended past eight years at its last rate of decline.</li>
+    <li><b>Projection (cyan)</b> follows the three steps in the 2006–2026 fWAR aging-curve write-up: (1) the year-1 projection is his full-season rate; (2) age the rate with the group's smoothed curve, the same number of wins for every player (starters per 180 IP, relievers per 65 IP, hitters per 600 PA); (3) multiply by playing-time retention, the share of base-age playing time established players still delivered k years later, counting a season out of the majors as zero. Retention uses the nearest base-age row (odd ages average the two neighbours) and is extended past eight years at its last rate of decline.</li>
     <li><b>Ranges:</b> 20,000 simulated careers around that path: projection error at signing (SD 0.6), talent drift (SD 0.5/yr), aging-curve uncertainty from the curve's 90% bootstrap interval, leaving the majors (about 70% of the retention drop, sooner for players who come in below projection), injury-shortened seasons, and season noise. Bad seasons are floored at −0.5, which lifts the mean about 0.05 fWAR a season above the write-up's table.</li>
     <li><b>Contract-implied fWAR (amber):</b> the year-1 projection the 2024–26 free-agent market would pay exactly this deal for, aged −0.4/yr as in the price fit. Price per win: $2.47M + $3.33M × min(projected fWAR, 3) above the minimum, in 2025 payroll dollars; ×1.065 for 2027, +3%/yr after; 5% discount; AAV paid evenly; minimum ~$0.8M rising 2.5%/yr.</li>
+    <li><b>Relief pitchers</b> differ in four ways. <b>Price:</b> the market pays relievers 1.57× the price per projected win of starters and hitters (90% range 1.25–1.94; fit to 2021–25 free-agent contracts with the price curve's shape held). <b>Aging:</b> the starters' per-inning curve and its range, at 65 IP (×65/180); a separate reliever fit was too noisy to use. <b>Retention:</b> relievers' own table (50+ IP in relief at the base age and 40+ the year before, 1990–2017 cohorts); they keep their innings less well than starters through their early 30s. <b>Ranges:</b> projection error, talent drift and season noise at 0.52× a starter's, the ratio of relievers' to starters' season-to-season swings in wins (2006–26). Leverage isn't modelled separately; it's in the fWAR you enter.</li>
     <li><b>Chance of positive value:</b> share of simulated careers whose discounted fWAR beats the contract's discounted implied fWAR. Green above 75%, red below 25%. <b>Fair AAV</b> and <b>expected surplus</b> price the projected path at the same curve.</li>
-    <li><b>Caveats from the write-up:</b> the fixed-win curve probably runs slightly optimistic for stars; retention comes from 1990–2017 cohorts, when starters threw more innings; retention partly overlaps the rate decline. Relievers aren't offered (no reliever contracts in the price fit). Signing bonuses, deferrals and opt-outs aren't modelled. The first season is 2027.</li>
+    <li><b>Caveats from the write-up:</b> the fixed-win curve probably runs slightly optimistic for stars; retention comes from 1990–2017 cohorts, when starters threw more innings; retention partly overlaps the rate decline. Signing bonuses, deferrals and opt-outs aren't modelled. The first season is 2027.</li>
   </ul>
 </details>
 </main>
 <script src="/shared/share-image.js?v=2"></script>
 <script src="players.js?v=1"></script>
 <script src="name-filter.js?v=1"></script>
-<script src="app.js?v=11"></script>
+<script src="app.js?v=12"></script>
 </body>
 </html>
