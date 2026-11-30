@@ -262,13 +262,13 @@ function buildEntries() {
     nameOf.set(id, name);
     const side = { L: "bats L", R: "bats R", S: "switch" }[bats];
     entries.set(`p${id}`, { id: `p${id}`, kind: "player", name, team, counts, pa, cells, bats,
-      sub: [team, side].filter(Boolean).join(" · "), search: fold(name) });
+      sub: [team, side].filter(Boolean).join(" - "), search: fold(name) });
   }
   const spotsOf = (abbr, label, short, spots) => spots.forEach((s, i) => {
     const pa = s.counts.reduce((a, x) => a + x, 0);
     const who = abbr === "MLB" ? ""
       : s.top.map(([pid, n]) => `${lastName(nameOf.get(pid) ?? String(pid))} ${Math.round((100 * n) / pa)}%`).join(", ");
-    entries.set(`s${abbr}-${i + 1}`, { id: `s${abbr}-${i + 1}`, kind: "spot", name: `${label} · ${ordinal(i + 1)} spot`,
+    entries.set(`s${abbr}-${i + 1}`, { id: `s${abbr}-${i + 1}`, kind: "spot", name: `${label} - ${ordinal(i + 1)} spot`,
       team: abbr, counts: s.counts, cells: s.cells, pa, sub: who,
       search: fold(`${label} ${short} ${abbr} ${i + 1} spot`) });
   });
@@ -451,7 +451,7 @@ function fillRow(tr, e) {
   if (line) {
     const l = lineOf(c);
     // phones only (the columns are hidden there); wOBA keeps its own column
-    line.textContent = `K ${pct(l.K)} · BB ${pct(l.BB)} · AVG ${fmtRate(l.AVG)} · SLG ${fmtRate(l.SLG)}`;
+    line.textContent = `K ${pct(l.K)} - BB ${pct(l.BB)} - AVG ${fmtRate(l.AVG)} - SLG ${fmtRate(l.SLG)}`;
   }
 }
 
@@ -521,9 +521,9 @@ function matches(q) {
 }
 
 // what a suggestion shows beside the name
-const smallOf = (e) => (e.kind === "player" ? `${e.team} · ${e.pa} PA · ${fmtRate(wobaOf(e.counts))}`
-  : e.kind === "pitcher" ? `${e.team} · ${e.pa} BF · ${fmtRate(wobaOf(e.counts))}`
-  : `${e.pa.toLocaleString()} PA · ${fmtRate(wobaOf(e.counts))}`);
+const smallOf = (e) => (e.kind === "player" ? `${e.team} - ${e.pa} PA - ${fmtRate(wobaOf(e.counts))}`
+  : e.kind === "pitcher" ? `${e.team} - ${e.pa} BF - ${fmtRate(wobaOf(e.counts))}`
+  : `${e.pa.toLocaleString()} PA - ${fmtRate(wobaOf(e.counts))}`);
 
 // A search box with a list of suggestions: find(query) gives [heading, entries] sections,
 // choose(entry) takes one, current() is what the box shows when it isn't being typed in.
@@ -694,7 +694,7 @@ function shownOf(e, vs = vsOf()) {
 
 function findPitchers(q) {
   const f = fold(q.trim());
-  if (!f) return quality ? [["Hypothetical pitcher · Scrub to Ace", ["R", "L"].map((h) => pitchers.get(`P${h}HP`))]] : [];
+  if (!f) return quality ? [["Hypothetical pitcher - Scrub to Ace", ["R", "L"].map((h) => pitchers.get(`P${h}HP`))]] : [];
   const words = f.split(/\s+/);
   const list = [...pitchers.values()].filter((e) => words.every((w) => e.search.includes(w)));
   const starts = (e) => (e.search.split(" ").some((w) => w.startsWith(words[0])) ? 0 : 1);
@@ -708,11 +708,11 @@ function findFollowers(q) {
   const team = penTeam(), f = fold(q.trim()), words = f ? f.split(/\s+/) : [];
   const arms = [...pitchers.values()].filter((e) => !e.generic && e !== pitcher && e.bulk > 0 && (team === "MLB" || e.team === team)
     && words.every((w) => e.search.includes(w))).sort((a, b) => b.bulk - a.bulk).slice(0, f ? 10 : 25);
-  const head = `${team === "MLB" ? "MLB" : teamOf(team).short} bulk arms · outings of 3+ IP`;
+  const head = `${team === "MLB" ? "MLB" : teamOf(team).short} bulk arms - outings of 3+ IP`;
   if (!f) return [[head, arms]];
   return [[head, arms], ["2026 pitchers", (findPitchers(q)[0]?.[1] ?? []).filter((e) => !e.generic && e !== pitcher && !arms.includes(e))]];
 }
-const followerSmall = (e) => `${e.team} · ${e.bulk} of 3+ IP · ${fmtRate(wobaOf(e.counts))}`;
+const followerSmall = (e) => `${e.team} - ${e.bulk} of 3+ IP - ${fmtRate(wobaOf(e.counts))}`;
 
 function setFollower(e) {
   follower = e;
@@ -821,17 +821,17 @@ function renderPitcher() {
       const c = byPitch ? pitchChances(pitchData.tables.all, null, hypoRatios(e)?.a ?? null) : e.counts, l = lineOf(c), q = e.quality ?? 0;
       const sides = byPitch || mode === "off" ? "" : ` (${["L", "R"].map((s) => `${fmtRate(wobaOf(e.cells[s]))} v ${s}HB`).join(", ")})`;
       return [q ? `Every 2026 ${handOf(e)} pooled, ${Math.abs(q).toFixed(1)} SD toward ${q > 0 ? "Ace" : "Scrub"}` : `Every 2026 ${handOf(e)} pooled`,
-        `${byPitch ? "Per-Pitch" : "Per-PA"}: K ${pct(l.K)}`, `BB ${pct(l.BB)}`, `HR ${pct(c[C.HR] / countOf(c))}`, `${fmtRate(l.wOBA)} wOBA against${sides}`].join(" · ");
+        `${byPitch ? "Per-Pitch" : "Per-PA"}: K ${pct(l.K)}`, `BB ${pct(l.BB)}`, `HR ${pct(c[C.HR] / countOf(c))}`, `${fmtRate(l.wOBA)} wOBA against${sides}`].join(" - ");
     }
     const l = lineOf(e.counts);
     // his wOBA against each side, where he faced it
     const sides = ["L", "R"].filter((s) => countOf(e.cells?.[s])).map((s) => `${fmtRate(wobaOf(e.cells[s]))} v ${s}HB`);
-    let text = [e.generic ? `Every 2026 ${handOf(e)} pooled` : `${e.team} · ${handOf(e)}`,
+    let text = [e.generic ? `Every 2026 ${handOf(e)} pooled` : `${e.team} - ${handOf(e)}`,
       `${e.pa.toLocaleString()} BF`, `K ${pct(l.K)}`, `BB ${pct(l.BB)}`,
-      `${fmtRate(l.wOBA)} wOBA against${mode === "off" || !sides.length ? "" : ` (${sides.join(", ")})`}`].join(" · ");
+      `${fmtRate(l.wOBA)} wOBA against${mode === "off" || !sides.length ? "" : ` (${sides.join(", ")})`}`].join(" - ");
     const thin = ["L", "R"].filter((s) => countOf(e.cells?.[s]) < 60);
     if (!e.generic && (e.pa < 100 || (mode === "own" && thin.length))) {
-      text += e.pa >= 100 ? ` · small sample v ${thin.map((s) => `${s}HB`).join(" and ")}` : " · small sample";
+      text += e.pa >= 100 ? ` - small sample v ${thin.map((s) => `${s}HB`).join(" and ")}` : " - small sample";
       note.title = "Sim settings can add MLB-average plate appearances, or use league-average platoon gaps";
       note.classList.add("warn");
     }
@@ -1100,9 +1100,9 @@ function renderResults() {
       + `on average, and pitched all nine in ${pct(hk.outs[27] / hk.games)} of these games; ${real}.`;
   }
   $("kpis").replaceChildren(
-    kpi(last.vs ? `Runs per 9 vs ${last.short}` : "Runs per 9 innings", s.R.toFixed(2), `±${moe.toFixed(2)} (95%) · ${placeOf(rankOf(s.R, r.teams, 1))}`),
+    kpi(last.vs ? `Runs per 9 vs ${last.short}` : "Runs per 9 innings", s.R.toFixed(2), `±${moe.toFixed(2)} (95%) - ${placeOf(rankOf(s.R, r.teams, 1))}`),
     second,
-    kpi("wOBA", fmtRate(s.wOBA), `${placeOf(rankOf(s.wOBA, w.teams, 1)).replace(" teams", "")} · MLB ${fmtRate(w.mlb)}`),
+    kpi("wOBA", fmtRate(s.wOBA), `${placeOf(rankOf(s.wOBA, w.teams, 1)).replace(" teams", "")} - MLB ${fmtRate(w.mlb)}`),
   );
 
   // comparison rows
@@ -1643,7 +1643,7 @@ function exactRuns(ids, vs = vsOf(), mix = null) {
     ms.map((m) => ({ ...m, relief: m.relief.map((r) => (r.from === "hook" ? { ...r, from: at } : r)) }))), 0);
 }
 
-const shortName = (e) => (e.kind === "spot" && e.team === "MLB" ? `${e.name.split(" · ")[1].replace(" spot", "")}-spot hitter` : e.name);
+const shortName = (e) => (e.kind === "spot" && e.team === "MLB" ? `${e.name.split(" - ")[1].replace(" spot", "")}-spot hitter` : e.name);
 
 function setupOptimizer() {
   const box = $("opt_locks");
@@ -1784,7 +1784,7 @@ function renderOptResult() {
   $("opt_gain").classList.toggle("flat", same);
   $("opt_gain_sub").textContent = same ? `${result.after.toFixed(3)} expected runs per 9${vsText}`
     : `expected runs per 9${vsText}: ${result.before.toFixed(3)} → ${result.after.toFixed(3)}`
-      + (optDone.name ? "" : season < 0.5 ? " · under a run over 162 games" : ` · ≈${season.toFixed(1)} runs over 162 games`);
+      + (optDone.name ? "" : season < 0.5 ? " - under a run over 162 games" : ` - ≈${season.toFixed(1)} runs over 162 games`);
   // the order moves, one per hitter who moved; the chart below has the settings
   const baseOf = (id) => id.split("@")[0];
   const wasSlot = (s) => before.findIndex((id) => baseOf(id) === baseOf(after[s]));
@@ -1833,7 +1833,7 @@ function settingsChart(before, after, wasSlot) {
     const prev = entryOf(before[wasSlot(s)]);
     el("text", { x: 0, y: y + 4, fill: "var(--muted)", "font-size": 12 }, String(s + 1));
     // narrow: "4th spot" rather than a cut-off "4th-spot hitter"
-    const name = shortName(e).length > room && e.kind === "spot" && e.team === "MLB" ? e.name.split(" · ")[1] : shortName(e);
+    const name = shortName(e).length > room && e.kind === "spot" && e.team === "MLB" ? e.name.split(" - ")[1] : shortName(e);
     el("text", { x: 16, y: y + 4, fill: "var(--ink)", "font-size": 12 }, name.length > room ? name.slice(0, room - 1) + "…" : name);
     if (e.theta == null) {
       el("text", { x: x(0) + 6, y: y + 4, fill: "var(--faint)", "font-size": 11 }, "as is");
@@ -1931,7 +1931,7 @@ async function optTileBlob() {
   g.drawImage(logo, W - 32 - 236, 27, 236, (236 * logo.naturalHeight) / logo.naturalWidth);
   const vs = optDone.name ? `vs ${vsWords(optDone)}` : "vs MLB-average pitching";
   const runs = `${result.before.toFixed(3)} → ${result.after.toFixed(3)} expected runs per 9 (+${(result.after - result.before).toFixed(3)})`;
-  const ctx = `${vs} · ${runs}`;
+  const ctx = `${vs} - ${runs}`;
   fit(ctx, 400, 18, '"DM Sans"', W - 96);
   g.fillStyle = OPT_TILE.axis;
   g.fillText(ctx, 48, 136);
@@ -2027,7 +2027,7 @@ function tileFooter(g, byPitch) {
   g.textAlign = "left";
   g.textBaseline = "alphabetic";
   g.fillStyle = OPT_TILE.sub;
-  const spots = `Lineup Spots are MLB-average wOBA for that spot. · ${MODELS[byPitch ? "pitch" : "pa"]}`;
+  const spots = `Lineup Spots are MLB-average wOBA for that spot; ${MODELS[byPitch ? "pitch" : "pa"]}`;
   fitFont(g, spots, 400, 16, '"DM Sans"', W - 96);
   g.fillText(spots, 48, 836);
   fitFont(g, step, 400, 16, '"DM Sans"', W - 96);
@@ -2197,7 +2197,7 @@ async function runsTileBlob() {
   const rows = ids.map((id, i) => {
     const e = entryOf(id), spot = `${i + 1} - `, x = 48 + g.measureText(spot).width, room = P0 - x - 64;
     // MLB's spots read "Average 1st spot"; team spots and hitters by name
-    const label = e.kind === "spot" && e.team === "MLB" ? `Average ${e.name.split(" · ")[1]}` : e.name;
+    const label = e.kind === "spot" && e.team === "MLB" ? `Average ${e.name.split(" - ")[1]}` : e.name;
     let name = e.theta != null ? `${label} ${fmtTheta(e.theta)}` : label;
     if (g.measureText(name).width > room) {
       while (name.length > 1 && g.measureText(`${name}…`).width > room) name = name.slice(0, -1);
@@ -2365,7 +2365,7 @@ async function runsTileBlob() {
   }
   g.font = '400 16px "DM Sans"';
   g.fillStyle = OPT_TILE.sub;
-  g.fillText(`${games.toLocaleString()} simulated games · ${MODELS[pitchModel ? "pitch" : "pa"]}`, 48, 868);
+  g.fillText(`${games.toLocaleString()} simulated games; ${MODELS[pitchModel ? "pitch" : "pa"]}`, 48, 868);
   return new Promise((res) => cv.toBlob(res, "image/png"));
 }
 
@@ -2443,10 +2443,10 @@ function renderSummary() {
   const es = lineup.map(entryOf).filter(Boolean);
   let who = es.map((e, i) => {
     const name = e.kind !== "spot" ? surname(e.name)
-      : e.team === "MLB" ? `${e.name.split(" · ")[1].replace(" spot", "")}-spot` : e.name.replace(" spot", "").replace(" · ", " ");
+      : e.team === "MLB" ? `${e.name.split(" - ")[1].replace(" spot", "")}-spot` : e.name.replace(" spot", "").replace(" - ", " ");
     // each one wraps whole: no-break spaces and hyphens inside it
     return `${i + 1} ${name}${e.theta != null ? ` ${fmtTheta(e.theta)}` : ""}`.replace(/ /g, "\u00a0").replace(/-/g, "\u2011");
-  }).join("\u00a0· "); // the dot ends a line rather than starting one
+  }).join(" - "); // the dash ends a line rather than starting one
   if (ohtani) who = "Ohtani ×9";
   else if (!edited && mode === "spots") who = "";
   else if (!edited && mode === "tradeoff") who = es[0]?.theta ? `All nine spots ${fmtTheta(es[0].theta)}` : "";
@@ -2529,7 +2529,7 @@ async function boot() {
   // opening the box lists the hypothetical pitchers; picking the other hand keeps the setting
   wireSuggest($("p_in"), $("p_sug"), { find: findPitchers, current: () => pitcher?.name ?? "", browse: !!quality,
     choose: (e) => setPitcher(e.generic && pitcher?.generic ? hypothetical(e.throws, pitcher.quality ?? 0) : e),
-    small: (e) => (e.generic ? `Every 2026 ${handOf(e)} · quality slider` : smallOf(e)) });
+    small: (e) => (e.generic ? `Every 2026 ${handOf(e)} - quality slider` : smallOf(e)) });
   if (quality) {
     $("quality").min = -quality.range;
     $("quality").max = quality.range;
