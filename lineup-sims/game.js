@@ -7,8 +7,8 @@
 // game is played in a ballpark, with the park-factors project's factors (data/<season>-parks.json).
 // sim.js is the Lineup Sim's engine: when its ?v= changes there (app.js), change it here too, or the
 // two pages load two copies of it
-import { CATS, bullpenOf, cumulative, facing, hitterOf, pitcherOf, prepare } from "./sim.js?v=8";
-import { BAT, HIST_BINS, HIST_NP_WIDTH, PIT, prepareSteal, simulateGames } from "./game-sim.js?v=5";
+import { CATS, bullpenOf, cumulative, facing, hitterOf, pitcherOf, prepare } from "./sim.js?v=9";
+import { BAT, HIST_BINS, HIST_NP_WIDTH, PIT, prepareSteal, simulateGames } from "./game-sim.js?v=6";
 import { BULLPEN_LEAD, PARK_N, homeField, parkAdjust as adjustForPark } from "./park.js?v=3";
 import { boxscoreUrl, bullpenDay, checkSchedule, completedGames, latestGame, lineupKind, parseGame, pkOf, scheduleUrl, seasonUrl } from "./game-load.js?v=8";
 import { teamColors } from "./team-colors.js?v=2";
@@ -59,10 +59,10 @@ function wobaOf(counts) {
 // ---------- data ----------
 function buildEntries() {
   const nameOf = new Map();
-  for (const [id, name, team, counts, pa, cells, bats] of data.players) {
+  for (const [id, name, team, counts, pa, cells, bats, prev] of data.players) {
     nameOf.set(id, name);
     const side = { L: "bats L", R: "bats R", S: "switch" }[bats];
-    entries.set(`p${id}`, { id: `p${id}`, kind: "player", name, team, counts, pa, cells, bats,
+    entries.set(`p${id}`, { id: `p${id}`, kind: "player", name, team, counts, pa, cells, bats, prev,
       sub: [team, side, `${pa} PA`].filter(Boolean).join(" - "), search: fold(name) });
   }
   const spotsOf = (abbr, label, short, spots) => spots.forEach((s, i) => {
@@ -448,7 +448,8 @@ const penCells = (s) => data.pitching.teams[s.team] ?? data.pitching.relief_cell
 const penName = (s) => (data.pitching.teams[s.team] ? `${teamOf(s.team).short} bullpen` : "MLB bullpen");
 
 // a hitter or spot as facing() takes it (sim.js), Small samples for players
-const specOf = (e) => hitterOf(e.counts, e.cells, { mode: $("platoon").value, league, regress: e.kind === "player" ? Number($("regress").value) : 0, bats: e.bats });
+const specOf = (e) => hitterOf(e.counts, e.cells, { mode: $("platoon").value, league, regress: e.kind === "player" ? Number($("regress").value) : 0, bats: e.bats,
+  prev: e.prev, fill: e.kind === "player" ? data.prev_season?.fill ?? 0 : 0 });
 
 // a team's pitching as game-sim.js takes it: each stage with the other team's nine against it
 function pitchingOf(s, other) {
@@ -737,7 +738,7 @@ let job = null, jobs = 0, worker = null, last = null;
 let useWorker = typeof Worker !== "undefined";
 
 function startWorker() {
-  const w = new Worker(new URL("./game-worker.js?v=5", import.meta.url), { type: "module" });
+  const w = new Worker(new URL("./game-worker.js?v=6", import.meta.url), { type: "module" });
   w.postMessage({ type: "init", tables: { running: data.running, advance: data.advance }, steal: stealData });
   w.onmessage = ({ data: msg }) => {
     if (job && msg.id === job.id) finish(job, msg.res, msg.ms);
@@ -1401,7 +1402,7 @@ async function boot() {
   const lineupFile = loadLineupData().catch(() => null);
   const parkFile = loadParkData().catch(() => null);
   try {
-    const r = await fetch(new URL(`data/${SEASON}.json?v=5`, import.meta.url));
+    const r = await fetch(new URL(`data/${SEASON}.json?v=6`, import.meta.url));
     if (!r.ok) throw new Error(`data ${r.status}`);
     data = await r.json();
   } catch (e) {

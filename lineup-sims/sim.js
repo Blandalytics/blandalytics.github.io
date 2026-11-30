@@ -151,7 +151,12 @@ function mixOf(league, weights) {
 
 // A hitter or a pooled lineup spot, for facing(). cells: { RL: counts, ... }; bats "L", "R",
 // "S" or "" (for which side he'd bat from in a split he has no plate appearances in).
-export function hitterOf(counts, cells, { mode = "off", league, regress = 0, bats = "" } = {}) {
+// With mode "own", a player's split against a hand with fewer than `fill` plate appearances is
+// filled up to `fill`: first with `prev`, his latest plate appearances against that hand the
+// season before (cells as `cells`, already cut to the shortfall), then with the league's results
+// for his side against that hand (a switch hitter's the other side to the pitcher). Small
+// samples (`regress`) then applies only to splits that didn't need filling.
+export function hitterOf(counts, cells, { mode = "off", league, regress = 0, bats = "", prev = null, fill = 0 } = {}) {
   const all = chances(counts, league.all, regress);
   if (mode === "off" || !cells) return { all };
   const pa = Object.fromEntries(Object.entries(cells).map(([k, c]) => [k, sumOf(c)]));
@@ -162,6 +167,17 @@ export function hitterOf(counts, cells, { mode = "off", league, regress = 0, bat
   for (const hand of HANDS) {
     const sides = SIDES.filter((s) => pa[hand + s] > 0);
     const n = sides.reduce((t, s) => t + pa[hand + s], 0);
+    if (mode === "own" && fill && n < fill) {
+      const own = Object.fromEntries(SIDES.map((s) => [s, CATS.map((_, i) => (cells[hand + s]?.[i] ?? 0) + (prev?.[hand + s]?.[i] ?? 0))]));
+      const m = SIDES.reduce((t, s) => t + sumOf(own[s]), 0), short = Math.max(0, fill - m);
+      const side = bats === "S" ? (hand === "R" ? "L" : "R") : usual;
+      parts[hand] = SIDES.filter((s) => sumOf(own[s]) > 0 || (s === side && short > 0)).map((s) => {
+        const add = s === side ? short : 0, k = hand + s, n_s = sumOf(own[s]);
+        return { w: (n_s + add) / (m + short), side: s,
+          b: own[s].map((x, i) => (x + add * league.cells[k][i]) / (n_s + add)) };
+      });
+      continue;
+    }
     if (!n) {
       const side = bats === "S" ? (hand === "R" ? "L" : "R") : usual;
       parts[hand] = [{ w: 1, side, b: gapped(all, mix, league.cells[hand + side]) }];
