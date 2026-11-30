@@ -1,5 +1,5 @@
-import { CATS, bullpenOf, chances, cumulative, facing, hitterOf, pitchChances, pitcherOf, prepare, simulate, summarize, tilt } from "./sim.js?v=8";
-import { chainTables, expectedLines, expectedLinesMix, hookMix, lineupRuns, matchup, optimize } from "./markov.js?v=7";
+import { CATS, bullpenOf, chances, cumulative, facing, hitterOf, pitchChances, pitcherOf, prepare, simulate, summarize, tilt } from "./sim.js?v=9";
+import { chainTables, expectedLines, expectedLinesMix, hookMix, lineupRuns, matchup, optimize } from "./markov.js?v=8";
 
 const SEASON = 2026;
 const SEED = 2026;
@@ -258,10 +258,10 @@ const pShort = (name) => (/^(MLB-average|Hypothetical) /.test(name) ? name.repla
 function buildEntries() {
   const nameOf = new Map();
   // pa: the plate appearances shown (official, with IBB and bunts); the rates use counts
-  for (const [id, name, team, counts, pa, cells, bats] of data.players) {
+  for (const [id, name, team, counts, pa, cells, bats, prev] of data.players) {
     nameOf.set(id, name);
     const side = { L: "bats L", R: "bats R", S: "switch" }[bats];
-    entries.set(`p${id}`, { id: `p${id}`, kind: "player", name, team, counts, pa, cells, bats,
+    entries.set(`p${id}`, { id: `p${id}`, kind: "player", name, team, counts, pa, cells, bats, prev,
       sub: [team, side].filter(Boolean).join(" - "), search: fold(name) });
   }
   const spotsOf = (abbr, label, short, spots) => spots.forEach((s, i) => {
@@ -675,7 +675,8 @@ const vsKey = () => (pitcher ? [pitcher.id, planOf().map((st) => `${st.who}@${st
 // model it carries its ratios (`pitch`) and its setting, which facing() applies to the chain's outcomes.
 function specOf(e, tilted = true) {
   const b = e.base ? entries.get(e.base) : e;
-  const h = hitterOf(b.counts, b.cells, { mode: platoonOf(), league, regress: b.kind === "player" ? Number($("regress").value) : 0, bats: b.bats });
+  const h = hitterOf(b.counts, b.cells, { mode: platoonOf(), league, regress: b.kind === "player" ? Number($("regress").value) : 0, bats: b.bats,
+    prev: b.prev, fill: b.kind === "player" ? data.prev_season?.fill ?? 0 : 0 });
   if (byPitch) {
     const r = (b.kind === "player" ? pitchData.hitters : pitchData.spots)[b.id.slice(1)];
     return { ...h, pitch: { tables: pitchData.tables, ...pitchSide(r, platoonOf()), theta: tilted ? e.theta ?? 0 : 0,
@@ -905,7 +906,7 @@ function baseDist({ key, cums }) {
   return new Promise((resolve) => {
     let w;
     try {
-      w = new Worker(new URL("./sim-worker.js?v=11", import.meta.url), { type: "module" });
+      w = new Worker(new URL("./sim-worker.js?v=12", import.meta.url), { type: "module" });
     } catch {
       return resolve(here());
     }
@@ -922,7 +923,7 @@ let useWorker = typeof Worker !== "undefined";
 let workerHook = false;    // the run worker has the hook model's trees (sent once, the first job that needs them)
 
 function startWorker() {
-  const w = new Worker(new URL("./sim-worker.js?v=11", import.meta.url), { type: "module" });
+  const w = new Worker(new URL("./sim-worker.js?v=12", import.meta.url), { type: "module" });
   w.postMessage({ type: "init", tables: { running: data.running, advance: data.advance } });
   workerHook = false;
   w.onmessage = ({ data: msg }) => {
@@ -1717,7 +1718,7 @@ function startOptimize() {
   if (!useWorker) return here();
   try {
     if (!optWorker) {
-      optWorker = new Worker(new URL("./sim-worker.js?v=11", import.meta.url), { type: "module" });
+      optWorker = new Worker(new URL("./sim-worker.js?v=12", import.meta.url), { type: "module" });
       optWorker.postMessage({ type: "init", tables: { running: data.running, advance: data.advance } });
     }
   } catch {
@@ -2458,7 +2459,7 @@ async function boot() {
   // the hypothetical pitcher's axes, small; without them there's no quality slider
   const qualityFile = fetch(`data/${SEASON}-quality.json?v=1`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
   try {
-    const r = await fetch(`data/${SEASON}.json?v=5`);
+    const r = await fetch(`data/${SEASON}.json?v=6`);
     if (!r.ok) throw new Error(`data ${r.status}`);
     data = await r.json();
     quality = await qualityFile;
