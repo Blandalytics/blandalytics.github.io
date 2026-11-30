@@ -2325,9 +2325,10 @@ async function runsTileBlob() {
 
   // the key, in the box's order, in one row spread evenly from the lineup's numbers to the chart's right
   // edge: when that's too tight, labels break before "vs" onto a second line, the widest first ("Avg
-  // Lineup" / "vs Skenes + bullpen"), and only then does the type shrink
-  const keys = [["bar", TEAL, vs ? `This lineup vs ${vs.short}` : "This lineup"],
-    ...(amber ? [["line", GOLD, vs ? `Avg Lineup vs ${vs.short}` : "Avg Lineup"]] : []),
+  // Lineup" / "vs Skenes + bullpen"), and only then does the type shrink. Against MLB-average pitching
+  // there's none: the box's numbers, in their colors, already say what teal and amber are.
+  const keys = !vs ? [] : [["bar", TEAL, `This lineup vs ${vs.short}`],
+    ...(amber ? [["line", GOLD, `Avg Lineup vs ${vs.short}`]] : []),
     ...(white ? [["line", WHITE, "This lineup vs Avg Pitching"]] : [])]
     .map(([kind, color, text]) => ({ kind, color, lines: [text], swatch: kind === "bar" ? 26 : 34 }));
   g.textAlign = "left";
@@ -2362,6 +2363,7 @@ async function runsTileBlob() {
     kx += keyW(k) + gap;
   }
   g.font = '400 16px "DM Sans"';
+  g.fillStyle = OPT_TILE.sub;
   g.fillText(`${games.toLocaleString()} simulated games · ${MODELS[pitchModel ? "pitch" : "pa"]}`, 48, 868);
   return new Promise((res) => cv.toBlob(res, "image/png"));
 }
