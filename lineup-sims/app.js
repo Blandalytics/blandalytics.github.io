@@ -2190,8 +2190,9 @@ async function runsTileBlob() {
   subLines.forEach((line, i) => g.fillText(line, 48, 100 + 28 * i));
 
   // the lineup, down the left ("1 - Shohei Ohtani"), level with the chart, each under a title
-  // centered over it: "Lineup" over the names, "Distribution" over the chart
-  const T = 196, B = 700, P0 = 362, P1 = W - 44, rowH = (B - T) / 9;
+  // centered over it: "Lineup" over the names, "Distribution" over the chart. With no key below
+  // (against MLB-average pitching) the chart and the names reach down into its room.
+  const T = 196, B = vs ? 700 : 760, P0 = 362, P1 = W - 44, rowH = (B - T) / 9;
   g.font = '400 18px "DM Sans"';
   const rows = ids.map((id, i) => {
     const e = entryOf(id), spot = `${i + 1} - `, x = 48 + g.measureText(spot).width, room = P0 - x - 64;
