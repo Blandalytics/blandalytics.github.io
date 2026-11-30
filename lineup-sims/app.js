@@ -2224,10 +2224,10 @@ async function runsTileBlob() {
 
   // the chart: gridlines and shares, teal bars, curves for the comparisons (white, then amber over it). Runs per 9 and the
   // smaller numbers stack in a rounded box over the last five columns, 8 to 12+ (the short high-run
-  // end), a third of the y-axis tall, with the scale raised if the bars or curves there would reach it.
+  // end), as tall as its numbers need, with the scale raised if the bars or curves there would reach it.
   const widthOf = (font, text) => { g.font = font; return g.measureText(text).width; };
   const band = (P1 - P0) / n, first = n - 5, pad = 12;
-  const boxH = (B - T) / 3, boxW = band * 5;
+  const boxH = 88 + 44 * subs.length, boxW = band * 5;   // runs per 9, then a 44px row per smaller number
   // the smaller numbers a row each, label left and value right, their type shrunk until the longest fits
   const rowW = (size) => Math.max(0, ...subs.map(([label, v]) =>
     widthOf(`400 ${size}px "DM Sans"`, label) + 10 + widthOf(`600 ${size + 4}px "Work Sans"`, v.toFixed(2))));
