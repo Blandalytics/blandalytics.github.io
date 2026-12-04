@@ -63,6 +63,12 @@ select{
   background:var(--raise) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23C9C2C3' stroke-width='1.5'/></svg>") no-repeat right 12px center;
 }
 input[type=date]{color-scheme:dark}
+/* iOS Safari gives a date input a fixed native width that ignores width:100%, so in the phone row it
+   ran under the Batters picker. Dropping the native look lets it take its field width. */
+@supports (-webkit-touch-callout:none){
+  input[type=date]{-webkit-appearance:none; appearance:none; display:block; width:100%; min-width:0; max-width:100%}
+  input[type=date]::-webkit-date-and-time-value{text-align:left}
+}
 select:hover,input:hover{border-color:var(--faint)}
 select:focus-visible,input:focus-visible{outline:2.5px solid var(--highlight); outline-offset:1px}
 select:disabled,input:disabled{opacity:.55; cursor:default}
