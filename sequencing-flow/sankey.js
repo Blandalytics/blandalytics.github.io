@@ -441,7 +441,7 @@ export async function pngBlob(meta) {
   ctx.fillStyle = ground; ctx.fillRect(0, 0, S, S);
   ctx.textBaseline = 'alphabetic';
   let yCur = 70;
-  ctx.fillStyle = ink; ctx.font = `600 34px ${family}`;
+  ctx.fillStyle = token('--accent') || ink; ctx.font = `600 34px ${family}`;
   ctx.fillText(meta.pitcher, PADX, yCur);
   // the line, right-aligned, with the separators in the footer's grey
   const L = meta.line || {};

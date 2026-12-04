@@ -5,9 +5,9 @@
 <!-- Everything the page needs downloads in parallel from the start: the app's modules (which
      would otherwise arrive in three rounds, each found by the last) and Plotly, which app.js
      only runs once its data requests are out. -->
-<link rel="modulepreload" href="app.js?v=26">
+<link rel="modulepreload" href="app.js?v=27">
 <link rel="modulepreload" href="data.js?v=6">
-<link rel="modulepreload" href="sankey.js?v=19">
+<link rel="modulepreload" href="sankey.js?v=20">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/hyparquet@1.31.1/+esm">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/hyparquet-compressors@1.1.2/+esm">
 <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.3/plotly.min.js">
@@ -102,7 +102,7 @@ select:disabled,input:disabled{opacity:.55; cursor:default}
 .stage{flex:1; padding:20px 24px 24px; display:flex; flex-direction:column; gap:16px}
 .head{display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:10px 28px}
 .who{display:flex; flex-direction:column; gap:4px}
-.who h2{margin:0; font-size:1.75rem; font-weight:600; line-height:1.2}
+.who h2{margin:0; font-size:1.75rem; font-weight:600; line-height:1.2; color:var(--accent)}
 .matchup{color:var(--muted); font-size:1rem}
 .matchup b{color:var(--ink); font-weight:600}
 .matchup .live{color:#65FF9C; font-weight:600}
@@ -274,6 +274,6 @@ p,li,.tag,.note,.method,.status{text-wrap:pretty}
 </main>
 
 <script src="/shared/share-image.js?v=2"></script>
-<script type="module" src="app.js?v=26"></script>
+<script type="module" src="app.js?v=27"></script>
 </body>
 </html>
