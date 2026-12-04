@@ -5,135 +5,138 @@
 <!-- Everything the page needs downloads in parallel from the start: the app's modules (which
      would otherwise arrive in three rounds, each found by the last) and Plotly, which app.js
      only runs once its data requests are out. -->
-<link rel="modulepreload" href="app.js?v=25">
+<link rel="modulepreload" href="app.js?v=26">
 <link rel="modulepreload" href="data.js?v=6">
-<link rel="modulepreload" href="sankey.js?v=18">
+<link rel="modulepreload" href="sankey.js?v=19">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/hyparquet@1.31.1/+esm">
 <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/hyparquet-compressors@1.1.2/+esm">
 <link rel="preload" as="script" href="https://cdn.jsdelivr.net/npm/plotly.js-dist-min@2.35.3/plotly.min.js">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>Sequencing Flow</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap">
+<link rel="preload" as="font" type="font/woff2" href="/assets/fonts/atkinson/AtkinsonHyperlegibleNext-Regular.woff2" crossorigin>
 <style>
+/* Design to Reduce Eye Strain, Wine theme: warm near-black surfaces, off-white text, no pure
+   black or white, Atkinson Hyperlegible Next, nothing under 14px. Pitch-type and outcome colors
+   (data.js) are the site's fixed identities and stay as they are. */
+@font-face{font-family:"Atkinson Hyperlegible Next"; src:url("/assets/fonts/atkinson/AtkinsonHyperlegibleNext-Regular.woff2") format("woff2"); font-weight:400; font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible Next"; src:url("/assets/fonts/atkinson/AtkinsonHyperlegibleNext-Medium.woff2") format("woff2"); font-weight:500; font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible Next"; src:url("/assets/fonts/atkinson/AtkinsonHyperlegibleNext-SemiBold.woff2") format("woff2"); font-weight:600 700; font-display:swap}
 :root{
-  --ground:#0d1117; --surface:#151b23; --raise:#1b222c;
-  --ink:#e3e9f1; --muted:#8a96a6; --faint:#6b7684;
-  --rule:#242c37; --rule-soft:#1e252f;
+  --ground:#1C0D0F; --surface:#2B181B; --raise:#351F22; --raise-2:#3F262A;
+  --ink:#E4DFDF; --muted:#C9C2C3; --faint:#918788; --kpi:#D0CBCB;
+  --accent:#87B7E1; --highlight:#FBD530;
+  --rule:#3D2F31; --axis:#776668;
   --link-alpha:.5;
-  --body:"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --body:"Atkinson Hyperlegible Next",system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 *{box-sizing:border-box}
 [hidden]{display:none !important}
 body{
   margin:0; min-height:100vh; background:var(--ground); color:var(--ink);
   font-family:var(--body);
-  font-size:15px; line-height:1.5; -webkit-font-smoothing:antialiased;
+  font-size:1.125rem; line-height:1.6;
   display:flex; flex-direction:column;
 }
+a{color:var(--accent); text-decoration:underline; text-underline-offset:.15em}
+:focus-visible{outline:2.5px solid var(--highlight); outline-offset:2px}
 
 /* ---------- picker bar ---------- */
 .bar{
   display:flex; flex-wrap:wrap; align-items:flex-end; gap:12px 18px;
-  padding:16px 20px 14px; border-bottom:1px solid var(--rule); background:var(--surface);
+  padding:16px 24px; border-bottom:1px solid var(--rule); background:var(--surface);
 }
-.brand{margin-right:auto; display:flex; flex-direction:column; gap:2px}
-.brand h1{margin:0; font-size:19px; font-weight:700; letter-spacing:-.01em}
-.brand .sub{
-  font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted);
-  font-variant-numeric:tabular-nums;
-}
-.field{display:flex; flex-direction:column; gap:5px; min-width:150px; position:relative}
-.field label{
-  font-size:10.5px; letter-spacing:.14em; text-transform:uppercase; color:var(--muted);
-  font-weight:600;
-}
+/* the title gets its own row, so the pickers line up on one row under it */
+.brand{flex-basis:100%; display:flex; flex-direction:row; flex-wrap:wrap; align-items:baseline; gap:2px 16px}
+.brand h1{margin:0; font-size:1.75rem; font-weight:600; line-height:1.2; color:var(--accent)}
+.brand .sub{font-size:.9375rem; color:var(--muted); font-variant-numeric:tabular-nums}
+.field{display:flex; flex-direction:column; gap:4px; min-width:150px; position:relative}
+.field label{font-size:.9375rem; font-weight:500; color:var(--muted)}
 select,input[type=text],input[type=search],input[type=date]{
-  font:inherit; font-size:14px; font-weight:500; color:var(--ink);
-  background:var(--raise); border:1px solid var(--rule); border-radius:6px; padding:8px 11px;
-  font-variant-numeric:tabular-nums; min-height:38px;
+  font:inherit; font-size:1rem; font-weight:400; line-height:1.3; color:var(--ink);
+  background:var(--raise); border:1px solid var(--axis); border-radius:8px; padding:9px 12px;
+  font-variant-numeric:tabular-nums; min-height:44px;
 }
+::placeholder{color:var(--faint); opacity:1}
 select{
-  appearance:none; -webkit-appearance:none; cursor:pointer; padding-right:30px;
-  background:var(--raise) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%238a96a6' stroke-width='1.5'/></svg>") no-repeat right 11px center;
+  appearance:none; -webkit-appearance:none; cursor:pointer; padding-right:32px;
+  background:var(--raise) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23C9C2C3' stroke-width='1.5'/></svg>") no-repeat right 12px center;
 }
 input[type=date]{color-scheme:dark}
 select:hover,input:hover{border-color:var(--faint)}
-select:focus-visible,input:focus-visible{outline:2px solid var(--ink); outline-offset:1px}
-select:disabled,input:disabled{opacity:.45; cursor:default}
+select:focus-visible,input:focus-visible{outline:2.5px solid var(--highlight); outline-offset:1px}
+select:disabled,input:disabled{opacity:.55; cursor:default}
 #q{min-width:240px}
 #hand{min-width:120px}
 #game{min-width:300px}
 .hits{
   position:absolute; top:100%; left:0; right:0; z-index:30; margin-top:4px;
-  background:var(--raise); border:1px solid var(--rule); border-radius:6px; overflow:hidden;
-  box-shadow:0 8px 24px -8px rgba(0,0,0,.7);
+  background:var(--raise); border:1px solid var(--rule); border-radius:8px; overflow:hidden;
+  box-shadow:0 8px 24px -8px rgba(28,13,15,.8);
 }
 .hits[hidden]{display:none}
 .hits button{
   display:flex; justify-content:space-between; gap:12px; width:100%; text-align:left;
-  font:inherit; font-size:14px; color:var(--ink); background:none; border:0; padding:8px 11px; cursor:pointer;
+  font:inherit; font-size:1rem; color:var(--ink); background:none; border:0; padding:9px 12px; cursor:pointer;
 }
-.hits button:hover,.hits button.active{background:var(--surface)}
-.hits button span{color:var(--muted); font-size:12px}
-.hits .none{padding:8px 11px; color:var(--muted); font-size:13px}
+.hits button:hover,.hits button.active{background:var(--raise-2)}
+.hits button span{color:var(--muted); font-size:.9375rem}
+.hits .none{padding:9px 12px; color:var(--muted); font-size:1rem}
 .btn{
-  font:inherit; font-size:12.5px; font-weight:600; color:var(--muted);
-  background:none; border:1px solid var(--rule); border-radius:6px; padding:8px 12px;
-  white-space:nowrap; cursor:pointer; align-self:flex-end; min-height:38px;
+  font:inherit; font-size:1rem; font-weight:500; color:var(--ink);
+  background:none; border:1px solid var(--axis); border-radius:8px; padding:9px 14px;
+  white-space:nowrap; cursor:pointer; align-self:flex-end; min-height:44px;
 }
-.btn:hover{color:var(--ink); border-color:var(--faint)}
-.btn:disabled{opacity:.45; cursor:default}
+.btn:hover{background:var(--raise); border-color:var(--faint)}
+.btn:disabled{opacity:.55; cursor:default}
 
 /* ---------- the flow ---------- */
 /* the page scrolls as a whole (when it needs to); only a wide chart scrolls sideways inside its box */
-.stage{flex:1; padding:16px 20px 20px; display:flex; flex-direction:column; gap:14px}
+.stage{flex:1; padding:20px 24px 24px; display:flex; flex-direction:column; gap:16px}
 .head{display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:10px 28px}
-.who{display:flex; flex-direction:column; gap:2px}
-.who h2{margin:0; font-size:26px; font-weight:700; letter-spacing:-.01em; line-height:1.1}
-.matchup{color:var(--muted); font-size:14px}
+.who{display:flex; flex-direction:column; gap:4px}
+.who h2{margin:0; font-size:1.75rem; font-weight:600; line-height:1.2}
+.matchup{color:var(--muted); font-size:1rem}
 .matchup b{color:var(--ink); font-weight:600}
 .matchup .live{color:#65FF9C; font-weight:600}
 .matchup .hand{color:var(--ink)}
-.line{display:flex; gap:20px; flex-wrap:wrap}
+.line{display:flex; gap:24px; flex-wrap:wrap}
 .stat{display:flex; flex-direction:column; align-items:flex-start; min-width:32px}
-.stat .v{font-size:24px; font-weight:700; line-height:1; font-variant-numeric:tabular-nums}
-.stat .k{font-size:10.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin-top:3px}
+.stat .v{font-size:1.75rem; font-weight:600; line-height:1.1; color:var(--kpi); font-variant-numeric:tabular-nums}
+.stat .k{font-size:.9375rem; color:var(--muted); margin-top:2px}
 .controls{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px 20px}
 .legend{display:flex; flex-wrap:wrap; gap:8px}
 .chip{
-  display:inline-flex; align-items:center; gap:8px; padding:5px 11px 5px 8px; border-radius:999px;
-  background:var(--raise); border:1px solid transparent; color:var(--ink); font:inherit; cursor:pointer;
-  font-size:13px; transition:background .12s,opacity .12s;
+  display:inline-flex; align-items:center; gap:8px; padding:6px 12px 6px 9px; border-radius:999px;
+  background:var(--raise); border:1.5px solid transparent; color:var(--ink); font:inherit; cursor:pointer;
+  font-size:.9375rem; line-height:1.3; transition:background .12s,opacity .12s;
 }
-.chip:hover{background:var(--rule)}
-.chip:focus-visible{outline:2px solid var(--ink); outline-offset:2px}
-.chip .sw{width:12px; height:12px; border-radius:3px; flex:none}
+.chip:hover{background:var(--raise-2)}
+.chip:focus-visible{outline:2.5px solid var(--highlight); outline-offset:2px}
+.chip .sw{width:14px; height:14px; border-radius:4px; flex:none}
 .chip .code{font-weight:600}
 .chip .nm{color:var(--muted)}
-.chip .ct{color:var(--faint); font-variant-numeric:tabular-nums}
-.legend.has-focus .chip:not(.on){opacity:.45}
+.chip .ct{color:var(--muted); font-variant-numeric:tabular-nums}
+.legend.has-focus .chip:not(.on){opacity:.5}
 .chip.on{border-color:var(--ink)}
 .ends{display:flex; flex-wrap:wrap; align-items:center; gap:8px 16px}
-.key{display:flex; flex-wrap:wrap; gap:6px 12px; font-size:12px; color:var(--muted)}
+.key{display:flex; flex-wrap:wrap; gap:6px 14px; font-size:.9375rem; color:var(--muted)}
 .key span{display:inline-flex; align-items:center; gap:6px}
-.key i{width:10px; height:14px; border-radius:2px; background:var(--surface); border:2px solid var(--k); box-sizing:border-box}
-.toggle{display:inline-flex; align-items:center; gap:8px; color:var(--muted); cursor:pointer; user-select:none; font-size:14px}
-.toggle input{width:16px; height:16px; margin:0; accent-color:var(--ink)}
-.chart-wrap{background:var(--surface); border:1px solid var(--rule); border-radius:8px; padding:10px 6px 4px; overflow-x:auto; position:relative}
-#chart{min-width:720px; height:560px}
+.key i{width:11px; height:16px; border-radius:3px; background:var(--surface); border:2px solid var(--k); box-sizing:border-box}
+.toggle{display:inline-flex; align-items:center; gap:10px; color:var(--ink); cursor:pointer; user-select:none; font-size:1rem}
+.toggle input{width:18px; height:18px; margin:0; accent-color:var(--accent)}
+.chart-wrap{background:var(--surface); border:1px solid var(--rule); border-radius:18px; padding:12px 8px 6px; overflow-x:auto; position:relative}
+#chart{min-width:720px; height:580px}
 .empty{
   position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-  color:var(--muted); font-size:15px; text-align:center; padding:0 20px;
+  color:var(--muted); font-size:1.125rem; text-align:center; padding:0 20px;
 }
 .empty[hidden]{display:none}
 #tip{
-  position:fixed; z-index:20; pointer-events:none; max-width:360px;
+  position:fixed; z-index:20; pointer-events:none; max-width:380px;
   background:var(--raise); color:var(--ink); border:1px solid var(--rule); border-radius:8px;
-  padding:8px 11px; font-size:12.5px; line-height:1.4;
-  box-shadow:0 6px 20px rgba(0,0,0,.45);
+  padding:9px 12px; font-size:.9375rem; line-height:1.45;
+  box-shadow:0 6px 20px rgba(28,13,15,.7);
 }
 #tip[hidden]{display:none}
 /* Plotly forces sankey hover labels to 65% opacity; keep the node tooltips solid too. */
@@ -144,37 +147,52 @@ select:disabled,input:disabled{opacity:.45; cursor:default}
 #tip .seq .off{color:var(--muted)}
 #tip .seq b{color:var(--ink)}
 #tip .seq .ev b{color:inherit}
-#tip .list{margin:4px 0 0; padding-left:16px}
+#tip .list{margin:4px 0 0; padding-left:18px}
 #tip .list li{margin:1px 0}
 .flow[hidden]{display:none}
-.note{padding:5px 20px 7px; color:var(--muted); font-size:11.5px; line-height:1.4; border-top:1px solid var(--rule); background:var(--surface)}
-.note a{color:var(--ink)}
+.note{padding:8px 24px 10px; color:var(--muted); font-size:.9375rem; line-height:1.5; border-top:1px solid var(--rule); background:var(--surface)}
+.note a{color:var(--accent)}
+/* the shared share-image menu, in this page's colors and font */
+body .share-menu{background:var(--raise); border-color:var(--rule); font-family:var(--body); font-size:1rem; box-shadow:0 10px 28px rgba(28,13,15,.7)}
+body .share-menu button{color:var(--ink)}
+body .share-menu button:hover,body .share-menu button:focus-visible{background:var(--raise-2); color:var(--accent)}
+body .share-menu .share-head{font-size:.875rem; font-weight:500; letter-spacing:0; text-transform:none; color:var(--muted)}
+body .share-menu .share-head:not(:first-child){border-top-color:var(--rule)}
 
 @media (max-width:760px){
-  .bar{padding:8px 12px 8px; gap:6px 8px}
-  .brand{flex-basis:100%; margin:0; flex-direction:row; align-items:baseline; gap:10px; min-width:0}
-  .brand h1{font-size:15px; white-space:nowrap}
-  .brand .sub{font-size:9.5px; letter-spacing:.1em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
-  .field{flex:1; min-width:0; gap:3px}
-  .field label{font-size:9.5px; letter-spacing:.1em}
-  select,input[type=text],input[type=search],input[type=date]{font-size:13px; padding:5px 9px; min-height:32px}
-  select{padding-right:26px; background-position:right 9px center}
-  .btn{font-size:11.5px; padding:5px 10px; min-height:32px}
+  .bar{padding:10px 12px; gap:8px}
+  .brand{flex-wrap:nowrap; gap:10px; min-width:0}
+  .brand h1{font-size:1.375rem; white-space:nowrap}
+  .brand .sub{font-size:.875rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .field{flex:1; min-width:0; gap:2px}
+  .field label{font-size:.875rem}
+  select,input[type=text],input[type=search],input[type=date]{padding:7px 10px}
+  select{padding-right:28px; background-position:right 10px center}
+  .btn{padding:7px 12px}
   #q,#game{min-width:0; width:100%}
   .field:has(#q),.field:has(#game){flex-basis:100%}
   /* Season, Game date and Batters share a row (bases sized to show "2026", a full date and "vs RHH"),
      the game picker takes the row under it, and the buttons go on their own row last */
   #season,#date,#hand{min-width:0; width:100%}
-  .field:has(#season){flex:1 1 76px}
-  .field:has(#date){flex:2 1 136px}
-  .field:has(#hand){flex:1.4 1 96px}
+  .field:has(#season){flex:1 1 80px}
+  .field:has(#date){flex:2 1 150px}
+  .field:has(#hand){flex:1.4 1 104px}
   .field:has(#game){order:1}
   .btn{order:2; flex:0 0 auto}
-  .who h2{font-size:22px}
-  .stat .v{font-size:20px}
+  .who h2{font-size:1.375rem}
+  .stat .v{font-size:1.375rem}
+  .line{gap:18px}
   .stage{padding:12px}
-  #chart{height:500px}
-  .note{padding:4px 12px 6px; font-size:11px}
+  .chart-wrap{border-radius:12px}
+  #chart{height:520px}
+  .note{padding:6px 12px 8px; font-size:.875rem}
+}
+@media (prefers-contrast:more){
+  :root{--muted:#E4DFDF; --faint:#C9C2C3; --rule:#776668; --axis:#C9C2C3}
+}
+@media (forced-colors:active){
+  .chip.on{border-color:Highlight}
+  select{background-image:none}
 }
 @media (prefers-reduced-motion:reduce){.chip{transition:none}}
 /* polish: balanced headings, prose without orphan words, a slight scale on press, and controls
@@ -185,7 +203,7 @@ p,li,.tag,.note,.method,.status{text-wrap:pretty}
 .btn:active:not(:disabled){transform:scale(.96)}
 @media (pointer:coarse){button:not(.chip),select,input[type=text],input[type=number],input[type=search],input[type=date]{min-height:44px}}
 /* the plate-appearance toggle: an 18px box in a 40px label tap on a touch screen */
-@media (pointer:coarse){.toggle{min-height:40px} .toggle input{width:18px; height:18px}}
+@media (pointer:coarse){.toggle{min-height:40px}}
 @media (prefers-reduced-motion:reduce){.btn:active:not(:disabled){transform:none}}
 </style>
 </head>
@@ -249,6 +267,6 @@ p,li,.tag,.note,.method,.status{text-wrap:pretty}
 </main>
 
 <script src="/shared/share-image.js?v=2"></script>
-<script type="module" src="app.js?v=25"></script>
+<script type="module" src="app.js?v=26"></script>
 </body>
 </html>

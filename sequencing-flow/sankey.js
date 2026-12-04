@@ -200,12 +200,12 @@ function build(opts = {}) {
     x: l.x, y: 1 - l.y, xref: 'paper', yref: 'paper', yanchor: 'middle', showarrow: false,
     xanchor: l.inside ? 'center' : 'right', xshift: l.inside ? 0 : -(THICK / 2 + 8),
     text: l.inside ? `<b>${l.text}</b>` : l.text,
-    font: { family: token('--body'), size: 12.5, color: l.dimmed ? muted : (l.inside ? '#0d1117' : ink) },
+    font: { family: token('--body'), size: 15, color: l.dimmed ? muted : (l.inside ? token('--ground') : ink) },
   }));
 
   const trace = {
     type: 'sankey', orientation: 'h', arrangement: 'fixed', valueformat: 'd',
-    node, link, textfont: { family: token('--body'), size: 12, color: ink },
+    node, link, textfont: { family: token('--body'), size: 14, color: ink },
   };
   const layout = {
     paper_bgcolor: 'rgba(0,0,0,0)', plot_bgcolor: 'rgba(0,0,0,0)',
@@ -213,7 +213,7 @@ function build(opts = {}) {
     font: { family: token('--body'), color: ink },
     hovermode: 'closest',
     annotations,
-    hoverlabel: { bgcolor: surface, bordercolor: token('--rule'), font: { family: token('--body'), size: 12.5, color: ink } },
+    hoverlabel: { bgcolor: surface, bordercolor: token('--rule'), font: { family: token('--body'), size: 15, color: ink } },
   };
   if (exp) Object.assign(layout, { width: exp.W, height: exp.H });
   return { trace, layout, labels, ends, withEnds, margin: { l: MARGIN_L, r: MARGIN_R, t: MARGIN_T, b: MARGIN_B }, thick: THICK };
@@ -325,7 +325,7 @@ function nodeTip(n) {
       .filter(p => p.seq.length === n.n && p.cat === n.cat)
       .map(p => {
         const t = p.seq[p.seq.length - 1], c = (DATA.types.find(x => x.code === t) || {}).color || '#c7c7c7';
-        const ev = `<span style="color:${p.result === 'Home Run' ? '#FF5EDC' : '#fff'}">${p.result}</span>`;
+        const ev = `<span style="color:${p.result === 'Home Run' ? '#FF5EDC' : 'var(--ink)'}">${p.result}</span>`;
         return `<li><span style="color:${c}">${t}</span> → ${ev}</li>`;
       });
     return `<span class="name" style="color:${n.outline}">${n.cat}</span> &nbsp;<span class="meta">after pitch ${n.n}</span>`
@@ -429,7 +429,7 @@ export async function pngBlob(meta) {
   const Plotly = await loadPlotly();
   const S = 1000, SCALE = 2, PADX = 44;
   const mark = await loadWordmark();
-  const ground = token('--ground') || '#0d1117', ink = token('--ink'), muted = token('--muted');
+  const ground = token('--ground') || '#1C0D0F', ink = token('--ink'), muted = token('--muted');
   const family = (token('--body') || 'sans-serif');
   await document.fonts.ready;
 
@@ -441,7 +441,7 @@ export async function pngBlob(meta) {
   ctx.fillStyle = ground; ctx.fillRect(0, 0, S, S);
   ctx.textBaseline = 'alphabetic';
   let yCur = 70;
-  ctx.fillStyle = ink; ctx.font = `700 34px ${family}`;
+  ctx.fillStyle = ink; ctx.font = `600 34px ${family}`;
   ctx.fillText(meta.pitcher, PADX, yCur);
   // the line, right-aligned, with the separators in the footer's grey
   const L = meta.line || {};
@@ -519,12 +519,12 @@ export async function pngBlob(meta) {
   labels.forEach(l => {
     const px = PADX + margin.l + l.x * plotW, py = yCur + margin.t + l.y * plotH;
     ctx.textBaseline = 'middle';
-    if (l.inside) { ctx.font = `700 15px ${family}`; ctx.fillStyle = '#0d1117'; ctx.textAlign = 'center'; ctx.fillText(l.text, px, py); }
+    if (l.inside) { ctx.font = `600 15px ${family}`; ctx.fillStyle = ground; ctx.textAlign = 'center'; ctx.fillText(l.text, px, py); }
     else { ctx.font = `500 15px ${family}`; ctx.fillStyle = ink; ctx.textAlign = 'right'; ctx.fillText(l.text, px - thick / 2 - 8, py); }
   });
   // Footer: the reading key on the left, the Pitcher List wordmark on the right.
   ctx.textBaseline = 'alphabetic'; ctx.textAlign = 'left';
-  ctx.fillStyle = muted; ctx.font = `500 13px ${family}`;
+  ctx.fillStyle = muted; ctx.font = `500 14px ${family}`;
   ctx.fillText('Columns: pitch number in the plate appearance; Bands: pitch type; Links: one plate appearance each', PADX, S - 22);
   if (mark) {
     const mw = 230, mh = mw * mark.height / mark.width;
