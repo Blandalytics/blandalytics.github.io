@@ -1,0 +1,351 @@
+// Swing Locations page: a hitter's swings, or the swings against a pitcher, for a season, filtered
+// by the opponent's hand and by pitch type (a pitcher's own pitch types; a hitter's pitch groups).
+// Data, from tools/swing_locations/build.py: the bucket's swing-locations/index.json (read at an
+// hourly ?v=), <season>/players.json and <season>/<b|p>/<id % 64>.json, both at ?v=<index v>.
+// The URL hash holds the state: #<season>/<b|p>/<player>/<A|L|R>/<pitch>, pitch "all", a pitch
+// code (pitchers) or a group FB / BB / OS (hitters), e.g. #2026/b/592450/R/BB.
+(function () {
+  "use strict";
+  // ?data=<url> swaps the bucket for a local build, on a local server only (testing a build)
+  const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  const LOCAL_DATA = LOCAL && new URLSearchParams(location.search).get("data");
+  const BASE = (LOCAL_DATA || "https://data.blandalytics.com/") + "swing-locations/";
+  const SHARDS = 64;
+  const $ = (id) => document.getElementById(id);
+  const playerQ = $("playerQ"), playerList = $("playerList"), playerLabel = $("playerLabel"), seasonSel = $("season");
+  const roleBox = $("role"), handBox = $("hand"), pitchBox = $("pitch"), status = $("status"), results = $("results");
+  const fig = $("fig"), vals = $("vals"), mixTable = $("mix"), png = $("png");
+  const P = window.SwingLocPlot;
+
+  let index = null;
+  const cache = {};
+  let state = { season: null, role: "b", player: null, hand: "A", pitch: "all" };
+  const lastPlayer = { b: null, p: null };       // each role's last player, kept across a role switch
+  let roster = null;                             // the season's players.json
+  let byId = {};
+  let shown = null;                              // what the chart shows now, for the share image
+  let drawSeq = 0;
+
+  // ---- helpers ------------------------------------------------------------------------------------
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const thousands = (n) => Number(n).toLocaleString("en-US");
+  const pct = (v) => (v == null || !isFinite(v) ? "–" : `${Math.round(v * 100)}%`);
+  function getJson(url) {
+    if (!(url in cache)) {
+      cache[url] = fetch(url).then((r) => { if (!r.ok) throw new Error(`${r.status} ${url}`); return r.json(); })
+        .catch((e) => { delete cache[url]; throw e; });
+    }
+    return cache[url];
+  }
+  const v = () => `?v=${index.v}`;
+  const playersFile = (season) => getJson(`${BASE}${season}/players.json${v()}`);
+  const shardFile = (season, role, id) => getJson(`${BASE}${season}/${role}/${id % SHARDS}.json${v()}`);
+  const roleWord = (role) => (role === "b" ? "Hitter" : "Pitcher");
+  // the opponents' hand, as the chart and chips name it
+  const vsName = (role, hand) => (hand === "A" ? null : role === "b" ? `${hand}HP` : `${hand}HH`);
+
+  // ---- URL state ------------------------------------------------------------------------------------
+  function writeHash() {
+    const h = `#${state.season}/${state.role}/${state.player}/${state.hand}/${state.pitch}`;
+    if (location.hash !== h) history.replaceState(null, "", location.pathname + location.search + h);
+  }
+  function readHash() {
+    const [season, role, player, hand, pitch] = decodeURIComponent(location.hash.slice(1)).split("/");
+    if (!season) return null;
+    return { season: +season || null, role: role === "p" ? "p" : role === "b" ? "b" : null, player: +player || null,
+      hand: /^[ALR]$/.test(hand || "") ? hand : null, pitch: pitch || null };
+  }
+
+  // ---- one player's swings, filtered ------------------------------------------------------------------
+  // the swings that pass the hand filter; then the pitch filter
+  function opponentHand(doc, i) { return state.role === "b" ? doc.h[i] : doc.s[i]; }
+  function inPitch(doc, i, pitch) {
+    if (pitch === "all") return true;
+    const code = doc.types[doc.t[i]];
+    return P.GROUPS[pitch] ? P.GROUPS[pitch].codes.includes(code) : code === pitch;
+  }
+  function select(doc, hand, pitch) {
+    const out = [];
+    for (let i = 0; i < doc.n; i++) {
+      if (hand !== "A" && opponentHand(doc, i) !== hand) continue;
+      if (inPitch(doc, i, pitch)) out.push(i);
+    }
+    return out;
+  }
+  function summary(doc, idx) {
+    const n = idx.length, share = (col, ch) => (n ? idx.filter((i) => doc[col][i] === ch).length / n : null);
+    return {
+      n, whiff: share("c", "w"),
+      centered: share("xc", "1"), tied: share("xc", "0"), flail: share("xc", "2"),
+      linedup: share("zc", "1"), over: share("zc", "0"), under: share("zc", "2"),
+      ontime: share("yc", "1"), late: share("yc", "0"), early: share("yc", "2"),
+    };
+  }
+  // the pitch choices this player has under the hand filter: a pitcher's pitch types (most swings
+  // first), a hitter's pitch groups
+  function pitchChoices(doc) {
+    const idx = select(doc, state.hand, "all");
+    const keys = state.role === "b" ? Object.keys(P.GROUPS) : doc.types;
+    return keys.map((k) => [k, idx.filter((i) => inPitch(doc, i, k)).length]).filter(([, n]) => n > 0);
+  }
+
+  // ---- controls -------------------------------------------------------------------------------------
+  function fillSeasons() {
+    seasonSel.innerHTML = index.seasons.map((s) => `<option value="${s}">${s}</option>`).join("");
+    seasonSel.value = String(state.season);
+    seasonSel.disabled = index.seasons.length < 2;
+  }
+  seasonSel.addEventListener("change", () => go({ season: +seasonSel.value }));
+  roleBox.addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-role]");
+    if (!b) return;
+    const role = b.getAttribute("data-role");
+    if (role === state.role) return;
+    go({ role, player: lastPlayer[role] || state.player, pitch: "all" });
+  });
+  function fillRole() {
+    [].forEach.call(roleBox.children, (b) => b.setAttribute("aria-pressed", String(b.getAttribute("data-role") === state.role)));
+    playerLabel.textContent = roleWord(state.role);
+  }
+  function fillHands() {
+    const items = [["A", "All"], ["L", `vs ${vsName(state.role, "L")}`], ["R", `vs ${vsName(state.role, "R")}`]];
+    handBox.innerHTML = items.map(([h, label]) =>
+      `<button type="button" class="plpd-chip" data-hand="${h}" aria-pressed="${h === state.hand}">${esc(label)}</button>`).join("");
+  }
+  handBox.addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-hand]");
+    if (b) go({ hand: b.getAttribute("data-hand") });
+  });
+  function fillPitches(choices) {
+    const items = [["all", "All Pitches", null]].concat(choices.map(([k]) => [k, P.pitchName(k), P.color(k)]));
+    pitchBox.innerHTML = items.map(([k, label, col]) =>
+      `<button type="button" class="plpd-chip" data-pitch="${k}" aria-pressed="${k === state.pitch}">`
+      + (col ? `<i class="dot" style="background:${col}"></i>` : "") + `${esc(label)}</button>`).join("");
+  }
+  pitchBox.addEventListener("click", (ev) => {
+    const b = ev.target.closest("button[data-pitch]");
+    if (b) go({ pitch: b.getAttribute("data-pitch") });
+  });
+
+  // ---- tiles and table --------------------------------------------------------------------------------
+  function tile(label, value, note) {
+    return `<div class="val"><span>${esc(label)}</span><b>${value}</b>${note ? `<i>${esc(note)}</i>` : ""}</div>`;
+  }
+  function fillVals(s) {
+    vals.innerHTML = [
+      tile("Swings", thousands(s.n), s.n ? `${pct(s.whiff)} whiffs` : ""),
+      tile("Centered", pct(s.centered), s.n ? `Tied up ${pct(s.tied)} - Flail ${pct(s.flail)}` : ""),
+      tile("Lined Up", pct(s.linedup), s.n ? `Over ${pct(s.over)} - Under ${pct(s.under)}` : ""),
+      tile("On Time", pct(s.ontime), s.n ? `Late ${pct(s.late)} - Early ${pct(s.early)}` : ""),
+    ].join("");
+  }
+  function fillTable(doc, choices) {
+    const head = "<thead><tr><th>Pitch</th><th>Swings</th><th>Whiff</th><th>Centered</th><th>Lined Up</th><th>On Time</th></tr></thead>";
+    const row = (k) => {
+      const s = summary(doc, select(doc, state.hand, k)), col = k === "all" ? null : P.color(k);
+      return `<tr data-pitch="${k}" class="${k === state.pitch ? "on" : ""} ${k === "all" ? "whole" : ""}" tabindex="0">`
+        + `<td class="pitch">${col ? `<i class="dot" style="background:${col}"></i>` : ""}${esc(P.pitchName(k))}</td>`
+        + `<td>${thousands(s.n)}</td><td>${pct(s.whiff)}</td><td>${pct(s.centered)}</td><td>${pct(s.linedup)}</td><td>${pct(s.ontime)}</td></tr>`;
+    };
+    mixTable.innerHTML = head + "<tbody>" + ["all"].concat(choices.map(([k]) => k)).map(row).join("") + "</tbody>";
+  }
+  mixTable.addEventListener("click", (ev) => {
+    const tr = ev.target.closest("tr[data-pitch]");
+    if (tr) go({ pitch: tr.getAttribute("data-pitch") });
+  });
+  mixTable.addEventListener("keydown", (ev) => {
+    const tr = ev.target.closest("tr[data-pitch]");
+    if (tr && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); go({ pitch: tr.getAttribute("data-pitch") }); }
+  });
+
+  function setStatus(text, err) { status.textContent = text; status.hidden = !text; status.classList.toggle("err", !!err); }
+
+  // ---- state changes ----------------------------------------------------------------------------------
+  // the season's players in the current role, most swings first
+  function listedIn(role) { return roster.players.filter((e) => e[role] > 0).sort((a, b) => b[role] - a[role]); }
+
+  function go(change) {
+    state = Object.assign({}, state, change);
+    if (index.seasons.indexOf(state.season) < 0) state.season = index.seasons[0];
+    fillSeasons();
+    fillRole();
+    const seq = ++drawSeq;
+    playersFile(state.season).then((r) => {
+      if (seq !== drawSeq) return null;
+      roster = r;
+      byId = {};
+      r.players.forEach((e) => { byId[e.id] = e; });
+      listed = listedIn(state.role);
+      if (!listed.some((e) => e.id === state.player)) state.player = listed.length ? listed[0].id : null;
+      const e = byId[state.player];
+      playerQ.disabled = false;
+      if (!e) { setStatus(`No ${state.season} ${roleWord(state.role).toLowerCase()}s.`); results.hidden = true; return null; }
+      lastPlayer[state.role] = state.player;
+      showPicked(e);
+      return shardFile(state.season, state.role, state.player).then((shard) => {
+        if (seq !== drawSeq) return null;
+        const doc = shard[String(state.player)];
+        if (!doc) { setStatus(`No ${state.season} swings for ${e.name}.`); results.hidden = true; return null; }
+        const choices = pitchChoices(doc);
+        if (state.pitch !== "all" && !choices.some(([k]) => k === state.pitch)) state.pitch = "all";
+        writeHash();
+        fillHands();
+        fillPitches(choices);
+        const idx = select(doc, state.hand, state.pitch);
+        const s = summary(doc, idx);
+        fillVals(s);
+        fillTable(doc, choices);
+        // the located swings; the bat mirrored when most of them came from the left side
+        const xs = [], zs = [];
+        let lefties = 0;
+        idx.forEach((i) => {
+          if (doc.s[i] === "L") lefties++;
+          if (doc.x[i] == null || doc.z[i] == null) return;
+          xs.push(doc.x[i] / 10); zs.push(doc.z[i] / 10);
+        });
+        shown = {
+          name: e.name, season: state.season, pitch: state.pitch, vs: vsName(state.role, state.hand), xs, zs, n: s.n,
+          rates: s, lefty: lefties * 2 > idx.length, role: state.role,
+          key: `${state.season}/${state.role}/${state.player}/${state.hand}/${state.pitch}`,
+        };
+        setStatus("");
+        results.hidden = false;
+        png.disabled = false;
+        fig.setAttribute("aria-label", `${e.name}'s swing locations, ${P.pitchName(state.pitch)}${shown.vs ? " vs " + shown.vs : ""}, ${state.season}: `
+          + `${pct(s.centered)} centered, ${pct(s.linedup)} lined up, ${pct(s.ontime)} on time over ${thousands(s.n)} swings`);
+        return P.draw(fig, shown);
+      });
+    }).catch((err) => {
+      console.error(err);
+      if (seq === drawSeq) setStatus("Couldn't load the swing data. Try again in a moment.", true);
+    });
+  }
+
+  // ---- the player box: xMiss's name entry. Typing ranks full-name starts, then last-name starts,
+  // then anything containing it or an MLBAM id starting with it, most swings first within each ----
+  let listed = [], suggested = [], active = -1, committed = false;
+  function normalize(t) {
+    return t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase()
+      .replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+  }
+  function showPicked(e) {
+    if (document.activeElement === playerQ && !committed) return;
+    playerQ.value = e ? e.name : "";
+    committed = true;
+  }
+  function suggestions(query) {
+    const q = normalize(query);
+    if (!q) return listed.slice();
+    const scored = [];
+    listed.forEach((e) => {
+      const full = normalize(e.name), last = full.slice(full.lastIndexOf(" ") + 1);
+      let score;
+      if (full.indexOf(q) === 0) score = 0;
+      else if (last.indexOf(q) === 0) score = 1;
+      else if (full.indexOf(q) >= 0 || String(e.id).indexOf(q) === 0) score = 2;
+      else return;
+      scored.push([score, e]);
+    });
+    scored.sort((a, b) => a[0] - b[0] || b[1][state.role] - a[1][state.role]);
+    return scored.map((x) => x[1]);
+  }
+  function handNote(e) {
+    if (state.role === "b") return e.bats ? (e.bats === "S" ? "Switch" : `Bats ${e.bats}`) : "";
+    return e.throws ? `${e.throws}HP` : "";
+  }
+  function showSuggestions() {
+    suggested = suggestions(playerQ.value).slice(0, 400);
+    active = -1;
+    playerList.innerHTML = suggested.map((e, i) => {
+      const on = e.id === state.player ? ' aria-selected="true"' : "";
+      const note = [handNote(e), `${thousands(e[state.role])} swings`].filter(Boolean).join(" - ");
+      return `<li role="option" data-index="${i}"${on}><span>${esc(e.name)}</span><small>${esc(note)}</small></li>`;
+    }).join("");
+    playerList.hidden = !suggested.length;
+    playerQ.setAttribute("aria-expanded", suggested.length ? "true" : "false");
+  }
+  function hideSuggestions() {
+    playerList.hidden = true;
+    playerQ.setAttribute("aria-expanded", "false");
+    suggested = []; active = -1;
+  }
+  function setActive(i) {
+    active = i;
+    [].forEach.call(playerList.children, (li, k) => li.classList.toggle("active", k === i));
+    if (i >= 0) playerList.children[i].scrollIntoView({ block: "nearest" });
+  }
+  function startSearch() {
+    if (committed) { playerQ.value = ""; committed = false; }
+    showSuggestions();
+  }
+  function pickSuggested(e) {
+    hideSuggestions();
+    committed = true;
+    playerQ.blur();
+    go({ player: e.id, pitch: "all" });
+  }
+  playerQ.addEventListener("input", () => { committed = false; showSuggestions(); });
+  playerQ.addEventListener("focus", startSearch);
+  playerQ.addEventListener("click", () => { if (playerList.hidden) startSearch(); });
+  playerQ.addEventListener("blur", () => {
+    setTimeout(() => {
+      hideSuggestions();
+      if (!committed || !playerQ.value.trim()) { committed = false; showPicked(byId[state.player]); }
+    }, 150);
+  });
+  playerQ.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape") { hideSuggestions(); playerQ.blur(); return; }
+    if (playerList.hidden) {
+      if (ev.key === "ArrowDown") { ev.preventDefault(); showSuggestions(); if (suggested.length) setActive(0); }
+      return;
+    }
+    if (ev.key === "ArrowDown") { ev.preventDefault(); setActive((active + 1) % suggested.length); }
+    else if (ev.key === "ArrowUp") { ev.preventDefault(); setActive((active - 1 + suggested.length) % suggested.length); }
+    else if (ev.key === "Enter") {
+      ev.preventDefault();
+      if (active >= 0) pickSuggested(suggested[active]);
+      else if (suggested.length === 1) pickSuggested(suggested[0]);
+    }
+  });
+  playerList.addEventListener("pointerdown", (ev) => {
+    const li = ev.target.closest("li");
+    if (!li) return;
+    ev.preventDefault();
+    pickSuggested(suggested[+li.getAttribute("data-index")]);
+  });
+  playerList.addEventListener("pointermove", (ev) => {
+    const li = ev.target.closest("li");
+    if (li) setActive(+li.getAttribute("data-index"));
+  });
+
+  // ---- Share image (shared/share-image.js): the chart at 1600 x 1600 ------------------------------------
+  let sharedName = "Swing_Locations.png";
+  ShareImage.image(png, () => {
+    if (!shown) throw new Error("no chart");
+    const s = shown;
+    sharedName = [s.name.replace(/[^A-Za-z0-9]+/g, "_"), "Swing_Locations", s.season, P.pitchName(s.pitch).replace(/\s+/g, ""),
+      s.vs ? `vs${s.vs}` : null].filter(Boolean).join("_") + ".png";
+    const c = document.createElement("canvas");
+    return P.draw(c, s).then((cv) => new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("no image"))), "image/png")));
+  }, () => sharedName);
+
+  // ---- start --------------------------------------------------------------------------------------------
+  window.addEventListener("hashchange", () => {
+    const h = readHash();
+    if (!h || !index) return;
+    const next = { season: h.season || state.season, role: h.role || state.role, player: h.player || state.player,
+      hand: h.hand || "A", pitch: h.pitch || "all" };
+    if (Object.keys(next).some((k) => next[k] !== state[k])) go(next);
+  });
+  const hour = Math.floor(Date.now() / 3.6e6);
+  fetch(`${BASE}index.json?v=${hour}`).then((r) => { if (!r.ok) throw new Error(`${r.status}`); return r.json(); }).then((ix) => {
+    index = ix;
+    const h = readHash() || {};
+    const d = ix.default;
+    go({ season: h.season || d.season, role: h.role || d.role, player: h.player || d.player,
+      hand: h.hand || "A", pitch: h.pitch || "all" });
+  }).catch((err) => {
+    console.error(err);
+    setStatus("Couldn't load the swing data. Try reloading the page.", true);
+  });
+})();
