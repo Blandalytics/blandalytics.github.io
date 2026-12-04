@@ -1,95 +1,158 @@
 /*
-	Blandalytics dark theme for Phantom.
-	Loaded after main.css; the palette and font are the ones blandalytics.com uses.
+	Blandalytics homepage theme for Phantom, after the "Design to Reduce Eye Strain" system:
+	the Wine dark theme (near-black surfaces with a burgundy hue, warm off-white text, never
+	pure black or white), Atkinson Hyperlegible Next, 18px body text at line height 1.6,
+	nothing under 14px, headings at weight 600 with default letter spacing, underlined links.
+	Loaded after main.css.
 */
 
-@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap");
+@font-face {
+	font-family: "Atkinson Hyperlegible Next";
+	src: url("../fonts/atkinson/AtkinsonHyperlegibleNext-Regular.woff2") format("woff2");
+	font-weight: 400;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Atkinson Hyperlegible Next";
+	src: url("../fonts/atkinson/AtkinsonHyperlegibleNext-Medium.woff2") format("woff2");
+	font-weight: 500;
+	font-style: normal;
+	font-display: swap;
+}
+
+@font-face {
+	font-family: "Atkinson Hyperlegible Next";
+	src: url("../fonts/atkinson/AtkinsonHyperlegibleNext-SemiBold.woff2") format("woff2");
+	font-weight: 600;
+	font-style: normal;
+	font-display: swap;
+}
 
 :root {
-	--ground: #0d1117;
-	--surface: #151b23;
-	--raise: #1b222c;
-	--ink: #e3e9f1;
-	--muted: #8a96a6;
-	--faint: #6b7684;
-	--rule: #242c37;
+	/* surfaces: elevation by lightening, not shadows */
+	--surface-0: #1C0D0F;  /* page */
+	--surface-1: #2B181B;  /* cards, footer */
+	--surface-2: #351F22;  /* menu, header controls */
+	--surface-3: #3F262A;
+	/* text */
+	--text-primary: #E4DFDF;    /* 14.3:1 on surface-0 */
+	--text-secondary: #C9C2C3;  /* 10.8:1 */
+	--text-tertiary: #918788;   /* placeholder or disabled only */
+	--accent: #87B7E1;          /* titles and links */
+	--highlight: #FBD530;       /* focus rings only */
+	--divider: #3D2F31;
+	/* surface-0 as rgb, for the tile scrims */
+	--scrim: 28, 13, 15;
+	--radius-lg: 18px;
+	--font: "Atkinson Hyperlegible Next", Verdana, system-ui, -apple-system, "Segoe UI", sans-serif;
 	color-scheme: dark;
 }
 
 /* Base */
 
 	body {
-		background: var(--ground);
+		background: var(--surface-0);
 		-webkit-font-smoothing: antialiased;
 		-moz-osx-font-smoothing: grayscale;
 	}
 
-	h1, h2, h3, h4 {
-		text-wrap: balance;
+	/* main.css steps the base down to 14pt and 12pt as the window narrows; body text stays 18px */
+	body, input, select, textarea {
+		color: var(--text-primary);
+		font-family: var(--font);
+		font-size: 1.125rem;
+		font-weight: 400;
+		line-height: 1.6;
+	}
+
+	@media screen and (max-width: 1680px) {
+		body, input, select, textarea {
+			font-size: 1.125rem;
+		}
+	}
+
+	@media screen and (max-width: 1280px) {
+		body, input, select, textarea {
+			font-size: 1.125rem;
+		}
 	}
 
 	p {
 		text-wrap: pretty;
+		margin-bottom: 1.5em;
 	}
 
-	body, input, select, textarea {
-		color: var(--muted);
-		font-family: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
-		font-weight: 400;
+	h1, h2, h3, h4, h5, h6 {
+		color: var(--text-primary);
+		font-weight: 600;
+		letter-spacing: normal;
+		text-transform: none;
+		text-wrap: balance;
 	}
 
-	h1, h2, h3, h4, h5, h6, strong, b {
-		color: var(--ink);
+	strong, b {
+		color: var(--text-primary);
+		font-weight: 600;
 	}
 
-	h1 {
-		font-weight: 700;
-		letter-spacing: -0.02em;
-	}
-
-	h2, h3, h4, h5, h6 {
-		font-weight: 700;
-	}
-
+	/* links: the accent, always underlined */
 	a {
-		color: var(--ink);
-		border-bottom-color: var(--faint);
+		color: var(--accent);
+		border-bottom: 0;
+		text-decoration: underline;
+		text-decoration-thickness: 1px;
+		text-underline-offset: 0.18em;
 	}
 
+	/* main.css forces its pink hover color with !important; this only puts the accent back */
 	a:hover {
-		color: var(--ink) !important;
-		border-bottom-color: var(--ink);
+		color: var(--accent) !important;
+		text-decoration-thickness: 2px;
 	}
 
 	a:focus-visible {
-		outline: 2px solid var(--ink);
-		outline-offset: 2px;
+		outline: 2.5px solid var(--highlight);
+		outline-offset: 3px;
+		border-radius: 4px;
 	}
 
 	hr, blockquote, code, .box, ul.alt li, table tbody tr, table thead, table tfoot {
-		border-color: var(--rule);
+		border-color: var(--divider);
 	}
 
-/* Header */
+/* Header: the menu button */
 
 	#header nav ul li a {
-		background-color: rgba(13, 17, 23, 0.6);
+		background-color: var(--surface-2);
+		color: var(--text-primary);
+		font-weight: 500;
+		letter-spacing: normal;
+		text-transform: none;
+		text-decoration: none;
 	}
 
 	#header nav ul li a[href="#menu"]:before {
-		background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cstyle%3Eline %7B stroke-width: 8px%3B stroke: %23e3e9f1%3B %7D%3C/style%3E%3Cline x1='0' y1='25' x2='100' y2='25' /%3E%3Cline x1='0' y1='50' x2='100' y2='50' /%3E%3Cline x1='0' y1='75' x2='100' y2='75' /%3E%3C/svg%3E");
+		background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cstyle%3Eline %7B stroke-width: 8px%3B stroke: %23E4DFDF%3B %7D%3C/style%3E%3Cline x1='0' y1='25' x2='100' y2='25' /%3E%3Cline x1='0' y1='50' x2='100' y2='50' /%3E%3Cline x1='0' y1='75' x2='100' y2='75' /%3E%3C/svg%3E");
 	}
 
 	#header nav ul li a[href="#menu"]:after {
-		background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cstyle%3Eline %7B stroke-width: 8px%3B stroke: %238a96a6%3B %7D%3C/style%3E%3Cline x1='0' y1='25' x2='100' y2='25' /%3E%3Cline x1='0' y1='50' x2='100' y2='50' /%3E%3Cline x1='0' y1='75' x2='100' y2='75' /%3E%3C/svg%3E");
+		background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cstyle%3Eline %7B stroke-width: 8px%3B stroke: %23C9C2C3%3B %7D%3C/style%3E%3Cline x1='0' y1='25' x2='100' y2='25' /%3E%3Cline x1='0' y1='50' x2='100' y2='50' /%3E%3Cline x1='0' y1='75' x2='100' y2='75' /%3E%3C/svg%3E");
 	}
 
 /* Menu */
 
 	#menu {
-		background: var(--surface);
-		border-left: solid 1px var(--rule);
-		color: var(--ink);
+		background: var(--surface-2);
+		border-left: solid 1px var(--divider);
+		color: var(--text-primary);
+	}
+
+	#menu h2 {
+		font-size: 1.222em;  /* h3, 22px */
+		line-height: 1.3;
+		margin-bottom: 1em;
 	}
 
 	#menu > .inner > ul > li {
@@ -97,17 +160,23 @@
 	}
 
 	#menu > .inner > ul > li > a {
-		color: var(--ink);
+		color: var(--text-primary);
+		text-decoration: none;
 	}
 
-	/* A sport is a group: its name is a small label, its tools nested beneath. */
+	#menu > .inner > ul > li a:hover {
+		color: var(--accent) !important;
+		text-decoration: underline;
+	}
+
+	/* A sport is a group: its name is a label, its tools nested beneath. */
 	#menu > .inner > ul > li.group > a {
 		padding-bottom: 0.35em;
-		font-size: 0.75em;
-		font-weight: 700;
-		letter-spacing: 0.25em;
-		text-transform: uppercase;
-		color: var(--faint);
+		font-size: 0.833em;  /* label, 15px */
+		font-weight: 500;
+		letter-spacing: normal;
+		text-transform: none;
+		color: var(--text-secondary);
 	}
 
 	#menu > .inner > ul > li.group > ul {
@@ -122,67 +191,81 @@
 
 	#menu > .inner > ul > li.group > ul > li > a {
 		padding: 0.45em 0;
+		color: var(--text-primary);
+		text-decoration: none;
 	}
 
 	#menu > .close:before {
-		background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cstyle%3Eline %7B stroke-width: 8px%3B stroke: %23e3e9f1%3B %7D%3C/style%3E%3Cline x1='15' y1='15' x2='85' y2='85' /%3E%3Cline x1='85' y1='15' x2='15' y2='85' /%3E%3C/svg%3E");
+		background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cstyle%3Eline %7B stroke-width: 8px%3B stroke: %23E4DFDF%3B %7D%3C/style%3E%3Cline x1='15' y1='15' x2='85' y2='85' /%3E%3Cline x1='85' y1='15' x2='15' y2='85' /%3E%3C/svg%3E");
 	}
 
 	#menu > .close:after {
-		background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cstyle%3Eline %7B stroke-width: 8px%3B stroke: %238a96a6%3B %7D%3C/style%3E%3Cline x1='15' y1='15' x2='85' y2='85' /%3E%3Cline x1='85' y1='15' x2='15' y2='85' /%3E%3C/svg%3E");
+		background-image: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100' preserveAspectRatio='none'%3E%3Cstyle%3Eline %7B stroke-width: 8px%3B stroke: %23C9C2C3%3B %7D%3C/style%3E%3Cline x1='15' y1='15' x2='85' y2='85' /%3E%3Cline x1='85' y1='15' x2='15' y2='85' /%3E%3C/svg%3E");
 	}
 
-/* Intro */
+/* Intro: the title in the display style, the definition as a lead paragraph */
 
 	#main header h1 {
-		font-size: 3.5em;
+		font-size: 3rem;  /* display, 48px */
+		font-weight: 600;
 		line-height: 1.1;
-		margin-bottom: 0.2em;
+		margin-bottom: 0.25em;
+		color: var(--accent);
+	}
+
+	/* main.css pulls header paragraphs up 1em on wide screens */
+	#main header p {
+		margin-top: 0;
 	}
 
 	#main header .pronunciation {
-		margin: 0 0 0.75em 0;
-		letter-spacing: 0.02em;
-		color: var(--faint);
+		margin: 0 0 0.5em 0;
+		font-size: 0.833em;  /* caption, 15px */
+		line-height: 1.5;
+		color: var(--text-secondary);
 	}
 
 	#main header .definition {
-		font-size: 1.35em;
+		max-width: 33em;  /* measure-max */
+		font-size: 1.25rem;  /* lead, 20px */
 		line-height: 1.5;
-		margin-bottom: 1.5em;
-		color: var(--muted);
+		margin-bottom: 2em;
+		color: var(--text-primary);
 	}
 
 	@media screen and (max-width: 736px) {
 		#main header h1 {
-			font-size: 2.5em;
-		}
-
-		#main header .definition {
-			font-size: 1.15em;
+			font-size: 2.5rem;  /* display on phones, 40px */
 		}
 	}
 
 /* Sports: a section per sport, each with its own tile grid. */
 
 	.sport + .sport {
-		margin-top: 3.5em;
+		margin-top: 3em;
 	}
 
 	.sport > h2 {
 		display: flex;
 		align-items: center;
-		gap: 1.25em;
+		gap: 0.75em;
 		margin: 0;
-		font-size: 0.9em;
-		color: var(--ink);
+		font-size: 1.75rem;  /* h2, 28px */
+		line-height: 1.25;
+		color: var(--text-primary);
 	}
 
 	/* a rule runs from the heading to the edge */
 	.sport > h2:after {
 		content: '';
 		flex: 1;
-		border-top: solid 1px var(--rule);
+		border-top: solid 1px var(--divider);
+	}
+
+	@media screen and (max-width: 736px) {
+		.sport > h2 {
+			font-size: 1.5rem;  /* h2 on phones, 24px */
+		}
 	}
 
 	/* The articles carry their own top gutter, so the grid needs no extra gap under the heading. */
@@ -192,12 +275,11 @@
 
 /* Tiles: the app output shows through a dark scrim instead of Phantom's color wash. */
 
-	/* The edge is pure white at low opacity, so it reads the same over every picture. The
-	   template eases the tiles over 0.5s; a quicker ease-out keeps the hover responsive. */
+	/* The edge is the body text color at low opacity, so it reads the same over every picture. */
 	.tiles article > .image {
-		border: solid 1px oklch(1 0 0 / 0.1);
-		border-radius: 8px;
-		background: var(--surface);
+		border: solid 1px rgba(228, 223, 223, 0.1);
+		border-radius: var(--radius-lg);
+		background: var(--surface-1);
 		aspect-ratio: 1 / 1;
 		transition: transform 0.3s cubic-bezier(0.2, 0, 0, 1);
 	}
@@ -217,6 +299,13 @@
 	@media (prefers-reduced-motion: reduce) {
 		body:not(.is-touch) .tiles article:hover > .image {
 			transform: none;
+		}
+
+		.tiles article > .image,
+		.tiles article > .image:before,
+		.tiles article > a,
+		.tiles article > a .content {
+			transition: none;
 		}
 	}
 
@@ -239,22 +328,22 @@
 	.tiles article.style4 > .image:before,
 	.tiles article.style5 > .image:before,
 	.tiles article.style6 > .image:before {
-		background-image: linear-gradient(to bottom, rgba(13, 17, 23, 0.15) 0%, rgba(13, 17, 23, 0.55) 55%, rgba(13, 17, 23, 0.92) 100%);
-		background-color: rgba(13, 17, 23, 0);
+		background-image: linear-gradient(to bottom, rgba(var(--scrim), 0.15) 0%, rgba(var(--scrim), 0.55) 55%, rgba(var(--scrim), 0.92) 100%);
+		background-color: rgba(var(--scrim), 0);
 		opacity: 1;
 	}
 
 	/* Only the solid layer under the gradient changes on hover: a gradient can't be
 	   transitioned, so swapping it out would drop the scrim for a moment. */
 	body:not(.is-touch) .tiles article:hover > .image:before {
-		background-color: rgba(13, 17, 23, 0.84);
+		background-color: rgba(var(--scrim), 0.88);
 		opacity: 1;
 	}
 
 	/* Touch devices have no hover, so their tiles show just the title, over a scrim that
 	   only darkens the bottom edge behind it. */
 	body.is-touch .tiles article > .image:before {
-		background-image: linear-gradient(to bottom, rgba(13, 17, 23, 0) 50%, rgba(13, 17, 23, 0.8) 100%);
+		background-image: linear-gradient(to bottom, rgba(var(--scrim), 0) 45%, rgba(var(--scrim), 0.85) 100%);
 	}
 
 	body.is-touch .tiles article .content {
@@ -262,16 +351,26 @@
 	}
 
 	body:not(.is-touch) .tiles article:hover > .image {
-		transform: scale(1.04);
+		transform: scale(1.03);
 	}
 
 	.tiles article > a {
 		justify-content: flex-end;
 		align-items: flex-start;
-		padding: 1.25em 1.4em;
-		border-radius: 8px;
+		padding: 1.25em 1.35em;
+		border-radius: var(--radius-lg);
 		text-align: left;
-		color: var(--ink);
+		color: var(--text-primary);
+		text-decoration: none;
+	}
+
+	.tiles article > a:hover {
+		color: var(--text-primary) !important;
+	}
+
+	/* the focus ring goes around the whole tile */
+	.tiles article > a:focus-visible {
+		outline-offset: -2.5px;
 	}
 
 	body:not(.is-touch) .tiles article:hover > a {
@@ -279,35 +378,55 @@
 	}
 
 	.tiles article > a h2 {
-		font-size: 1.05em;
-		font-weight: 700;
-		letter-spacing: 0.08em;
-		text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6);
+		font-size: 1.375rem;  /* h3, 22px */
+		font-weight: 600;
+		line-height: 1.3;
+		letter-spacing: normal;
+		text-transform: none;
+		color: var(--text-primary);
+		text-shadow: 0 1px 8px rgba(var(--scrim), 0.8);
 	}
 
 	.tiles article > a .content p {
-		font-size: 0.9em;
-		color: var(--ink);
+		margin: 0.5em 0 0 0;
+		font-size: 1rem;  /* body-min, 16px */
+		line-height: 1.5;
+		color: var(--text-primary);
 	}
 
 /* Footer */
 
 	#footer {
-		background-color: var(--surface);
-		border-top: solid 1px var(--rule);
+		background-color: var(--surface-1);
+		border-top: solid 1px var(--divider);
+	}
+
+	#footer h2 {
+		font-size: 1.125rem;  /* h4, 18px */
+		line-height: 1.4;
+		margin-bottom: 0.75em;
+	}
+
+	#footer section.about p {
+		max-width: 29em;  /* measure-long, about 65 characters */
 	}
 
 	/* The wordmark sits on its own row above the About and Tools columns. */
 	#footer > .inner > .logo {
 		order: -2;
 		width: 100%;
-		margin: 0 0 2.5em 0;
+		margin: 0 0 2em 0;
 		border-bottom: 0;
-		color: var(--ink);
-		font-weight: 700;
-		letter-spacing: 0.35em;
+		color: var(--text-primary);
+		font-size: 1.375rem;
+		font-weight: 600;
+		letter-spacing: normal;
 		text-decoration: none;
-		text-transform: uppercase;
+		text-transform: none;
+	}
+
+	#footer > .inner > .logo:hover {
+		color: var(--text-primary) !important;
 	}
 
 	#footer > .inner > .logo > * {
@@ -316,13 +435,13 @@
 	}
 
 	#footer > .inner > .logo .symbol {
-		margin-right: 0.65em;
+		margin-right: 0.5em;
 	}
 
 	#footer > .inner > .logo .symbol img {
 		display: block;
-		width: 2em;
-		height: 2em;
+		width: 1.6em;
+		height: 1.6em;
 	}
 
 	/* main.css sizes the footer sections with nth-child, which the wordmark would shift. */
@@ -375,11 +494,13 @@
 	}
 
 	#footer > .inner .copyright {
-		color: var(--faint);
+		font-size: 0.9375rem;  /* caption, 15px */
+		line-height: 1.5;
+		color: var(--text-secondary);
 	}
 
 	#footer > .inner .copyright li {
-		border-left-color: var(--rule);
+		border-left-color: var(--divider);
 	}
 
 	#footer ul.tool-links {
@@ -390,9 +511,10 @@
 	#footer ul.tool-links li {
 		padding-left: 0;
 		margin-bottom: 0.4em;
+		line-height: 1.4;
 	}
 
-	/* the footer's tool links as 34px taps on a touch screen (22px, 0.4em apart, otherwise) */
+	/* the footer's tool links as taps of 36px or more on a touch screen */
 	@media (pointer: coarse) {
 		#footer ul.tool-links li {
 			margin-bottom: 0;
@@ -408,5 +530,26 @@
 			display: inline-block;
 			padding: 10px 0;
 			margin: -10px 0;
+		}
+	}
+
+/* Preferences */
+
+	/* more contrast: secondary text and dividers step up */
+	@media (prefers-contrast: more) {
+		:root {
+			--text-secondary: var(--text-primary);
+			--divider: #6E5F61;
+		}
+	}
+
+	/* Windows High Contrast: the system colors take over; the scrims would only hide the titles */
+	@media (forced-colors: active) {
+		.tiles article > .image:before {
+			display: none;
+		}
+
+		.tiles article > a h2 {
+			text-shadow: none;
 		}
 	}
