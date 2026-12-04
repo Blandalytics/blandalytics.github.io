@@ -74,8 +74,11 @@
   }
   function summary(doc, idx) {
     const n = idx.length, share = (col, ch) => (n ? idx.filter((i) => doc[col][i] === ch).length / n : null);
+    // the average miss distance: Statcast's, which only swinging strikes carry (Savant's leaderboard figure)
+    let mdSum = 0, mdN = 0;
+    if (doc.md) idx.forEach((i) => { if (doc.md[i] != null) { mdSum += doc.md[i] / 10; mdN++; } });
     return {
-      n, whiff: share("c", "w"),
+      n, whiff: share("c", "w"), missDist: mdN ? mdSum / mdN : null,
       centered: share("xc", "1"), tied: share("xc", "0"), flail: share("xc", "2"),
       linedup: share("zc", "1"), over: share("zc", "0"), under: share("zc", "2"),
       ontime: share("yc", "1"), late: share("yc", "0"), early: share("yc", "2"),

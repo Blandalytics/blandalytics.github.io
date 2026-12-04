@@ -243,7 +243,8 @@
 
   // Draw onto `canvas`. `d`: {name, season, pitch ("all", a group or a pitch code), vs (the
   // opponents, e.g. "RHP", or null for all), xs, zs (located swings, inches), n (scored swings),
-  // rates: {centered, linedup, ontime}, lefty (mirror for a left-handed hitter), key}.
+  // rates: {missDist (inches, or null), over, linedup, under, tied, centered, flail}, lefty (mirror
+  // for a left-handed hitter), key}.
   async function draw(canvas, d) {
     await ensureFonts();
     const mark = await loadWordmark();
@@ -273,28 +274,33 @@
       const w = 230, h = w * (mark.height / mark.width);
       ctx.drawImage(mark, (950 - w) * u, 46 * u, w * u, h * u);
     }
-    // the three rates, one line centred: the number in bold white, its name muted
-    if (d.n) {
-      const parts = [["Centered", d.rates.centered], ["Lined Up", d.rates.linedup], ["On Time", d.rates.ontime]];
-      const size = atLeast(20), sep = "   ";
-      const lineW = parts.reduce((w, [k, v], i) => w + (i ? width(sep, size) : 0) + width(`${k} `, size) + width(pct(v), size, 700), 0);
-      let x = 500 - lineW / 2;
-      parts.forEach(([k, v], i) => {
-        if (i) x += width(sep, size);
-        text(`${k} `, x, 180, { size, fill: C.subheader }); x += width(`${k} `, size);
-        text(pct(v), x, 180, { size, weight: 700 }); x += width(pct(v), size, 700);
+    // ---- legend, centred: the average miss distance (larger, its value bold), then the
+    // vertical and the along-the-bat categories, each label muted and its share in bold white ----
+    const LEG = [176, 216, 250];                   // baselines
+    const run = (parts, y, size) => {              // [string, bold?] pieces, centred as one line
+      const w = parts.reduce((s, [str, bold]) => s + width(str, size, bold ? 700 : 400), 0);
+      let x = 500 - w / 2;
+      parts.forEach(([str, bold, fill]) => {
+        text(str, x, y, { size, weight: bold ? 700 : 400, fill: fill || (bold ? C.text : C.subheader) });
+        x += width(str, size, bold ? 700 : 400);
       });
+    };
+    if (d.n) {
+      const md = d.rates.missDist;
+      run([["Avg. Miss Distance: ", false, C.text], [md == null ? "–" : `${md.toFixed(1)}"`, true]], LEG[0], atLeast(26));
+      const row = (items) => items.flatMap(([k, v], i) => (i ? [[" | ", false]] : []).concat([[`${k}: `, false], [pct(v), true]]));
+      const size = atLeast(20);
+      run(row([["Over", d.rates.over], ["Lined Up", d.rates.linedup], ["Under", d.rates.under]]), LEG[1], size);
+      run(row([["Tied Up", d.rates.tied], ["Centered", d.rates.centered], ["Flailed", d.rates.flail]]), LEG[2], size);
     }
 
-    // ---- footer: two lines, bottom left ----
-    const FS = atLeast(15), LH = FS * 1.3;
-    const footer = ["Where the ball passed the bat on each swing; bands hold 90, 70, 50, 30 and 10% of swings.",
-      "Data: Baseball Savant swing timing and miss distance, per swing"];
-    footer.forEach((line, i) => text(line, 50, 982 - (footer.length - 1 - i) * LH, { size: FS, fill: C.chrome }));
+    // ---- footer: the data credit alone, bottom left ----
+    const FS = atLeast(15);
+    text("Data: Baseball Savant", 50, 982, { size: FS, fill: C.chrome });
 
     // ---- plot box: true scale, the view widened to hold the 90% band plus 3", then padded
     // along its short side to fill the box ----
-    const box = { left: 50, right: 950, top: 205, bottom: 982 - (footer.length - 1) * LH - FS - 18 };
+    const box = { left: 50, right: 950, top: LEG[2] + 22, bottom: 982 - FS - 18 };
     const located = d.xs.length;
     const dn = located >= MIN_SWINGS ? density(d.key, d.xs, d.zs) : null;
     let x0 = -15, x1 = 15, z0 = -7.5, z1 = 7.5;

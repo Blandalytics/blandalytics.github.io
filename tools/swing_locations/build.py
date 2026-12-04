@@ -15,6 +15,8 @@ what the page loads, keys under swing-locations/ in the data bucket:
 Each player's columns hold one entry per scored swing (bunts are never scored):
   x, z    tenths of an inch (the location's best estimate: exact, or the middle of Savant's bin),
           null where Savant gave no location
+  md      Statcast's miss distance, tenths of an inch: swinging strikes only (null on contact and
+          on foul tips, which Statcast gives none), the swings Savant's leaderboard averages
   t       index into types (Statcast pitch codes; CS and SV fold into CU, the site's rule)
   s, h    one character per swing: the batter's side (L/R) and the pitcher's hand (L/R)
   c       contact: w whiff (foul tips included, as Savant counts them), f foul, i in play
@@ -44,7 +46,7 @@ import requests
 
 PREFIX = "swing-locations"
 BUCKET = "blandalytics-live"
-FORMAT = 1
+FORMAT = 2
 SHARDS = 64
 PEOPLE = "https://statsapi.mlb.com/api/v1/people"
 UA = "blandalytics.com swing-locations (+https://blandalytics.com/swing-locations/)"
@@ -56,7 +58,7 @@ CAT_DIGIT = {
     "z_cat": {"Over": "0", "Linedup": "1", "Under": "2"},
 }
 COLS = ["swing_id", "game_date", "batter", "pitcher", "stand", "p_throws", "pitch_type", "contact_code",
-        "x_in_est", "z_in_est", "x_cat", "y_cat", "z_cat"]
+        "x_in_est", "z_in_est", "x_cat", "y_cat", "z_cat", "miss_distance"]
 DEFAULT_NAME = "Aaron Judge"                  # shown on arrival when he batted that season
 
 
@@ -110,6 +112,7 @@ def player_doc(g: pd.DataFrame) -> dict:
         "n": int(len(g)),
         "x": [tenths(v) for v in g["x_in_est"]],
         "z": [tenths(v) for v in g["z_in_est"]],
+        "md": [tenths(v) for v in g["miss_distance"]],
         "t": [ti[t] for t in g["pitch_type"]],
         "s": "".join(g["stand"].astype(str)),
         "h": "".join(g["p_throws"].astype(str)),
