@@ -5,8 +5,8 @@
 // A chart is linkable as #<season>/<player id>/<game id | season>.
 
 import { prepare, defaultPick, summary, seasonBoard, gameBoard, valueAdded, teamMinutes, PTS_PER_FT } from "./model.js?v=2";
-import { draw, shotAt, W as FIG_W } from "./figure.js?v=13";
-import { drawScatter, SW } from "./scatter.js?v=5";
+import { draw, shotAt, W as FIG_W } from "./figure.js?v=14";
+import { drawScatter, SW } from "./scatter.js?v=6";
 
 const params = new URLSearchParams(location.search);
 const DATA = new URL(params.get("data") || "https://data.blandalytics.com/", location.href).href;
@@ -556,7 +556,7 @@ async function start() {
     const [manifest, grid] = await Promise.all([
       getJson(`nba/manifest.json?v=${Math.floor(Date.now() / 600000)}`),
       getJson("nba/xfg_grid.json?v=1"),
-      document.fonts.load('600 33px "Atkinson Hyperlegible Next"'), document.fonts.load('500 25px "Atkinson Hyperlegible Next"'), document.fonts.load('400 17px "Atkinson Hyperlegible Next"'),
+      document.fonts.load('700 33px "DM Sans"'), document.fonts.load('500 25px "DM Sans"'), document.fonts.load('400 17px "Work Sans"'),
     ]);
     if (!manifest.seasons?.length) throw new Error("no seasons yet");
     state.manifest = manifest;
