@@ -245,7 +245,7 @@
   // Draw onto `canvas`. `d`: {name, season, pitch ("all", a group or a pitch code), vs (the
   // opponents, e.g. "RHP", or null for all), xs, zs (located swings, inches), n (scored swings),
   // rates: {missDist (inches, or null), over, linedup, under, tied, centered, flail}, lefty (mirror
-  // for a left-handed hitter), key}.
+  // for a left-handed hitter), key, dots ({xw, zw}: half-widths per located swing, inches) or null.
   async function draw(canvas, d) {
     await ensureFonts();
     const mark = await loadWordmark();
@@ -342,6 +342,27 @@
         ctx.fill("evenodd");
       });
       tanaka(ctx, rings, dn.dens, ramp, gxS, gzS, flip, u);
+    }
+
+    // "Show swings": a dot per located swing over the bands, under the bat. A swing Savant gives
+    // only as a bin (x, z its middle, xw / zw half its width) is spread across the bin by a fixed
+    // pseudo-random draw, so the dots don't stack in rows and the image is the same every time.
+    if (d.dots && located) {
+      let seed = 0x9e3779b9;
+      const rnd = () => { seed = (Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x6d2b79f5) | 0; return ((seed >>> 0) / 4294967296) * 2 - 1; };
+      const r = 2.6 * u;
+      ctx.save();
+      ctx.globalAlpha = 0.45;
+      ctx.fillStyle = C.text;
+      ctx.beginPath();
+      for (let i = 0; i < located; i++) {
+        const jx = rnd(), jz = rnd();
+        const x = SX(d.xs[i] + jx * (d.dots.xw[i] || 0)), y = SY(d.zs[i] + jz * (d.dots.zw[i] || 0));
+        ctx.moveTo(x + r, y);
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+      ctx.restore();
     }
 
     // the bat over the bands: one outline, and the sweet spot (Savant's Centered zone) inside it

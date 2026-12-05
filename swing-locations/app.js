@@ -2,8 +2,8 @@
 // by the opponent's hand and by pitch type (a pitcher's own pitch types; a hitter's pitch groups).
 // Data, from tools/swing_locations/build.py: the bucket's swing-locations/index.json (read at an
 // hourly ?v=), <season>/players.json and <season>/<b|p>/<id % 64>.json, both at ?v=<index v>.
-// The URL hash holds the state: #<season>/<b|p>/<player>/<A|L|R>/<pitch>, pitch "all", a pitch
-// code (pitchers) or a group FB / BB / OS (hitters), e.g. #2026/b/592450/R/BB.
+// The URL hash holds the state: #<season>/<b|p>/<player>/<A|L|R>/<pitch>[/dots], pitch "all", a pitch
+// code (pitchers) or a group FB / BB / OS (hitters), e.g. #2026/b/592450/R/BB/dots ("Show swings" on).
 (function () {
   "use strict";
   // ?data=<url> swaps the bucket for a local build, on a local server only (testing a build)
@@ -14,12 +14,12 @@
   const $ = (id) => document.getElementById(id);
   const playerQ = $("playerQ"), playerList = $("playerList"), playerLabel = $("playerLabel"), seasonSel = $("season");
   const roleBox = $("role"), handBox = $("hand"), pitchBox = $("pitch"), status = $("status"), results = $("results");
-  const fig = $("fig"), vals = $("vals"), mixTable = $("mix"), png = $("png");
+  const fig = $("fig"), vals = $("vals"), mixTable = $("mix"), png = $("png"), dotsBox = $("dots"), dotsField = $("dotsField");
   const P = window.SwingLocPlot;
 
   let index = null;
   const cache = {};
-  let state = { season: null, role: "b", player: null, hand: "A", pitch: "all" };
+  let state = { season: null, role: "b", player: null, hand: "A", pitch: "all", dots: false };
   const lastPlayer = { b: null, p: null };       // each role's last player, kept across a role switch
   let roster = null;                             // the season's players.json
   let byId = {};
@@ -46,14 +46,14 @@
 
   // ---- URL state ------------------------------------------------------------------------------------
   function writeHash() {
-    const h = `#${state.season}/${state.role}/${state.player}/${state.hand}/${state.pitch}`;
+    const h = `#${state.season}/${state.role}/${state.player}/${state.hand}/${state.pitch}` + (state.dots ? "/dots" : "");
     if (location.hash !== h) history.replaceState(null, "", location.pathname + location.search + h);
   }
   function readHash() {
-    const [season, role, player, hand, pitch] = decodeURIComponent(location.hash.slice(1)).split("/");
+    const [season, role, player, hand, pitch, extra] = decodeURIComponent(location.hash.slice(1)).split("/");
     if (!season) return null;
     return { season: +season || null, role: role === "p" ? "p" : role === "b" ? "b" : null, player: +player || null,
-      hand: /^[ALR]$/.test(hand || "") ? hand : null, pitch: pitch || null };
+      hand: /^[ALR]$/.test(hand || "") ? hand : null, pitch: pitch || null, dots: extra === "dots" };
   }
 
   // ---- one player's swings, filtered ------------------------------------------------------------------
@@ -130,6 +130,8 @@
       `<button type="button" class="plpd-chip" data-pitch="${k}" aria-pressed="${k === state.pitch}">`
       + (col ? `<i class="dot" style="background:${col}"></i>` : "") + `${esc(label)}</button>`).join("");
   }
+  // "Show swings": off by default; it stays on across players and filters
+  dotsBox.addEventListener("change", () => go({ dots: dotsBox.checked }));
   pitchBox.addEventListener("click", (ev) => {
     const b = ev.target.closest("button[data-pitch]");
     if (b) go({ pitch: b.getAttribute("data-pitch") });
@@ -211,17 +213,22 @@
         const s = summary(doc, idx);
         fillVals(s);
         fillTable(doc, counts);
+        const canDots = !!doc.xw;                 // a build that carries the bin widths (FORMAT 3)
+        dotsField.hidden = !canDots;
+        dotsBox.checked = canDots && state.dots;
         // the located swings; the bat mirrored when most of them came from the left side
-        const xs = [], zs = [];
+        const xs = [], zs = [], xw = [], zw = [];
         let lefties = 0;
         idx.forEach((i) => {
           if (doc.s[i] === "L") lefties++;
           if (doc.x[i] == null || doc.z[i] == null) return;
           xs.push(doc.x[i] / 10); zs.push(doc.z[i] / 10);
+          if (canDots) { xw.push(doc.xw[i] / 10); zw.push(doc.zw[i] / 10); }
         });
         shown = {
           name: e.name, season: state.season, pitch: state.pitch, vs: vsName(state.role, state.hand), xs, zs, n: s.n,
           rates: s, lefty: lefties * 2 > idx.length, role: state.role,
+          dots: canDots && state.dots ? { xw, zw } : null,
           key: `${state.season}/${state.role}/${state.player}/${state.hand}/${state.pitch}`,
         };
         setStatus("");
@@ -340,7 +347,7 @@
     if (!shown) throw new Error("no chart");
     const s = shown;
     sharedName = [s.name.replace(/[^A-Za-z0-9]+/g, "_"), "Swing_Locations", s.season, P.pitchName(s.pitch).replace(/\s+/g, ""),
-      s.vs ? `vs${s.vs}` : null].filter(Boolean).join("_") + ".png";
+      s.vs ? `vs${s.vs}` : null, s.dots ? "swings" : null].filter(Boolean).join("_") + ".png";
     const c = document.createElement("canvas");
     return P.draw(c, s).then((cv) => new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("no image"))), "image/png")));
   }, () => sharedName);
@@ -350,7 +357,7 @@
     const h = readHash();
     if (!h || !index) return;
     const next = { season: h.season || state.season, role: h.role || state.role, player: h.player || state.player,
-      hand: h.hand || "A", pitch: h.pitch || "all" };
+      hand: h.hand || "A", pitch: h.pitch || "all", dots: !!h.dots };
     if (Object.keys(next).some((k) => next[k] !== state[k])) go(next);
   });
   const hour = Math.floor(Date.now() / 3.6e6);
@@ -360,7 +367,7 @@
     const d = ix.default;
     const own = h.player ? {} : d;               // a linked player starts unfiltered; the default view has its own
     go({ season: h.season || d.season, role: h.role || d.role, player: h.player || d.player,
-      hand: h.hand || own.hand || "A", pitch: h.pitch || own.pitch || "all" });
+      hand: h.hand || own.hand || "A", pitch: h.pitch || own.pitch || "all", dots: !!h.dots });
   }).catch((err) => {
     console.error(err);
     setStatus("Couldn't load the swing data. Try reloading the page.", true);
