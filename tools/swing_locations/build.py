@@ -16,6 +16,8 @@ what the page loads, keys under swing-locations/ in the data bucket:
 Each player's columns hold one entry per scored swing (bunts are never scored):
   x, z    tenths of an inch (the location's best estimate: exact, or the middle of Savant's bin),
           null where Savant gave no location
+  xw, zw  half the width of the range x / z is known to, tenths of an inch: 0 where exact, else
+          half of Savant's bin (x, z are its middle); the page spreads the swing dots across it
   md      Statcast's miss distance, tenths of an inch: swinging strikes only (null on contact and
           on foul tips, which Statcast gives none), the swings Savant's leaderboard averages
   t       index into types (Statcast pitch codes; CS and SV fold into CU, the site's rule)
@@ -47,7 +49,7 @@ import requests
 
 PREFIX = "swing-locations"
 BUCKET = "blandalytics-live"
-FORMAT = 2
+FORMAT = 3
 SHARDS = 64
 PEOPLE = "https://statsapi.mlb.com/api/v1/people"
 UA = "blandalytics.com swing-locations (+https://blandalytics.com/swing-locations/)"
@@ -59,7 +61,8 @@ CAT_DIGIT = {
     "z_cat": {"Over": "0", "Linedup": "1", "Under": "2"},
 }
 COLS = ["swing_id", "game_date", "batter", "pitcher", "stand", "p_throws", "pitch_type", "contact_code",
-        "x_in_est", "z_in_est", "x_cat", "y_cat", "z_cat", "miss_distance"]
+        "x_in_est", "z_in_est", "x_in_lo", "x_in_hi", "z_in_lo", "z_in_hi", "x_cat", "y_cat", "z_cat",
+        "miss_distance"]
 DEFAULT = {"name": "Yordan Alvarez", "hand": "R", "pitch": "FB"}   # arrival view: vs RHP fastballs, when he batted
 
 
@@ -105,6 +108,10 @@ def tenths(v) -> int | None:
     return None if pd.isna(v) else int(round(float(v) * 10))
 
 
+def half_width(lo, hi) -> int:
+    return 0 if pd.isna(lo) or pd.isna(hi) else int(round((float(hi) - float(lo)) * 5))
+
+
 def player_doc(g: pd.DataFrame) -> dict:
     types = list(dict.fromkeys(g["pitch_type"].value_counts().index))     # most swings first
     ti = {t: i for i, t in enumerate(types)}
@@ -113,6 +120,8 @@ def player_doc(g: pd.DataFrame) -> dict:
         "n": int(len(g)),
         "x": [tenths(v) for v in g["x_in_est"]],
         "z": [tenths(v) for v in g["z_in_est"]],
+        "xw": [half_width(lo, hi) for lo, hi in zip(g["x_in_lo"], g["x_in_hi"])],
+        "zw": [half_width(lo, hi) for lo, hi in zip(g["z_in_lo"], g["z_in_hi"])],
         "md": [tenths(v) for v in g["miss_distance"]],
         "t": [ti[t] for t in g["pitch_type"]],
         "s": "".join(g["stand"].astype(str)),

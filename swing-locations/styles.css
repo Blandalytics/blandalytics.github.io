@@ -33,6 +33,7 @@
 .mix th:first-child,.mix td:first-child{padding-left:12px}
 .mix th:last-child,.mix td:last-child{padding-right:12px}
 .mix th:first-child,.mix td:first-child{text-align:left}
+.dots-check{align-self:flex-end}
 .mix tbody tr{cursor:pointer}
 .mix tbody tr.few{cursor:default}
 .mix tbody tr.few:hover td{background:none}
