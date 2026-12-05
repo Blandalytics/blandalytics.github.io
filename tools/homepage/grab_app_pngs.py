@@ -54,6 +54,10 @@ APPS = [
      "!document.getElementById('png').hidden && document.querySelector('.main-svg, canvas') && document.title.includes('Gavin Williams')", "png_download"),
     ("swing-profiles", "https://blandalytics.com/swing-profiles/",
      "document.getElementById('fig') && document.getElementById('fig').width > 0 && document.getElementById('out') && !document.getElementById('out').hidden", "share_png_download"),
+    # Yordan Alvarez's 2026 swings vs RHP fastballs (the page's default view)
+    ("swing-locations", "https://blandalytics.com/swing-locations/#2026/b/670541/R/FB",
+     "!document.getElementById('png').disabled && document.getElementById('playerQ').value.includes('Alvarez')"
+     " && document.fonts.status === 'loaded'", "png_download"),
     ("batted-balls", "https://blandalytics.com/batted-balls/",
      "document.getElementById('fig') && document.getElementById('fig').width > 0 && document.getElementById('out') && !document.getElementById('out').hidden", "share_png_download"),
     # Nolan McLean, 2026, the concentration view
