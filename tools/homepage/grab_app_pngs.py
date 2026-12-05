@@ -58,6 +58,10 @@ APPS = [
     ("swing-locations", "https://blandalytics.com/swing-locations/#2026/b/670541/R/FB",
      "!document.getElementById('png').disabled && document.getElementById('playerQ').value.includes('Alvarez')"
      " && document.fonts.status === 'loaded'", "png_download"),
+    # Pete Crow-Armstrong, 2026, the page's default view
+    ("pull-air-pred", "https://blandalytics.com/pull-air-pred/#2026/691718/A",
+     "!document.getElementById('png').disabled && document.getElementById('playerQ').value.includes('Crow-Armstrong')"
+     " && document.fonts.status === 'loaded'", "png_download"),
     ("batted-balls", "https://blandalytics.com/batted-balls/",
      "document.getElementById('fig') && document.getElementById('fig').width > 0 && document.getElementById('out') && !document.getElementById('out').hidden", "share_png_download"),
     # Nolan McLean, 2026, the concentration view
