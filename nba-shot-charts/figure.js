@@ -9,7 +9,7 @@ import { SEASON_SHOT_LIMIT, density } from "./model.js?v=2";
 export const W = 800, H = 1390;
 
 const C = {
-  bg: "#1C0D0F", panel: "#2B181B", ink: "#E4DFDF", nav: "#C9C2C3", kpi: "#D0CBCB", axis: "#776668",
+  bg: "#1C0D0F", panel: "#2B181B", ink: "#E4DFDF", nav: "#C9C2C3", kpi: "#D0CBCB", axis: "#776668", accent: "#87B7E1",
   // div-warm-4 (made, points added) and div-cool-4 (missed, points given back): about 7:1 on the
   // background, and brighter than any court colour, which they sit on with a background ring
   amber: "#D98F88", cyan: "#7EA8DF",
@@ -83,7 +83,7 @@ export function draw(canvas, sum, grid, { scale = 2, title } = {}) {
   ctx.fillStyle = C.bg;
   ctx.fillRect(0, 0, W, H);
 
-  text(ctx, title, W / 2, 46, { font: `600 ${fit(ctx, title, 600, 33, W - 48)}px ${DISPLAY}`, align: "center" });
+  heading(ctx, title, sum.player.name, `600 ${fit(ctx, title, 600, 33, W - 48)}px ${DISPLAY}`);
   const heat = colormap();
   court(ctx, sum, grid, heat);
   colorbar(ctx, sum, heat);
@@ -94,6 +94,18 @@ export function draw(canvas, sum, grid, { scale = 2, title } = {}) {
 function fit(ctx, s, weight, max, room) {
   ctx.font = `${weight} ${max}px ${DISPLAY}`;
   return Math.max(18, Math.floor(max * Math.min(1, room / ctx.measureText(s).width)));
+}
+
+// the title, centred, with the player's name in the accent blue the site uses for names
+function heading(ctx, title, name, font) {
+  ctx.font = font;
+  const i = title.indexOf(name);
+  const parts = i < 0 ? [[title, C.ink]] : [[title.slice(0, i), C.ink], [name, C.accent], [title.slice(i + name.length), C.ink]];
+  let x = W / 2 - ctx.measureText(title).width / 2;
+  for (const [s, color] of parts) {
+    text(ctx, s, x, 46, { font, color });
+    x += ctx.measureText(s).width;
+  }
 }
 
 function text(ctx, s, x, y, { font = `400 17px ${TEXT}`, color = C.ink, align = "left", baseline = "middle" } = {}) {
