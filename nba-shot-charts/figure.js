@@ -1,44 +1,44 @@
 // NBA Shot Charts: the app's scoring summary figure (shot_summary() in nba_shot_chart.py),
 // drawn on an 800 x 1440 canvas with the app's two panels stacked: the court and its xPTS scale
-// on top, the points waterfall under it. In the "Design to Reduce Eye Strain" Wine colors: warm
-// (div-warm-4) where a player made shots and added points, cool (div-cool-4) where they missed and
-// gave some back, the xPTS court in the system's diverging scale held to its quieter steps.
+// on top, the points waterfall under it. Amber where a player made shots and added points, cyan
+// where they missed and gave some back, the xPTS court in seaborn's vlag.
 
 import { SEASON_SHOT_LIMIT, density } from "./model.js?v=2";
 
 export const W = 800, H = 1390;
 
 const C = {
-  bg: "#1C0D0F", panel: "#2B181B", ink: "#E4DFDF", nav: "#C9C2C3", kpi: "#D0CBCB", axis: "#776668",
-  // div-warm-4 (made, points added) and div-cool-4 (missed, points given back): about 7:1 on the
-  // background, and brighter than any court colour, which they sit on with a background ring
-  amber: "#D98F88", cyan: "#7EA8DF",
-  // court lines: text-secondary over a background-coloured edge, so they read on any band
-  line: "#C9C2C3", outline: "#1C0D0F",
+  bg: "#292c42", ink: "#f0f1f5", nav: "#cbd7fd",
+  // PLPD's amber (made, points added) and cyan (missed, points given back), as Model Drilldown
+  // uses them, each set to the luminance (0.234) with the same contrast against the background and
+  // white (~3.7:1, ~3.4:1 against the scale's near-white midpoint)
+  amber: "#c86e00", cyan: "#0092a9",
+  line: "#000000", outline: "#ffffff",
 };
-const DISPLAY = '"Atkinson Hyperlegible Next", Verdana, system-ui, sans-serif';
-const TEXT = DISPLAY;
+const DISPLAY = '"DM Sans", system-ui, sans-serif';
+const TEXT = '"Work Sans", system-ui, sans-serif';
 
-// The app's CenteredNorm(1.09, 0.42) over the Wine diverging scale's warm half: div-mid at 1.09 up to
-// div-warm-3, and below 1.09 down from div-mid toward the background (div-cool-1 at a third), so the
-// worst spots sink into the card as the app's faded vlag had them and the cool misses stand out. It
-// stops at step 3 so the court stays quiet under the shots; 256 flat steps, as matplotlib looks a cmap up
+// The app's cmap="vlag" over its CenteredNorm(1.09, 0.42): xfg_grid.json carries the 256 colours,
+// looked up as matplotlib does (no blending between them)
 const NORM = { lo: 1.09 - 0.42, hi: 1.09 + 0.42 };
 const BAR = { lo: 0.69, hi: 1.51 };   // the colorbar's span, cb.ax.set(xlim=(0.69, 1.51))
-const DIVERGING = ["#2B252A", "#2F2B2F", "#333133", "#373737", "#5C4C4A", "#84615E", "#AE7873"];
 
-let ramp = null;
-function colormap() {
-  if (!ramp) {
-    const stops = DIVERGING.map(rgb), n = stops.length - 1;
-    ramp = Array.from({ length: 256 }, (_, i) => {
-      const t = (i / 255) * n, k = Math.min(n - 1, Math.floor(t)), f = t - k;
-      return `rgb(${stops[k].map((c, j) => Math.round(c + (stops[k + 1][j] - c) * f)).join(",")})`;
-    });
+// ...with its low half blended into the figure's background, all the way at the bottom, so the
+// worst spots sink into the card; white at 1.09 and the red half stay vlag's
+const faded = new WeakMap();
+function colormap(cmap) {
+  if (!faded.has(cmap)) {
+    const bg = rgb(C.bg), half = cmap.length / 2;
+    faded.set(cmap, cmap.map((hex, i) => {
+      if (i >= half) return hex;
+      const w = 1 - i / half;   // 1 at the bottom, 0 at the midpoint
+      return `rgb(${rgb(hex).map((c, k) => Math.round(c + (bg[k] - c) * w)).join(",")})`;
+    }));
   }
+  const colors = faded.get(cmap);
   return (v) => {
     const t = (v - NORM.lo) / (NORM.hi - NORM.lo);
-    return ramp[Math.min(255, Math.max(0, Math.floor(t * 256)))];
+    return colors[Math.min(colors.length - 1, Math.max(0, Math.floor(t * colors.length)))];
   };
 }
 
@@ -82,8 +82,8 @@ export function draw(canvas, sum, grid, { scale = 2, title } = {}) {
   ctx.fillStyle = C.bg;
   ctx.fillRect(0, 0, W, H);
 
-  text(ctx, title, W / 2, 46, { font: `600 ${fit(ctx, title, 600, 33, W - 48)}px ${DISPLAY}`, align: "center" });
-  const heat = colormap();
+  text(ctx, title, W / 2, 46, { font: `700 ${fit(ctx, title, 700, 33, W - 48)}px ${DISPLAY}`, align: "center" });
+  const heat = colormap(grid.cmap);
   court(ctx, sum, grid, heat);
   colorbar(ctx, sum, heat);
   waterfall(ctx, sum);
@@ -133,7 +133,7 @@ function court(ctx, sum, grid, heat) {
   ctx.restore();
 
   if (sum.limited) {
-    text(ctx, `Last ${SEASON_SHOT_LIMIT} shots`, cx(0), cy(-47.5), { font: `400 14px ${TEXT}`, align: "center", baseline: "bottom", color: C.nav });
+    text(ctx, `Last ${SEASON_SHOT_LIMIT} shots`, cx(0), cy(-47.5), { font: `italic 300 14px ${TEXT}`, align: "center", baseline: "bottom" });
   }
 }
 
@@ -177,7 +177,7 @@ const lane = (c) => {
   c.stroke();
 };
 
-// every line twice: a background-coloured edge under a text-secondary line. Joined lines are
+// every line twice, as the app draws them: a white outline under a black line. Joined lines are
 // one path with mitred corners, and open ends are square-capped in both passes, so the white
 // shows evenly all round, ends and corners included.
 function courtLines(ctx) {
@@ -188,31 +188,30 @@ function courtLines(ctx) {
   for (const path of paths) { ctx.strokeStyle = C.line; ctx.lineWidth = LINE.inner; path(ctx); }
   ctx.lineCap = "butt";
 
-  // the free-throw circle: an edge ring, the line solid on top, dashed underneath
+  // the free-throw circle: a white ring, solid black on top, dashed black underneath
   ctx.strokeStyle = C.outline; ctx.lineWidth = LINE.outer; arc(0, 190 - yAdj, 60, 0, 360)(ctx);
   ctx.strokeStyle = C.line; ctx.lineWidth = LINE.inner;
   arc(0, 190 - yAdj, 60, 0, 180)(ctx);
   arc(0, 190 - yAdj, 60, 180, 360, true)(ctx);
-  // baseline and sidelines, in the axis colour
-  ctx.strokeStyle = C.axis; ctx.lineWidth = LINE.inner;
+  // baseline and sidelines, white
+  ctx.strokeStyle = C.outline; ctx.lineWidth = LINE.inner;
   seg(-250, -yAdj, 250, -yAdj)(ctx);
   seg(-249, -yAdj, -249, 470)(ctx);
   seg(249, -yAdj, 249, 470)(ctx);
   ctx.setLineDash([]);
 }
 
-// the hoop and backboard, the line colour over an edge, drawn last
+// the hoop (black over white) and backboard (white over black), drawn last
 function rim(ctx) {
   const board = seg(-30, 40 - Y_ADJ, 30, 40 - Y_ADJ), hoop = arc(0, 0, 7.5, 0, 360);
-  ctx.strokeStyle = C.outline; ctx.lineWidth = LINE.outer; board(ctx);
-  ctx.strokeStyle = C.line; ctx.lineWidth = LINE.inner; board(ctx);
+  ctx.strokeStyle = C.line; ctx.lineWidth = LINE.outer; board(ctx);
+  ctx.strokeStyle = C.outline; ctx.lineWidth = LINE.inner; board(ctx);
   ctx.strokeStyle = C.outline; ctx.lineWidth = LINE.outer; hoop(ctx);
   ctx.strokeStyle = C.line; ctx.lineWidth = LINE.inner; hoop(ctx);
   ctx.setLineDash([]);
 }
 
-// misses as an open cool X over an opaque background one, makes as a warm dot with a 2px
-// background ring, so overlapping marks keep their edges
+// misses as an open cyan X over an opaque white one, makes as an amber dot with a white edge
 /** The charted shot nearest a point in the figure's own pixels (W x H), within a marker's reach
  *  (or null), with its centre: for the court's hover. */
 export function shotAt(sum, x, y) {
@@ -250,7 +249,7 @@ function shots(ctx, marked) {
     ctx.beginPath();
     ctx.arc(cx(s.x), cy(s.y), DOT_R, 0, Math.PI * 2);
     ctx.fillStyle = C.amber; ctx.fill();
-    ctx.strokeStyle = C.outline; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = C.outline; ctx.lineWidth = 1.4; ctx.stroke();
   }
 }
 
@@ -270,17 +269,17 @@ function colorbar(ctx, sum, heat) {
       xs.forEach((x, i) => ctx.lineTo(cbx(x), top + h - ys[i] * h));
       ctx.lineTo(cbx(xs[xs.length - 1]), top + h);
       ctx.closePath();
-      ctx.fillStyle = "rgba(28,13,15,.5)";   // C.bg at 50%
+      ctx.fillStyle = "rgba(41,44,66,.5)";   // C.bg at 50%
       ctx.fill();
-      // a thin light edge along the curve (not along the bar's floor)
+      // a thin white edge along the curve (not along the bar's floor)
       ctx.beginPath();
       xs.forEach((x, i) => (i ? ctx.lineTo : ctx.moveTo).call(ctx, cbx(x), top + h - ys[i] * h));
-      ctx.strokeStyle = C.nav; ctx.lineWidth = 1; ctx.lineJoin = "round";
+      ctx.strokeStyle = C.outline; ctx.lineWidth = 1; ctx.lineJoin = "round";
       ctx.stroke();
     }
   }
-  // an axis-coloured edge: 2 on the top and sides, half that along the bottom where it meets the court
-  ctx.strokeStyle = C.axis; ctx.lineWidth = 2; ctx.lineJoin = "miter";
+  // a white edge: 2 on the top and sides, half that along the bottom where it meets the court
+  ctx.strokeStyle = C.outline; ctx.lineWidth = 2; ctx.lineJoin = "miter";
   ctx.beginPath();
   ctx.moveTo(CB.x0, top + h); ctx.lineTo(CB.x0, top); ctx.lineTo(CB.x0 + CB.w, top); ctx.lineTo(CB.x0 + CB.w, top + h);
   ctx.stroke();
@@ -290,7 +289,7 @@ function colorbar(ctx, sum, heat) {
   // ticks along the top, as matplotlib places them
   for (let v = 0.7; v <= 1.5001; v += 0.1) {
     const x = cbx(v);
-    ctx.strokeStyle = C.axis; ctx.lineWidth = 1.5;
+    ctx.strokeStyle = C.ink; ctx.lineWidth = 1;
     ctx.beginPath(); ctx.moveTo(x, top); ctx.lineTo(x, top - 5); ctx.stroke();
     text(ctx, v.toFixed(1), x, top - 8, { font: `400 14px ${TEXT}`, align: "center", baseline: "bottom", color: C.nav });
   }
@@ -304,7 +303,7 @@ function colorbar(ctx, sum, heat) {
     ctx.strokeStyle = color; ctx.lineWidth = width;
     ctx.beginPath(); ctx.moveTo(cbx(v), top); ctx.lineTo(cbx(v), top + h); ctx.stroke();
   };
-  // the arrow from xPts/Shot to Pts/Shot: a background outline, then the line (an edge under its colour),
+  // the arrow from xPts/Shot to Pts/Shot: a white outline, then the line (white under its colour),
   // then the arrow's fill, so its point ends on the coloured line's near edge
   const ACTUAL_W = 2.5;
   const shaft = Math.abs(actual - expected) >= 0.025 && Number.isFinite(actual) && Number.isFinite(expected)
@@ -324,7 +323,7 @@ function colorbar(ctx, sum, heat) {
   vline(expected, C.bg, 2.5);   // xPts/Shot, in the background's colour
 
   // xPts/Shot and Pts/Shot in pills (Lineup Sim's stat box) hanging from the bar into the court's
-  // empty top corners: a small label over the value, on the figure's background
+  // empty top corners: a small label over the value, both in bold white, on the figure's background
   pill("xPts/Shot", expected, -1);
   pill("Pts/Shot", actual, 1);
 
@@ -339,11 +338,11 @@ function colorbar(ctx, sum, heat) {
     lines.lineTo(inner + side * r, y1);
     lines.arcTo(inner, y1, inner, y1 - r, r);
     lines.lineTo(inner, y0);
-    ctx.strokeStyle = C.axis; ctx.lineWidth = 2; ctx.lineJoin = "miter"; ctx.lineCap = "butt";
+    ctx.strokeStyle = C.outline; ctx.lineWidth = 2; ctx.lineJoin = "miter"; ctx.lineCap = "butt";
     ctx.stroke(lines);
     const mid = (edge + inner) / 2;
-    text(ctx, name, mid, y0 + 24, { font: `500 16px ${DISPLAY}`, align: "center", color: C.nav });
-    text(ctx, Number.isFinite(v) ? v.toFixed(2) : "–", mid, y0 + 58, { font: `600 36px ${DISPLAY}`, align: "center", color: C.kpi });
+    text(ctx, name, mid, y0 + 24, { font: `700 16px ${DISPLAY}`, align: "center" });
+    text(ctx, Number.isFinite(v) ? v.toFixed(2) : "–", mid, y0 + 58, { font: `700 36px ${DISPLAY}`, align: "center" });
   }
 }
 
@@ -379,12 +378,12 @@ function waterfall(ctx, sum) {
   const total = Math.round(values.reduce((a, b) => a + b, 0));
 
   // the two halves: shots, then free throws
-  ctx.strokeStyle = C.axis; ctx.lineWidth = 1.5;
+  ctx.strokeStyle = "rgba(255,255,255,.25)"; ctx.lineWidth = 1.4;
   ctx.beginPath(); ctx.moveTo(fx(2.5), fy(0)); ctx.lineTo(fx(2.5), fy(ymax * 0.95)); ctx.stroke();
 
   // dotted steps from each bar's end to the next bar, drawn first so the bars sit on them: each starts
   // where its bar's rounded corner begins, so it meets the bar rather than stopping short of the curve
-  ctx.strokeStyle = C.nav; ctx.lineWidth = 1.5; ctx.setLineDash([2, 3]);
+  ctx.strokeStyle = C.outline; ctx.lineWidth = 1.4; ctx.setLineDash([1.5, 1.5]);
   cum.forEach((c, i) => {
     const r = barRadius(fx(i - 0.4), fx(i + 0.4), fy(c - values[i]), fy(c));
     ctx.beginPath(); ctx.moveTo(fx(i + 0.4) - r, fy(c)); ctx.lineTo(fx(i + 0.61), fy(c)); ctx.stroke();
@@ -396,7 +395,7 @@ function waterfall(ctx, sum) {
     ctx.fill(bar(fx(i - 0.4), fx(i + 0.4), start, end));
   });
   // the total, across
-  ctx.strokeStyle = C.ink; ctx.lineWidth = 1.5;
+  ctx.strokeStyle = C.outline; ctx.lineWidth = 1.4;
   ctx.beginPath(); ctx.moveTo(fx(-0.48), fy(total)); ctx.lineTo(fx(5.5), fy(total)); ctx.stroke();
 
   values.forEach((v, i) => {
@@ -406,10 +405,10 @@ function waterfall(ctx, sum) {
     tag(ctx, `${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(1)}`, fx(i), fy(cum[i]), tone, sum.game == null ? 14 : 17);
   });
 
-  text(ctx, `${total} Points Scored`, fx(2.5), fy(max * 1.225), { font: `600 25px ${DISPLAY}`, align: "center" });
+  text(ctx, `${total} Points Scored`, fx(2.5), fy(max * 1.225), { font: `700 25px ${DISPLAY}`, align: "center" });
   text(ctx, `Pts via Shots: ${sum.shotPoints.toFixed(0)}`, fx(1), fy(max * 1.15), { font: `500 18px ${DISPLAY}`, align: "center" });
   text(ctx, `Pts via Free Throws: ${sum.ftPoints.toFixed(0)}`, fx(4), fy(max * 1.15), { font: `500 18px ${DISPLAY}`, align: "center" });
-  text(ctx, "blandalytics.com", fx(4.1), FALL.bottom - 4, { font: `400 14px ${TEXT}`, align: "center", baseline: "bottom", color: C.nav });
+  text(ctx, "blandalytics.com", fx(4.1), FALL.bottom - 4, { font: `300 14px ${TEXT}`, align: "center", baseline: "bottom", color: C.nav });
 }
 
 // A waterfall bar as Model Drilldown draws them (charts.js bar()): square where it starts (the
@@ -431,15 +430,14 @@ function bar(x0, x1, start, end) {
   return p;
 }
 
-// a value label: text-primary on a surface-1 rounded box with a tone edge (text never wears
-// the series colour)
+// a value label, as the app draws it: tone text in a white rounded box with a tone edge
 function tag(ctx, s, x, y, tone, size) {
   ctx.font = `600 ${size}px ${TEXT}`;
   const w = ctx.measureText(s).width + 14, h = size + 10;
   ctx.beginPath();
   ctx.roundRect(x - w / 2, y - h / 2, w, h, 6);
-  ctx.fillStyle = C.panel; ctx.fill();
-  ctx.strokeStyle = tone; ctx.lineWidth = 2; ctx.stroke();
-  text(ctx, s, x, y + 0.5, { font: `600 ${size}px ${TEXT}`, align: "center", color: C.ink });
+  ctx.fillStyle = "#ffffff"; ctx.fill();
+  ctx.strokeStyle = tone; ctx.lineWidth = 1.5; ctx.stroke();
+  text(ctx, s, x, y + 0.5, { font: `600 ${size}px ${TEXT}`, align: "center", color: tone });
 }
 
