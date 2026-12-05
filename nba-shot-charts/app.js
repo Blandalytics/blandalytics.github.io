@@ -116,7 +116,7 @@ const resized = new ResizeObserver((entries) => requestAnimationFrame(() => {
 
 function title(sum) {
   const label = sum.game ? slashDate(sum.game.date) : state.season.season;
-  return `Scoring Summary: ${sum.player.name} (${label})`;
+  return `${sum.player.name} (${label})`;
 }
 
 function current() {
