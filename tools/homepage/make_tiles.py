@@ -38,6 +38,7 @@ CROPS = {
     "sequencing-flow": (0.0, 0.5),   # the Sankey body
     "swing-profiles": None,          # padded: a square crop cuts the axis label and the wordmark
     "swing-locations": None,         # square already: the share image's title, wordmark and legend sit at the edges
+    "pull-air-pred": None,           # square already: the title, wordmark and legends sit at the edges
     "batted-balls": None,            # padded, not cropped: the wordmark and data credit sit at the edges
     "release-angles": (0.5, 0.0),   # the figure with its title; trims the footer
     "series-win": None,              # square already: the title and wordmark sit at the edges
