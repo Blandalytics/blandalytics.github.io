@@ -167,7 +167,7 @@ def main() -> None:
     ap.add_argument("--seasons", help="comma-separated seasons (default: every season in DAILY)")
     ap.add_argument("--upload", metavar="WRANGLER_DIR", help="upload the built files with wrangler run here")
     a = ap.parse_args()
-    daily, out = Path(a.daily), Path(a.out)
+    daily, out = Path(a.daily), Path(a.out).resolve()   # absolute: wrangler runs from WRANGLER_DIR
     found = sorted({int(p.name[7:11]) for p in daily.glob("swings_*.csv")}, reverse=True)
     seasons = [int(s) for s in a.seasons.split(",")] if a.seasons else found
     frames = {s: season_frame(daily, s) for s in seasons}
