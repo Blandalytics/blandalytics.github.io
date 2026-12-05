@@ -40,11 +40,6 @@
   const shardFile = (season, id) => getJson(`${BASE}${season}/b/${id % SHARDS}.json${v()}`);
   const SIDE_WORD = { L: "LHH", R: "RHH" };
   const batsNote = (e) => (e.bats === "S" ? "Switch" : `Bats ${e.bats}`);
-  // the chart's short name: initials of the name's parts, hyphenated ones included (PCA)
-  function initials(name) {
-    const parts = name.split(/[\s-]+/).filter((w) => w && !/^(jr|sr|ii|iii|iv)\.?$/i.test(w));
-    return parts.map((w) => w[0].toUpperCase()).join("");
-  }
   function parkOf(e) {
     if (e.team && roster.parks[e.team]) {
       const [key, name] = roster.parks[e.team];
@@ -147,7 +142,7 @@
         const res = ballsOf(doc, state.side), park = parkOf(e);
         fillVals(e, res, park);
         shown = {
-          name: e.name, short: initials(e.name), season: state.season, label: state.side === "A" ? null : `as ${SIDE_WORD[state.side]}`,
+          name: e.name, season: state.season, label: state.side === "A" ? null : `as ${SIDE_WORD[state.side]}`,
           park, balls: res.balls, pred: res.pred, league: roster.league.value, side: state.side,
         };
         setStatus("");
