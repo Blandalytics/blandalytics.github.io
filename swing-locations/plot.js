@@ -44,7 +44,7 @@
   const GROUPS = {
     FB: { name: "Fastball", color: "#f4707c", codes: ["FF", "SI", "FC", "FA"] },
     BB: { name: "Breaking Ball", color: "#3da9f5", codes: ["SL", "ST", "CU", "KC", "CS", "SV"] },
-    OS: { name: "Offspeed", color: "#34d399", codes: ["CH", "FS", "FO", "SC"] },
+    OS: { name: "Offspeed", color: "#34d399", codes: ["CH", "FS", "FO", "SC", "KN"] },
   };
   const ALL_COLOR = "#d4d4d4";       // every pitch: neutral grey, no group's color
   const color = (pt) => (pt === "all" ? ALL_COLOR : GROUPS[pt] ? GROUPS[pt].color : MARKER_COLORS[pt] || MARKER_COLORS.UN);
