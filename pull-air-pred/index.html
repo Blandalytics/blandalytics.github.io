@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Predictive Pull AIR: every MLB batted ball valued by its spray and launch angle, averaged into a projection of a hitter's future Pull AIR% that beats his actual Pull AIR%.">
+<title>Predictive Pull AIR</title>
+<link rel="icon" href="https://res.cloudinary.com/dduabusaf/image/upload/v1772839606/teal_letter_logo_owufaj.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://data.blandalytics.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,900&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/shared/plpd.css?v=3">
+<link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body class="plpd">
+<main class="page">
+  <header class="plpd-page-header">
+    <h1 class="plpd-page-header__title">Predictive Pull AIR</h1>
+    <p class="plpd-page-header__meta">Every batted ball valued by what it says about a hitter's future Pull AIR%</p>
+  </header>
+
+  <section class="plpd-pane controls" aria-label="Hitter">
+    <div class="row fields">
+      <div class="plpd-filter-field">
+        <label class="plpd-filter-field__label" for="season">Season</label>
+        <select id="season" class="plpd-filter-dropdown" disabled></select>
+      </div>
+      <div class="plpd-filter-field grow">
+        <label class="plpd-filter-field__label" for="playerQ">Hitter</label>
+        <div class="plpd-autocomplete">
+          <input id="playerQ" class="plpd-autocomplete__input" type="text" placeholder="Name or MLBAM ID"
+            autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false"
+            aria-controls="playerList" disabled>
+          <ul id="playerList" class="plpd-autocomplete__menu suggest-list" role="listbox" hidden></ul>
+        </div>
+      </div>
+      <button class="plpd-btn" id="png" type="button" disabled>Share image ▾</button>
+    </div>
+    <div class="row views-row" id="sideRow" hidden>
+      <div class="plpd-filter-field">
+        <span class="plpd-filter-field__label" id="sideLabel">Batting side</span>
+        <div class="plpd-chips" role="group" aria-labelledby="sideLabel" id="side"></div>
+      </div>
+    </div>
+    <p class="plpd-status" id="status" aria-live="polite">Loading hitters…</p>
+  </section>
+
+  <section class="results" id="results" hidden>
+    <figure class="figure">
+      <canvas id="fig" width="1600" height="1600" role="img" aria-label="Predictive Pull AIR values"></canvas>
+    </figure>
+    <div class="side">
+      <div class="vals" id="vals"></div>
+      <p class="plpd-pane__desc small">Each dot is a batted ball where it was fielded or landed, drawn over the hitter's home park (a generic park for a hitter who played for more than one team). Its colour is the ball's value: white is the league's average ball, red pulled and in the air, cyan the other way or on the ground. The hitter's Predictive Pull AIR% is the plain average of his balls' values.</p>
+    </div>
+  </section>
+
+  <section class="plpd-pane board" id="board" hidden>
+    <div class="board-head">
+      <h2 class="plpd-pane__title">Leaderboard</h2>
+      <div class="plpd-filter-field">
+        <label class="plpd-filter-field__label" for="boardMin">Min batted balls</label>
+        <input id="boardMin" class="num" type="number" min="0" step="25" inputmode="numeric" placeholder="100">
+      </div>
+    </div>
+    <div class="plpd-table-wrap board-wrap"><table class="plpd-table" id="boardTable"></table></div>
+  </section>
+
+  <section class="plpd-pane how">
+    <details>
+    <summary><h2 class="plpd-pane__title">How it works</h2></summary>
+    <div class="plpd-prose">
+      <p><b>Pull AIR%</b> is the share of a hitter's batted balls that are line drives, fly balls or popups hit more than 16° to his pull side. It is one of the most useful things a hitter's batted balls say about his power, but early in a season a hitter's own Pull AIR% is a noisy guide to what comes next.</p>
+      <p><b>Predictive Pull AIR</b> gives every batted ball a value from its spray angle and launch angle alone, and a hitter's projection is simply the average of his balls' values: no league term, no regression toward the mean, no constant outside the per-ball formula. With the spray angle <i>s</i> (pull side positive) clipped to ±50° and the launch angle <i>l</i> clipped to −50° to 80°, both divided by 45, a ball is worth 0.0885 + 0.2089<i>s</i> + 0.2546<i>l</i> + 0.0470<i>sl</i>. Value rises smoothly with pull angle and launch angle, a little faster where both are high, with no break at the 16° pull line or between grounders and air balls, so near misses (a pulled liner just under air-ball angle, a fly ball just inside 16°) earn partial credit. The league's average ball is worth about .19, an average pulled air ball about .42 and every other ball about .14; across all balls values run from about −.37 to .87.</p>
+      <p><b>How it was fit.</b> A weighted least-squares fit of hitters' future Pull AIR% on the averages of <i>s</i>, <i>l</i> and <i>sl</i> over their earlier batted balls, pooling several windows into one formula: the first 50, 100 and 150 plate appearances against the rest of the season, the first half against the second, and a full season against the next. Statcast data from June 25, 2023 through 2026 (435,690 batted balls). Pitch location added nothing, a far more flexible spray-by-launch-angle surface beat the three-term formula by at most .007 in correlation, and squared terms added nothing.</p>
+      <div class="plpd-table-wrap valid-wrap">
+        <table class="plpd-table valid">
+          <caption>Correlation with future Pull AIR% (RMSE in percentage points), trained on earlier seasons and tested on 2025 and 2026</caption>
+          <thead><tr><th>Projection</th><th>First 50 PA</th><th>First 100 PA</th><th>First 150 PA</th><th>1st half → 2nd, 2026</th><th>2025 → 2026</th></tr></thead>
+          <tbody>
+            <tr><td>Actual Pull AIR%</td><td>.425 (8.17)</td><td>.546 (6.28)</td><td>.628 (5.39)</td><td>.660 (5.19)</td><td>.691 (4.65)</td></tr>
+            <tr class="hl"><td>Predictive Pull AIR%</td><td>.574 (5.29)</td><td>.660 (4.76)</td><td>.699 (4.42)</td><td>.700 (4.62)</td><td>.724 (4.07)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p><b>What it buys.</b> After 50 plate appearances the projection correlates .574 with a hitter's Pull AIR% the rest of the way, against .425 for his actual Pull AIR% so far, and it stays ahead all year, .724 against .691 from one season to the next. Projections sit closer to average than actual rates without any explicit regression, because extreme hitters also hit balls that earn partial or negative value. A version anchored to the league's rates and regressed by sample size does a little better over full seasons (.742), and adding swing-tracking attack angle and direction better still (.754); this is the self-contained version, one formula and no league table.</p>
+      <p><b>Limits.</b> Spray comes from hit coordinates, where the ball was fielded or landed, so it partly encodes the outcome. Several surface variants were compared on the same 2025–26 tests. The leaderboard's Actual column is Pull AIR% from the same batted balls. A switch hitter's sides are shown apart and together; his projection, like everyone's, is the average over the balls shown.</p>
+      <p><b>The parks.</b> Every ball is drawn over the hitter's home park that season, wherever it was hit; a hitter who played for more than one team gets a generic park, the median of the 30 outlines. Outlines are approximate: GeomMLBStadiums (bdilday, MIT licence) for the 30 established parks; George M. Steinbrenner Field (Rays, 2025) as Yankee Stadium's fair territory, to whose dimensions it was built; and Sutter Health Park (Athletics, 2025–) with its wall read from where balls were caught and where home runs landed there.</p>
+      <p>Data: Baseball Savant, regular season, pitchers batting removed and sacrifice bunts excluded.</p>
+    </div>
+    </details>
+  </section>
+</main>
+<script src="/shared/share-image.js?v=2"></script>
+<script src="plot.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
