@@ -81,7 +81,7 @@
   const MAJOR = new Set(["outfield_outer", "foul_lines", "home_plate", "infield_outer"]);
   const SEG_ORDER = ["outfield_inner", "infield_inner", "outfield_outer", "infield_outer", "foul_lines", "home_plate"];
 
-  // Draw onto `canvas`. `d`: {name, short (initials), season, label ("as LHH" or null), park
+  // Draw onto `canvas`. `d`: {name, season, label ("as LHH" or null), park
   // ({key, name}), balls: [{x, y (feet), v}], pred, league (the season's mean value)}.
   async function draw(canvas, d) {
     await ensureFonts();
@@ -101,11 +101,11 @@
     };
     const width = (s, size, weight = 400) => { ctx.font = `${weight} ${size * u}px ${FONT}`; return ctx.measureText(s).width / u; };
 
-    // ---- header: the player; what the chart is; season, park and sample ----
+    // ---- header: the player; what the chart is; season and sample ----
     const nameSize = Math.min(NAME_SIZE, NAME_SIZE * NAME_MAX_W / width(d.name, NAME_SIZE, 700));
     text(d.name, 50, 84, { size: nameSize, weight: 700, fill: C.header });
     text("Predictive Pull AIR Values", 50, 118, { size: SUB_SIZE, weight: 700 });
-    text([String(d.season), d.label, d.park.name, `${d.balls.length.toLocaleString("en-US")} batted balls`].filter(Boolean).join(" - "),
+    text([String(d.season), d.label, `${d.balls.length.toLocaleString("en-US")} batted balls`].filter(Boolean).join(" - "),
       50, 147, { size: atLeast(19), fill: C.subheader });
     if (mark) {
       const w = 230, h = w * (mark.height / mark.width);
@@ -169,15 +169,15 @@
     [[0, "≤ 0"], [0.2, ".2"], [0.4, ".4"], [0.6, "≥ .6"]].forEach(([v, s], i) =>
       text(s, vx(v), L.y + L.h + 8 + TS, { size: TS, fill: C.subheader, align: i === 0 ? "left" : i === 3 ? "right" : "center" }));
     text(`Lg Avg ${dec3(d.league)}`, vx(d.league), L.y - 16, { size: TS, weight: 600, align: "center" });
-    text("Ball value", L.x, L.y - 16 - TS - 8, { size: TS, fill: C.subheader });
 
-    // ---- the hitter against the league, bottom right ----
-    const colH = 950, colP = 950 - 150;
-    text("Predicted Pull AIR%", colH, 870, { size: TS, fill: C.subheader, align: "right" });
-    text(d.short, colP, 904, { size: atLeast(20), weight: 700, fill: C.header, align: "right" });
-    text("League", colH, 904, { size: atLeast(20), weight: 600, fill: C.subheader, align: "right" });
-    text(pct1(d.pred), colP, 946, { size: 32, weight: 700, align: "right" });
-    text(pct1(d.league), colH, 946, { size: 28, fill: C.subheader, align: "right" });
+    // ---- the hitter against the league, bottom right, stacked so a long full name (Christian
+    // Encarnacion-Strand) stays clear of the stands behind home plate: the measure, his name,
+    // his rate, the league's ----
+    const RX = 950;
+    text("Predicted Pull AIR%", RX, 846, { size: TS, fill: C.subheader, align: "right" });
+    text(d.name, RX, 882, { size: atLeast(20), weight: 700, fill: C.header, align: "right" });
+    text(pct1(d.pred), RX, 922, { size: 32, weight: 700, align: "right" });
+    text(`League ${pct1(d.league)}`, RX, 952, { size: TS, fill: C.subheader, align: "right" });
 
     // ---- footer: the data credit alone, bottom left ----
     text("Data: Baseball Savant", 50, 982, { size: atLeast(15), fill: C.chrome });
