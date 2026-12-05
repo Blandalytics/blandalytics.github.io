@@ -40,12 +40,13 @@
   };
   // a hitter's pitch groups, as Statcast groups them (cutters are fastballs); a group takes the
   // colour of its usual pitch. Knuckleballs, eephus pitches and the unknown are in no group.
+  // group colors from blandalytics/swing_timing (swing_locations.py group_colors)
   const GROUPS = {
-    FB: { name: "Fastball", color: MARKER_COLORS.FF, codes: ["FF", "SI", "FC", "FA"] },
-    BB: { name: "Breaking Ball", color: MARKER_COLORS.SL, codes: ["SL", "ST", "CU", "KC", "CS", "SV"] },
-    OS: { name: "Offspeed", color: MARKER_COLORS.CH, codes: ["CH", "FS", "FO", "SC"] },
+    FB: { name: "Fastball", color: "#f4707c", codes: ["FF", "SI", "FC", "FA"] },
+    BB: { name: "Breaking Ball", color: "#3da9f5", codes: ["SL", "ST", "CU", "KC", "CS", "SV"] },
+    OS: { name: "Offspeed", color: "#34d399", codes: ["CH", "FS", "FO", "SC"] },
   };
-  const ALL_COLOR = "#55e8ff";       // every pitch: the brand cyan
+  const ALL_COLOR = "#d4d4d4";       // every pitch: neutral grey, no group's color
   const color = (pt) => (pt === "all" ? ALL_COLOR : GROUPS[pt] ? GROUPS[pt].color : MARKER_COLORS[pt] || MARKER_COLORS.UN);
   const pitchName = (pt) => (pt === "all" ? "All Pitches" : GROUPS[pt] ? GROUPS[pt].name : PITCH_NAMES[pt] || pt);
 
