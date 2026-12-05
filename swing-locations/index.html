@@ -78,7 +78,7 @@
       <p><b>The chart</b> shows where the ball was relative to the bat on each swing, with the bat drawn to scale. Brighter means more swings: the five bands hold the densest 90, 70, 50, 30 and 10% of them. To the right of the sweet spot is past the barrel end (flail), to the left is in on the hands (tied up); above the bat means the bat was under the ball, below means it was over. The bat is mirrored for left-handed hitters, so the barrel always points away from the hitter. The outlined box on the barrel is the Centered zone, 4" either side of the sweet spot.</p>
       <p><b>The data.</b> Baseball Savant's Swing Timing and Miss Distance leaderboard measures three signed components for every tracked swing: along the bat (x), vertical (z) and timing, but publishes them only as totals. Statcast Search gives just one unsigned miss distance per whiff. Three of the leaderboard's own data feeds, queried a game day at a time, recover the components swing by swing: the whiff drill-down gives every whiff exactly, the leaderboard split by category gives every other swing's category and its exact value outside the neutral band, and the per-player distributions place swings inside the band in Savant's 2" (along the bat) and 1" (vertical) bins.</p>
       <p><b>Every point is a real swing,</b> never a random draw. Whiffs, and contact swings outside the neutral band, are exact. Contact swings inside it (within 4" along the bat or 2" vertically) are placed in Savant's bin, so known to within 1" along the bat and 0.5" vertically. The rates beside the chart are Savant's own categories, which, rolled back up, reproduce Savant's leaderboard exactly for every batter on the days tested.</p>
-      <p><b>Limits.</b> The feeds are undocumented and could change. About 5% of contact swings share a leaderboard cell with another swing (two 2-2 fouls on sliders in one plate appearance, say) and are matched by a model that got 96–98% right in testing. Savant doesn't score bunts, and a few extreme whiffs have no direction in its data. Small samples make rough bands; under 20 located swings, none are drawn. Pitch groups follow Statcast: fastballs are four-seamers, sinkers and cutters; breaking balls are sliders, sweepers and curveballs; offspeed pitches are changeups, splitters, forkballs and screwballs.</p>
+      <p><b>Limits.</b> The feeds are undocumented and could change. About 5% of contact swings share a leaderboard cell with another swing (two 2-2 fouls on sliders in one plate appearance, say) and are matched by a model that got 96–98% right in testing. Savant doesn't score bunts, and a few extreme whiffs have no direction in its data. Small samples make rough bands; under 20 located swings, none are drawn. Pitch groups: fastballs are four-seamers, sinkers and cutters; breaking balls are sliders, sweepers and curveballs; offspeed pitches are changeups, splitters, forkballs, screwballs and knuckleballs.</p>
       <p>Data: Baseball Savant, 2023 All-Star break onward, regular season. Chart concept from blandalytics/swing_timing; bat profile from the 271 turning model's dimensions and Penn State Industries' bat diameter chart.</p>
     </div>
     </details>
@@ -87,7 +87,7 @@
 <script src="https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/d3-contour@4.0.2/dist/d3-contour.min.js"></script>
 <script src="/shared/share-image.js?v=2"></script>
-<script src="plot.js?v=2"></script>
+<script src="plot.js?v=3"></script>
 <script src="app.js?v=1"></script>
 </body>
 </html>
