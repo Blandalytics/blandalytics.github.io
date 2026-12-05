@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Swing Locations: where the ball passed the bat on every swing an MLB hitter took, or every swing against a pitcher, from Baseball Savant's per-swing miss distance and swing timing data.">
+<title>Swing Locations</title>
+<link rel="icon" href="https://res.cloudinary.com/dduabusaf/image/upload/v1772839606/teal_letter_logo_owufaj.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://data.blandalytics.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,900&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/shared/plpd.css?v=3">
+<link rel="stylesheet" href="styles.css?v=1">
+</head>
+<body class="plpd">
+<main class="page">
+  <header class="plpd-page-header">
+    <h1 class="plpd-page-header__title">Swing Locations</h1>
+    <p class="plpd-page-header__meta">Where the ball passed the bat, swing by swing</p>
+  </header>
+
+  <section class="plpd-pane controls" aria-label="Player">
+    <div class="row fields">
+      <div class="plpd-filter-field role-field">
+        <span class="plpd-filter-field__label" id="roleLabel">Player type</span>
+        <div class="plpd-chips" role="group" aria-labelledby="roleLabel" id="role">
+          <button type="button" class="plpd-chip" data-role="b" aria-pressed="true">Hitters</button>
+          <button type="button" class="plpd-chip" data-role="p" aria-pressed="false">Pitchers</button>
+        </div>
+      </div>
+      <div class="plpd-filter-field">
+        <label class="plpd-filter-field__label" for="season">Season</label>
+        <select id="season" class="plpd-filter-dropdown" disabled></select>
+      </div>
+      <div class="plpd-filter-field grow">
+        <label class="plpd-filter-field__label" for="playerQ" id="playerLabel">Hitter</label>
+        <div class="plpd-autocomplete">
+          <input id="playerQ" class="plpd-autocomplete__input" type="text" placeholder="Name or MLBAM ID"
+            autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false"
+            aria-controls="playerList" disabled>
+          <ul id="playerList" class="plpd-autocomplete__menu suggest-list" role="listbox" hidden></ul>
+        </div>
+      </div>
+      <button class="plpd-btn" id="png" type="button" disabled>Share image ▾</button>
+    </div>
+    <div class="row views-row">
+      <div class="plpd-filter-field">
+        <span class="plpd-filter-field__label" id="handLabel">Opponent</span>
+        <div class="plpd-chips" role="group" aria-labelledby="handLabel" id="hand"></div>
+      </div>
+      <div class="plpd-filter-field">
+        <span class="plpd-filter-field__label" id="pitchLabel">Pitch type</span>
+        <div class="plpd-chips" role="group" aria-labelledby="pitchLabel" id="pitch"></div>
+      </div>
+    </div>
+    <p class="plpd-status" id="status" aria-live="polite">Loading players…</p>
+  </section>
+
+  <section class="results" id="results" hidden>
+    <figure class="figure">
+      <canvas id="fig" width="1600" height="1600" role="img" aria-label="Swing locations"></canvas>
+    </figure>
+    <div class="side">
+      <div class="vals" id="vals"></div>
+      <div class="plpd-table-wrap">
+        <table class="plpd-table mix" id="mix"></table>
+      </div>
+      <p class="plpd-pane__desc small">Tap a row to chart that pitch alone. Shares are of scored swings: Centered is within 4" of the sweet spot along the bat, Lined Up within 2" of the bat's path vertically, On Time within 7 ms of ideal timing.</p>
+    </div>
+  </section>
+
+  <section class="plpd-pane how">
+    <details>
+    <summary><h2 class="plpd-pane__title">How it works</h2></summary>
+    <div class="plpd-prose">
+      <p><b>The chart</b> shows where the ball was relative to the bat on each swing, with the bat drawn to scale. Brighter means more swings: the five bands hold the densest 90, 70, 50, 30 and 10% of them. To the right of the sweet spot is past the barrel end (flail), to the left is in on the hands (tied up); above the bat means the bat was under the ball, below means it was over. The bat is mirrored for left-handed hitters, so the barrel always points away from the hitter. The outlined box on the barrel is the Centered zone, 4" either side of the sweet spot.</p>
+      <p><b>The data.</b> Baseball Savant's Swing Timing and Miss Distance leaderboard measures three signed components for every tracked swing: along the bat (x), vertical (z) and timing, but publishes them only as totals. Statcast Search gives just one unsigned miss distance per whiff. Three of the leaderboard's own data feeds, queried a game day at a time, recover the components swing by swing: the whiff drill-down gives every whiff exactly, the leaderboard split by category gives every other swing's category and its exact value outside the neutral band, and the per-player distributions place swings inside the band in Savant's 2" (along the bat) and 1" (vertical) bins.</p>
+      <p><b>Every point is a real swing,</b> never a random draw. Whiffs, and contact swings outside the neutral band, are exact. Contact swings inside it (within 4" along the bat or 2" vertically) are placed in Savant's bin, so known to within 1" along the bat and 0.5" vertically. The rates beside the chart are Savant's own categories, which, rolled back up, reproduce Savant's leaderboard exactly for every batter on the days tested.</p>
+      <p><b>Limits.</b> The feeds are undocumented and could change. About 5% of contact swings share a leaderboard cell with another swing (two 2-2 fouls on sliders in one plate appearance, say) and are matched by a model that got 96–98% right in testing. Savant doesn't score bunts, and a few extreme whiffs have no direction in its data. Small samples make rough bands; under 20 located swings, none are drawn. Pitch groups follow Statcast: fastballs are four-seamers, sinkers and cutters; breaking balls are sliders, sweepers and curveballs; offspeed pitches are changeups, splitters, forkballs and screwballs.</p>
+      <p>Data: Baseball Savant, 2023 All-Star break onward, regular season. Chart concept from blandalytics/swing_timing; bat profile from the 271 turning model's dimensions and Penn State Industries' bat diameter chart.</p>
+    </div>
+    </details>
+  </section>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/d3-array@3.2.4/dist/d3-array.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-contour@4.0.2/dist/d3-contour.min.js"></script>
+<script src="/shared/share-image.js?v=2"></script>
+<script src="plot.js?v=1"></script>
+<script src="app.js?v=1"></script>
+</body>
+</html>
