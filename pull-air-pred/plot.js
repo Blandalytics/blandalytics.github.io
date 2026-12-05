@@ -170,14 +170,11 @@
       text(s, vx(v), L.y + L.h + 8 + TS, { size: TS, fill: C.subheader, align: i === 0 ? "left" : i === 3 ? "right" : "center" }));
     text(`Lg Avg ${dec3(d.league)}`, vx(d.league), L.y - 16, { size: TS, weight: 600, align: "center" });
 
-    // ---- the hitter against the league, bottom right, stacked so a long full name (Christian
-    // Encarnacion-Strand) stays clear of the stands behind home plate: the measure, his name,
-    // his rate, the league's ----
+    // ---- the hitter against the league, bottom right: the measure, his rate, the league's ----
     const RX = 950;
-    text("Predicted Pull AIR%", RX, 846, { size: TS, fill: C.subheader, align: "right" });
-    text(d.name, RX, 882, { size: atLeast(20), weight: 700, fill: C.header, align: "right" });
-    text(pct1(d.pred), RX, 922, { size: 32, weight: 700, align: "right" });
-    text(`League ${pct1(d.league)}`, RX, 952, { size: TS, fill: C.subheader, align: "right" });
+    text("Predicted Pull AIR%", RX, 874, { size: TS, fill: C.subheader, align: "right" });
+    text(pct1(d.pred), RX, 918, { size: 36, weight: 700, align: "right" });
+    text(`League ${pct1(d.league)}`, RX, 950, { size: TS, fill: C.subheader, align: "right" });
 
     // ---- footer: the data credit alone, bottom left ----
     text("Data: Baseball Savant", 50, 982, { size: atLeast(15), fill: C.chrome });
