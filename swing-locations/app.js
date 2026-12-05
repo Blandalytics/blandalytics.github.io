@@ -84,12 +84,16 @@
       ontime: share("yc", "1"), late: share("yc", "0"), early: share("yc", "2"),
     };
   }
-  // the pitch choices this player has under the hand filter: a pitcher's pitch types (most swings
-  // first), a hitter's pitch groups
-  function pitchChoices(doc) {
+  // a view is offered only with enough located swings to chart (P.MIN_SWINGS)
+  const MIN = P.MIN_SWINGS;
+  const isLocated = (doc, i) => doc.x[i] != null && doc.z[i] != null;
+  const locatedIn = (doc, hand, pitch) => select(doc, hand, pitch).filter((i) => isLocated(doc, i)).length;
+  // every pitch key this player has under the hand filter, with its located swings: a pitcher's pitch
+  // types (most swings first), a hitter's pitch groups
+  function pitchCounts(doc) {
     const idx = select(doc, state.hand, "all");
     const keys = state.role === "b" ? Object.keys(P.GROUPS) : doc.types;
-    return keys.map((k) => [k, idx.filter((i) => inPitch(doc, i, k)).length]).filter(([, n]) => n > 0);
+    return keys.map((k) => [k, idx.filter((i) => inPitch(doc, i, k) && isLocated(doc, i)).length]).filter(([, n]) => n > 0);
   }
 
   // ---- controls -------------------------------------------------------------------------------------
@@ -110,8 +114,9 @@
     [].forEach.call(roleBox.children, (b) => b.setAttribute("aria-pressed", String(b.getAttribute("data-role") === state.role)));
     playerLabel.textContent = roleWord(state.role);
   }
-  function fillHands() {
-    const items = [["A", "All"], ["L", `vs ${vsName(state.role, "L")}`], ["R", `vs ${vsName(state.role, "R")}`]];
+  function fillHands(hands) {
+    const items = [["A", "All"], ["L", `vs ${vsName(state.role, "L")}`], ["R", `vs ${vsName(state.role, "R")}`]]
+      .filter(([h]) => hands.includes(h));
     handBox.innerHTML = items.map(([h, label]) =>
       `<button type="button" class="plpd-chip" data-hand="${h}" aria-pressed="${h === state.hand}">${esc(label)}</button>`).join("");
   }
@@ -142,15 +147,20 @@
       tile("On Time", pct(s.ontime), s.n ? `Late ${pct(s.late)} - Early ${pct(s.early)}` : ""),
     ].join("");
   }
-  function fillTable(doc, choices) {
+  function fillTable(doc, counts) {
     const head = "<thead><tr><th>Pitch</th><th>Swings</th><th>Whiff</th><th>Centered</th><th>Lined Up</th><th>On Time</th></tr></thead>";
-    const row = (k) => {
+    const row = ([k, located]) => {
       const s = summary(doc, select(doc, state.hand, k)), col = k === "all" ? null : P.color(k);
+      if (located < MIN) {                      // too few to chart: its numbers, but no chart to open
+        return `<tr class="few" title="Fewer than ${MIN} located swings: not charted">`
+          + `<td class="pitch">${col ? `<i class="dot" style="background:${col}"></i>` : ""}${esc(P.pitchName(k))}</td>`
+          + `<td>${thousands(s.n)}</td><td>${pct(s.whiff)}</td><td>${pct(s.centered)}</td><td>${pct(s.linedup)}</td><td>${pct(s.ontime)}</td></tr>`;
+      }
       return `<tr data-pitch="${k}" class="${k === state.pitch ? "on" : ""} ${k === "all" ? "whole" : ""}" tabindex="0">`
         + `<td class="pitch">${col ? `<i class="dot" style="background:${col}"></i>` : ""}${esc(P.pitchName(k))}</td>`
         + `<td>${thousands(s.n)}</td><td>${pct(s.whiff)}</td><td>${pct(s.centered)}</td><td>${pct(s.linedup)}</td><td>${pct(s.ontime)}</td></tr>`;
     };
-    mixTable.innerHTML = head + "<tbody>" + ["all"].concat(choices.map(([k]) => k)).map(row).join("") + "</tbody>";
+    mixTable.innerHTML = head + "<tbody>" + [["all", MIN]].concat(counts).map(row).join("") + "</tbody>";
   }
   mixTable.addEventListener("click", (ev) => {
     const tr = ev.target.closest("tr[data-pitch]");
@@ -165,7 +175,7 @@
 
   // ---- state changes ----------------------------------------------------------------------------------
   // the season's players in the current role, most swings first
-  function listedIn(role) { return roster.players.filter((e) => e[role] > 0).sort((a, b) => b[role] - a[role]); }
+  function listedIn(role) { return roster.players.filter((e) => e[role] >= MIN).sort((a, b) => b[role] - a[role]); }
 
   function go(change) {
     state = Object.assign({}, state, change);
@@ -189,15 +199,18 @@
         if (seq !== drawSeq) return null;
         const doc = shard[String(state.player)];
         if (!doc) { setStatus(`No ${state.season} swings for ${e.name}.`); results.hidden = true; return null; }
-        const choices = pitchChoices(doc);
+        // only the opponent hands and pitches with enough located swings to chart
+        const hands = ["A", "L", "R"].filter((h) => locatedIn(doc, h, "all") >= MIN);
+        if (!hands.includes(state.hand)) state.hand = "A";
+        const counts = pitchCounts(doc), choices = counts.filter(([, n]) => n >= MIN);
         if (state.pitch !== "all" && !choices.some(([k]) => k === state.pitch)) state.pitch = "all";
         writeHash();
-        fillHands();
+        fillHands(hands);
         fillPitches(choices);
         const idx = select(doc, state.hand, state.pitch);
         const s = summary(doc, idx);
         fillVals(s);
-        fillTable(doc, choices);
+        fillTable(doc, counts);
         // the located swings; the bat mirrored when most of them came from the left side
         const xs = [], zs = [];
         let lefties = 0;
