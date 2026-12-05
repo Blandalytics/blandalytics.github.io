@@ -6,7 +6,8 @@ day with every tracked swing's signed miss components: x (along the bat, + past 
 z (+ bat under the ball) and the timing category. This script rolls a season of those files into
 what the page loads, keys under swing-locations/ in the data bucket:
 
-  index.json                      {"format", "v", "built", "seasons": [newest first], "default"}
+  index.json                      {"format", "v", "built", "seasons": [newest first],
+                                   "default": {"season", "role", "player", "hand", "pitch"}}
   <season>/players.json           {"season", "players": [{"id", "name", "bats", "throws", "b", "p"}]}
                                   b / p: swings with a location as a batter / as a pitcher
   <season>/<role>/<shard>.json    role b (batters) or p (pitchers); shard = id % SHARDS
@@ -59,7 +60,7 @@ CAT_DIGIT = {
 }
 COLS = ["swing_id", "game_date", "batter", "pitcher", "stand", "p_throws", "pitch_type", "contact_code",
         "x_in_est", "z_in_est", "x_cat", "y_cat", "z_cat", "miss_distance"]
-DEFAULT_NAME = "Aaron Judge"                  # shown on arrival when he batted that season
+DEFAULT = {"name": "Yordan Alvarez", "hand": "R", "pitch": "FB"}   # arrival view: vs RHP fastballs, when he batted
 
 
 def season_frame(daily: Path, season: int) -> pd.DataFrame:
@@ -181,13 +182,17 @@ def main() -> None:
         print(f"{s}: {len(f):,} swings, {f['batter'].nunique()} batters, {f['pitcher'].nunique()} pitchers",
               file=sys.stderr)
     latest = max(frames)
-    judge = next((i for i, v in names.items() if v.get("name") == DEFAULT_NAME), None)
+    pick = next((i for i, v in names.items() if v.get("name") == DEFAULT["name"]), None)
     lf = frames[latest]
-    default = int(judge) if judge and (lf["batter"] == int(judge)).any() else int(lf["batter"].value_counts().index[0])
+    if pick and (lf["batter"] == int(pick)).any():
+        default = {"season": latest, "role": "b", "player": int(pick), "hand": DEFAULT["hand"], "pitch": DEFAULT["pitch"]}
+    else:                                       # else the season's busiest hitter, unfiltered
+        default = {"season": latest, "role": "b", "player": int(lf["batter"].value_counts().index[0]),
+                   "hand": "A", "pitch": "all"}
     now = datetime.now(timezone.utc)
     files[f"{PREFIX}/index.json"] = dumps({
         "format": FORMAT, "v": now.strftime("%Y%m%d%H%M%S"), "built": now.isoformat(timespec="seconds"),
-        "seasons": sorted(frames, reverse=True), "default": {"season": latest, "role": "b", "player": default},
+        "seasons": sorted(frames, reverse=True), "default": default,
     })
     for key, data in files.items():
         p = out / key

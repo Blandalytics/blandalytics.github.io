@@ -345,8 +345,9 @@
     index = ix;
     const h = readHash() || {};
     const d = ix.default;
+    const own = h.player ? {} : d;               // a linked player starts unfiltered; the default view has its own
     go({ season: h.season || d.season, role: h.role || d.role, player: h.player || d.player,
-      hand: h.hand || "A", pitch: h.pitch || "all" });
+      hand: h.hand || own.hand || "A", pitch: h.pitch || own.pitch || "all" });
   }).catch((err) => {
     console.error(err);
     setStatus("Couldn't load the swing data. Try reloading the page.", true);
