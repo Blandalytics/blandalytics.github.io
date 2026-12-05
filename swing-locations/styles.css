@@ -34,6 +34,9 @@
 .mix th:last-child,.mix td:last-child{padding-right:12px}
 .mix th:first-child,.mix td:first-child{text-align:left}
 .mix tbody tr{cursor:pointer}
+.mix tbody tr.few{cursor:default}
+.mix tbody tr.few:hover td{background:none}
+.mix tbody tr.few td{color:var(--text-text-meta)}
 .mix tbody tr:hover td{background:var(--data-table-pl-data-table-row-hover-bg)}
 .mix tbody tr.on td{background:var(--data-table-pl-data-table-row-open-bg)}
 .mix tbody tr.whole td{font-weight:600}
