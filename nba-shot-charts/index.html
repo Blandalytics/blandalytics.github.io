@@ -8,10 +8,7 @@
 <meta name="description" content="How an NBA player scored in any game or across a season: shot volume, shot quality and shot making, then free throws earned, drawn and made, over a court shaded by each spot's expected points per shot.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://data.blandalytics.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600;9..40,700;9..40,900&family=Work+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300&display=swap">
 <link rel="stylesheet" href="/shared/plpd.css?v=3">
 <style>
 /* NBA Shot Charts on the PLPD design system (/shared/plpd.css): the page header over five cards --
@@ -102,6 +99,105 @@ h1,h2,h3{text-wrap:balance}
 p{text-wrap:pretty}
 @media (pointer:coarse){select.plpd-filter-dropdown,.plpd-btn,.plpd-chip,.plpd-autocomplete__input{min-height:44px}}
 </style>
+<link rel="preload" as="font" type="font/woff2" href="/assets/fonts/atkinson/AtkinsonHyperlegibleNext-Regular.woff2" crossorigin>
+<style>
+/* Design to Reduce Eye Strain, Wine theme, over PLPD's components: PLPD's tokens repointed at the
+   Wine surfaces and text (warm near-black, off-white, no pure black or white), Atkinson Hyperlegible
+   Next throughout, nothing under 14px, sentence-case labels, yellow focus rings. The charts
+   (figure.js, scatter.js) draw in the same colors. */
+@font-face{font-family:"Atkinson Hyperlegible Next"; src:url("/assets/fonts/atkinson/AtkinsonHyperlegibleNext-Regular.woff2") format("woff2"); font-weight:400; font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible Next"; src:url("/assets/fonts/atkinson/AtkinsonHyperlegibleNext-Medium.woff2") format("woff2"); font-weight:500; font-display:swap}
+@font-face{font-family:"Atkinson Hyperlegible Next"; src:url("/assets/fonts/atkinson/AtkinsonHyperlegibleNext-SemiBold.woff2") format("woff2"); font-weight:600 900; font-display:swap}
+:root{
+  --surface-0:#1C0D0F; --surface-1:#2B181B; --surface-2:#351F22; --surface-3:#3F262A;
+  --ink:#E4DFDF; --muted:#C9C2C3; --faint:#918788; --kpi:#D0CBCB;
+  --accent:#87B7E1; --highlight:#FBD530; --rule:#3D2F31; --axis:#776668;
+  --font-display:"Atkinson Hyperlegible Next",Verdana,system-ui,-apple-system,"Segoe UI",sans-serif;
+  --font-text:var(--font-display);
+  /* PLPD's tokens, in Wine */
+  --surfaces-surface-1:var(--surface-0); --surfaces-surface-2:var(--surface-1); --surfaces-surface-3:var(--surface-2);
+  --card-card-bg:var(--surface-1); --card-card-bg-hover:var(--surface-2); --surface-border-card:var(--rule);
+  --brand-brand-cyan:var(--accent); --brand-brand-cyan-header:var(--accent); --brand-brand-amber:var(--accent);
+  --base-white:var(--ink); --text-text-cell:var(--ink); --text-text-player:var(--ink); --text-name:var(--ink);
+  --text-text-nav:var(--muted); --text-text-team:var(--muted); --text-text-meta:var(--muted); --text-text-zero:var(--muted); --lgd-text-dim:var(--muted);
+  --borders-border-tab:var(--axis); --white-alpha-200:var(--surface-2);
+  --overlay-overlay-white-13:var(--axis); --overlay-overlay-white-25:var(--faint);
+  --input-field-bg:var(--surface-2); --input-field-border:var(--axis); --input-field-border-hover:var(--faint);
+  --dropdown-dd-menu-bg:var(--surface-2); --dropdown-dd-menu-border:var(--rule); --dropdown-dd-item-hover-bg:var(--surface-3);
+  --data-table-pl-data-table-wrap-border:var(--rule); --data-table-pl-data-table-header-border:var(--rule);
+  --data-table-pl-data-table-header-text:var(--muted); --table-thead-label:var(--muted);
+  --data-table-pl-data-table-row-border:var(--rule); --data-table-pl-data-table-cell-text:var(--ink); --data-table-pl-data-table-cell-zero:var(--muted);
+  --data-table-pl-data-table-scroll-base-bg:var(--surface-1); --data-table-pl-data-table-row-bg-section:var(--surface-1);
+  --data-table-pl-data-table-row-bg-stripe-light:var(--surface-2); --data-table-pl-data-table-row-bg-stripe-dark:var(--surface-1);
+  --data-table-pl-data-table-sticky-row-bg-light:var(--surface-2); --data-table-pl-data-table-sticky-row-bg-dark:var(--surface-1);
+  --data-table-pl-data-table-row-hover-bg:var(--surface-3); --data-table-pl-data-table-row-open-bg:var(--surface-3);
+  --data-table-pl-data-table-scrollbar-thumb:var(--axis); --data-table-pl-data-table-scrollbar-track:transparent;
+  --data-table-header-tooltip-border:var(--rule); --status-message-error:#FDA19E;
+  --gradient-pl-data-table-header-bg:linear-gradient(var(--surface-2),var(--surface-2));
+  --gradient-pl-data-table-header-tooltip-bg:linear-gradient(var(--surface-3),var(--surface-3));
+  --shadow-pl-data-table-wrap-shadow:none; --shadow-pl-data-table-header-inset:none; --shadow-pl-filter-search-input-inset:none;
+  --shadow-tab-nav-filter-chip-secondary-active-shadow:none;
+  --radius-xl:18px; --radius-2xl:8px;
+}
+body.plpd{background:var(--surface-0); color:var(--ink); font-size:1rem; line-height:1.6}
+.plpd :focus-visible,select.plpd-filter-dropdown:focus-visible{outline:2.5px solid var(--highlight); outline-offset:2px}
+.plpd a{text-decoration:underline; text-underline-offset:.15em}
+.home{font-size:1rem; color:var(--muted)}
+.home:hover{color:var(--accent)}
+.plpd-page-header__title{font-size:2.25rem; font-weight:600; line-height:1.2}
+.plpd-page-header__meta{font-size:1.0625rem; letter-spacing:0; color:var(--muted)}
+.plpd-pane{border-radius:18px}
+.plpd-pane__title{font-size:1.5rem; font-weight:600}
+.plpd-pane__desc{font-size:1.0625rem; line-height:1.6; max-width:70ch; color:var(--ink)}
+.plpd-mini__title{font-size:1.0625rem; font-weight:600}
+.plpd-mini__desc,.plpd-status{font-size:1rem; line-height:1.55}
+.plpd-filter-field__label,.plpd-check{font-size:.9375rem; color:var(--muted)}
+.plpd-check{color:var(--ink)}
+select.plpd-filter-dropdown,.plpd-autocomplete__input{height:44px; font-size:1rem; font-weight:400; border-color:var(--axis)}
+select.plpd-filter-dropdown{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 48 48' fill='none' stroke='%23C9C2C3' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M36 18L24 30L12 18'/%3E%3C/svg%3E")}
+select.plpd-filter-dropdown:hover{background-color:var(--surface-3); border-color:var(--faint)}
+.plpd-autocomplete__input{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='18' viewBox='0 0 48 48' fill='none' stroke='%23C9C2C3' stroke-width='4' stroke-linejoin='round'%3E%3Cpath d='M21 38C30.3888 38 38 30.3888 38 21C38 11.6112 30.3888 4 21 4C11.6112 4 4 11.6112 4 21C4 30.3888 11.6112 38 21 38Z'/%3E%3Cpath d='M33.2218 33.2218L41.7071 41.7071' stroke-linecap='round'/%3E%3C/svg%3E")}
+.plpd-autocomplete__input::placeholder{color:var(--faint)}
+.plpd-autocomplete__input:focus{border-color:var(--faint)}
+.plpd-autocomplete__menu{box-shadow:0 12px 28px -8px rgba(28,13,15,.8)}
+.plpd-autocomplete__menu li{font-size:1rem; line-height:1.3}
+.plpd-autocomplete__menu li small{font-size:.9375rem}
+.plpd-autocomplete__menu li.active,.plpd-autocomplete__menu li:hover{color:var(--ink)}
+.plpd-btn{height:44px; font-size:1rem; font-weight:500; color:var(--ink); box-shadow:inset 0 0 0 1px var(--axis)}
+.plpd-btn:hover:not(:disabled){background:var(--surface-2); box-shadow:inset 0 0 0 1px var(--faint)}
+.plpd-btn:active:not(:disabled){box-shadow:inset 0 0 0 1px var(--faint)}
+.plpd-chip{height:44px; padding:8px 14px; border-radius:999px; font-size:.9375rem; letter-spacing:0; color:var(--muted); background:var(--surface-2); box-shadow:inset 0 0 0 1.5px transparent}
+.plpd-chip:hover:not(:disabled),.plpd-chip--amber:hover:not(:disabled){color:var(--ink); background:var(--surface-3)}
+.plpd-chip[aria-pressed=true],.plpd-chip--amber[aria-pressed=true]{font-weight:600; color:var(--ink); box-shadow:inset 0 0 0 1.5px var(--ink)}
+.jump .plpd-chip{color:var(--ink)}
+input[type=range].plpd-range{background:linear-gradient(var(--accent),var(--accent)) 0 0 / var(--plpd-range-pct,0%) 100% no-repeat,var(--axis)}
+input[type=range].plpd-range:active::-webkit-slider-thumb{box-shadow:0 0 0 4px rgba(135,183,225,.3)}
+input[type=range].plpd-range:active::-moz-range-thumb{box-shadow:0 0 0 4px rgba(135,183,225,.3)}
+.plpd-check input[type=checkbox]:checked{background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48' fill='none' stroke='%2387B7E1' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 24L21 33L37 15'/%3E%3C/svg%3E") center / 14px 14px no-repeat, var(--surface-2)}
+.plpd-table thead th{font-size:.9375rem; font-weight:600}
+.plpd-table thead th[aria-sort=ascending],.plpd-table thead th[aria-sort=descending]{color:var(--ink); box-shadow:inset 0 -2px 0 var(--accent)}
+.plpd-table td{font-size:1rem}
+.plpd-table td.name small{font-size:.875rem; color:var(--muted)}
+.plpd-table td.name button:hover{color:var(--accent)}
+.plpd-table-wrap{border-radius:12px}
+.figure{border-radius:18px; background:var(--surface-0); border:1px solid var(--rule)}
+.plpd-tooltip{font-size:.9375rem; line-height:1.45; color:var(--ink); box-shadow:0 6px 20px rgba(28,13,15,.7)}
+.plpd-tooltip b{font-size:1rem; font-weight:600; color:var(--ink)}
+.plpd-tooltip .big{color:var(--accent)}
+.conference h3{font-size:1.25rem; font-weight:600; color:var(--accent)}
+.team .swatch{box-shadow:inset 0 0 0 1px var(--muted)}
+#team{width:280px}
+.slider .plpd-filter-field__label b{color:var(--ink)}
+/* the shared share-image menu, in this page's colors and font */
+body .share-menu{background:var(--surface-2); border-color:var(--rule); font-family:var(--font-text); font-size:1rem; box-shadow:0 10px 28px rgba(28,13,15,.7)}
+body .share-menu button{color:var(--ink)}
+body .share-menu button:hover,body .share-menu button:focus-visible{background:var(--surface-3); color:var(--accent)}
+body .share-menu .share-head{font-size:.875rem; font-weight:500; letter-spacing:0; text-transform:none; color:var(--muted)}
+body .share-menu .share-head:not(:first-child){border-top-color:var(--rule)}
+@media (max-width:720px){.plpd-page-header__title{font-size:1.75rem}}
+@media (prefers-contrast:more){:root{--muted:#E4DFDF; --faint:#C9C2C3; --rule:#776668; --axis:#C9C2C3}}
+@media (forced-colors:active){.plpd-chip[aria-pressed=true]{box-shadow:none; border:2px solid Highlight} select.plpd-filter-dropdown{background-image:none}}
+</style>
 </head>
 <body class="plpd">
 <div class="page">
@@ -120,7 +216,7 @@ p{text-wrap:pretty}
 
   <section class="plpd-pane" aria-labelledby="chart_title">
     <h2 class="plpd-pane__title" id="chart_title">Scoring Chart</h2>
-    <p class="plpd-pane__desc">How a player scored, or didn't, in one game or across the season. Points come from shot volume (the average shot is worth 1.09 points), shot quality (expected points per shot above or below that), shot making (points above expected), free throws a player's shots should earn (about 0.78 points per attempt), free throws drawn beyond that, and free throws made. Amber marks makes and points added; cyan marks misses and points given back. The court is shaded by each spot's expected points per shot, and the bar above it shows the player's spread of shots across that scale.</p>
+    <p class="plpd-pane__desc">How a player scored, or didn't, in one game or across the season. Points come from shot volume (the average shot is worth 1.09 points), shot quality (expected points per shot above or below that), shot making (points above expected), free throws a player's shots should earn (about 0.78 points per attempt), free throws drawn beyond that, and free throws made. Coral marks makes and points added; blue marks misses and points given back. The court is shaded by each spot's expected points per shot, and the bar above it shows the player's spread of shots across that scale.</p>
     <div class="controls">
       <label class="plpd-filter-field"><span class="plpd-filter-field__label">Season</span>
         <select id="season" class="plpd-filter-dropdown" disabled></select></label>
@@ -206,6 +302,6 @@ p{text-wrap:pretty}
   </section>
 </div>
 <script src="/shared/share-image.js?v=2"></script>
-<script type="module" src="app.js?v=16"></script>
+<script type="module" src="app.js?v=17"></script>
 </body>
 </html>
