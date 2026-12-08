@@ -239,13 +239,29 @@
 		}
 	}
 
-/* Sports: a section per sport, each with its own tile grid. */
+/* Sports: a section per sport, each with its own tile grid, collapsed until its heading is clicked. */
 
 	.sport + .sport {
-		margin-top: 3em;
+		margin-top: 2em;
 	}
 
-	.sport > h2 {
+	.sport > summary {
+		display: block;
+		list-style: none;
+		cursor: pointer;
+		border-radius: 4px;
+	}
+
+	.sport > summary::-webkit-details-marker {
+		display: none;
+	}
+
+	.sport > summary:focus-visible {
+		outline: 2px solid var(--accent);
+		outline-offset: 4px;
+	}
+
+	.sport > summary > h2 {
 		display: flex;
 		align-items: center;
 		gap: 0.75em;
@@ -255,22 +271,55 @@
 		color: var(--text-primary);
 	}
 
+	.sport > summary:hover > h2 {
+		color: var(--accent);
+	}
+
+	/* a chevron before the name: right when closed, down when open */
+	.sport > summary > h2:before {
+		content: '';
+		flex: none;
+		width: 0.4em;
+		height: 0.4em;
+		margin: 0 0.1em 0 0.15em;
+		border-right: solid 2px currentColor;
+		border-bottom: solid 2px currentColor;
+		transform: rotate(-45deg);
+		transition: transform 0.2s ease;
+	}
+
+	.sport[open] > summary > h2:before {
+		transform: rotate(45deg);
+	}
+
 	/* a rule runs from the heading to the edge */
-	.sport > h2:after {
+	.sport > summary > h2:after {
 		content: '';
 		flex: 1;
 		border-top: solid 1px var(--divider);
 	}
 
 	@media screen and (max-width: 736px) {
-		.sport > h2 {
+		.sport > summary > h2 {
 			font-size: 1.5rem;  /* h2 on phones, 24px */
+		}
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		.sport > summary > h2:before {
+			transition: none;
 		}
 	}
 
 	/* The articles carry their own top gutter, so the grid needs no extra gap under the heading. */
 	.sport > .tiles {
 		margin-top: 0;
+	}
+
+	/* Phantom sets border-box on html and has everything inherit it, but a details element's
+	   content slot breaks the chain, so the grid restarts it for the tiles beneath. */
+	.sport > .tiles {
+		box-sizing: border-box;
 	}
 
 /* Tiles: the app output shows through a dark scrim instead of Phantom's color wash. */
