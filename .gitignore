@@ -38,3 +38,6 @@ tools/nba_shot_charts/cache/
 .wrangler/
 # xmiss: the data files (from the bucket) and the model file it downloads
 tools/xmiss/cache/
+# Tunneling Viz: downloaded pitch data, and a local build of its keys
+tools/tunneling_viz/cache/
+_local/

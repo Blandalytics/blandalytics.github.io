@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Tunneling Viz: real 2026 MLB pitches replayed from the batter's box, with a model of what the hitter can perceive at each instant of the flight.">
+<title>Tunneling Viz</title>
+<link rel="icon" href="https://res.cloudinary.com/dduabusaf/image/upload/v1772839606/teal_letter_logo_owufaj.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://data.blandalytics.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700&family=Work+Sans:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/shared/plpd.css?v=3">
+<style>
+:root { --card: #232640; --sub: #a4aaca; --axis: #cbd7fd; --text: #f0f1f5; --body: #ebeae7; --up: #7ddf9a; --down: #ff8a8a;
+  --cyan: #55e8ff; --track: #3b4264; }
+* { box-sizing: border-box; }
+.page { max-width: 1440px; margin: 0 auto; padding: 32px var(--layout-page-content-gutter) 64px; display: flex; flex-direction: column; gap: var(--space-400); }
+.controls { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; }
+.controls .plpd-chips { gap: 6px; }
+.controls .inline { display: flex; gap: 8px; }
+#pitcher { width: 230px; } #ptype { width: 170px; }
+.plpd-btn:disabled { opacity: .4; }
+#status { min-height: 20px; margin: 0; }
+.stage { display: flex; flex-wrap: wrap; gap: var(--space-400); align-items: flex-start; }
+.view { padding: 14px; }
+.view .plpd-mini__desc { margin: 4px 0 10px; max-width: 620px; }
+canvas { display: block; max-width: 100%; height: auto; border-radius: 6px; }
+.panel { flex: 1 1 260px; min-width: 260px; max-width: 350px; }
+.bars .row { display: grid; grid-template-columns: 112px 1fr 44px; gap: 8px; align-items: center; font-size: 14px; margin: 6px 0; }
+.bars .bar { height: 10px; background: var(--track); border-radius: 5px; overflow: hidden; }
+.bars .bar i { display: block; height: 100%; border-radius: 5px; }
+.bars .pct { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.big { display: flex; justify-content: space-between; align-items: baseline; margin: 10px 0 2px; font-size: 14px; }
+.big b { font: 600 26px var(--font-text); font-variant-numeric: tabular-nums; }
+.read { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 14px; margin: 8px 0 0; color: var(--axis); }
+.read b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+#tl { width: 100%; height: 92px; cursor: pointer; }
+#reveal { border-left: 3px solid var(--cyan); font-size: 15px; line-height: 1.45; color: var(--body); min-height: 56px; }
+#reveal b { color: var(--text); } #reveal .good { color: var(--up); font-weight: 600; } #reveal .bad { color: var(--down); font-weight: 600; }
+.notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.note { padding: 14px 16px; font-size: 14px; line-height: 20px; color: var(--text-text-nav); }
+.note .plpd-mini__title { color: var(--brand-brand-cyan-header); margin-bottom: 2px; }
+.note .when { font: 500 12px var(--font-text); color: var(--sub); margin-bottom: 6px; }
+.note b { color: var(--text); }
+h2.sec { margin: 16px 0 0; }
+kbd { background: var(--track); border-radius: 4px; padding: 1px 6px; font: 500 12px var(--font-text); }
+</style>
+</head>
+<body class="plpd">
+<main class="page">
+  <header class="plpd-page-header">
+    <h1 class="plpd-page-header__title">Tunneling Viz</h1>
+    <p class="plpd-page-header__meta">What the hitter can see: pitch tunneling through the limits of a batter's eyes, on real 2026 pitches</p>
+  </header>
+
+  <section class="plpd-pane controls" aria-label="Controls">
+    <div class="plpd-filter-field"><label class="plpd-filter-field__label" for="pitcher">Pitcher</label><select id="pitcher" class="plpd-filter-dropdown"></select></div>
+    <div class="plpd-filter-field"><span class="plpd-filter-field__label">Batter hand</span><div class="plpd-chips" role="group" aria-label="Batter hand" id="stand"><button class="plpd-chip" type="button" data-v="L">LHH</button><button class="plpd-chip" type="button" data-v="R">RHH</button></div></div>
+    <div class="plpd-filter-field"><span class="plpd-filter-field__label">Show</span><div class="plpd-chips" role="group" aria-label="Show" id="mode"><button class="plpd-chip" type="button" data-v="arsenal">Whole arsenal</button><button class="plpd-chip" type="button" data-v="single">One pitch</button></div></div>
+    <div class="plpd-filter-field" id="typeGroup"><label class="plpd-filter-field__label" for="ptype">Pitch</label><div class="inline"><select id="ptype" class="plpd-filter-dropdown"></select><button id="next" class="plpd-btn" type="button">Next pitch</button></div></div>
+    <div class="plpd-filter-field"><span class="plpd-filter-field__label">Render</span><div class="plpd-chips" role="group" aria-label="Render" id="perc"><button class="plpd-chip" type="button" data-v="1">Hitter's perception</button><button class="plpd-chip" type="button" data-v="0">Camera truth</button></div></div>
+    <div class="plpd-filter-field"><span class="plpd-filter-field__label">Speed</span><div class="plpd-chips" role="group" aria-label="Speed" id="slow"><button class="plpd-chip" type="button" data-v="1">Real time</button><button class="plpd-chip" type="button" data-v="5">5× slow</button><button class="plpd-chip" type="button" data-v="20">20× slow</button></div></div>
+    <div class="plpd-filter-field"><span class="plpd-filter-field__label">Visual noise</span><div class="plpd-chips" role="group" aria-label="Visual noise" id="weber"><button class="plpd-chip" type="button" data-v="0.1" title="Best match to where bats miss (location)">10% · location</button><button class="plpd-chip" type="button" data-v="0.2" title="Best match to when bats arrive (timing)">20% · timing</button></div></div>
+    <div class="plpd-filter-field"><span class="plpd-filter-field__label">Playback</span><div class="inline"><button id="play" class="plpd-btn" type="button">Pause</button><button id="windows" class="plpd-chip" type="button">Strike windows</button><button id="windup" class="plpd-chip" type="button">Windup</button><button id="game" class="plpd-btn plpd-btn--primary" type="button">Take an at-bat</button><button id="share" class="plpd-btn" type="button" title="Copy a link to this pitcher and pitch">Copy link</button></div></div>
+  </section>
+  <p class="plpd-status" id="status" aria-live="polite">Loading pitchers…</p>
+
+  <div class="stage">
+    <div class="plpd-pane view">
+      <h2 class="plpd-mini__title" id="bTitle">Batter's eye</h2>
+      <p class="plpd-mini__desc">From the eye in the box, gaze fixed on the release point, drawn at true angular size. The pitcher is posed from his release point and Statcast arm angle. Rings mark 5° and 10° from the gaze line. Shaded windows show where each pitch type's eventual strikes are at this instant.</p>
+      <canvas id="bat" width="640" height="460"></canvas>
+    </div>
+    <div class="plpd-pane view">
+      <h2 class="plpd-mini__title">Tunnel view, behind the plate</h2>
+      <p class="plpd-mini__desc" style="max-width:440px">A camera behind the plate, on the batter's side. Faint paths are every pitch in the hitter's memory of this arsenal that still matches what he has seen. The box is the rulebook zone (this batter's in One pitch mode); a finished pitch is a rulebook strike if any part of the ball touches it.</p>
+      <canvas id="tun" width="460" height="460"></canvas>
+    </div>
+    <div class="plpd-pane view panel">
+      <h2 class="plpd-mini__title" id="pTitle">Hitter's read</h2>
+      <p class="plpd-mini__desc" id="pSub"></p>
+      <div class="bars" id="bars"></div>
+      <div class="big"><span id="psLabel">Chance it's a strike</span><b id="ps">–</b></div>
+      <canvas id="zone" width="240" height="230"></canvas>
+      <div class="read" id="read"></div>
+    </div>
+  </div>
+
+  <div class="plpd-pane view timeline"><canvas id="tl" width="1340" height="92"></canvas></div>
+  <div class="plpd-pane" id="reveal"></div>
+
+  <h2 class="plpd-pane__title sec">The checkpoints, and what gets hidden at each</h2>
+  <div class="notes">
+    <div class="plpd-pane note"><h3 class="plpd-mini__title">Release</h3><div class="when">0 ms · ball ≈ 0.25° wide</div>
+      The ball is a quarter of a degree across, about an aspirin at arm's length, and every pitch type leaves from nearly the same spot. The ball is drawn white: nothing yet tells the types apart.</div>
+    <div class="plpd-pane note"><h3 class="plpd-mini__title">Stage one: the first 50 ms</h3><div class="when">release → +50 ms · image moves ≈ 8°/s</div>
+      Hitters read a "release angle" from how the image moves over the first 50 ms, plus speed from how fast the image grows (Sutton-Brown, Saberseminar 2025). Coarse cues only. A curveball's hump shows here; a changeup's does not.</div>
+    <div class="plpd-pane note"><h3 class="plpd-mini__title">The 80 ms lag</h3><div class="when">always · the hollow ring</div>
+      Vision takes about 80 ms to process. The hitter's read always describes where the ball was 80 ms ago: the hollow ring trailing the ball, and the paler marker on the timeline.</div>
+    <div class="plpd-pane note"><h3 class="plpd-mini__title">Last look</h3><div class="when">plate − 230 ms · ball ≈ 30 ft away</div>
+      150 ms of swing plus 80 ms of processing. Light leaving the ball after this cannot change whether or where the bat goes. The read freezes; the ball turns to an outline.</div>
+    <div class="plpd-pane note"><h3 class="plpd-mini__title">Swing must start</h3><div class="when">plate − 150 ms · ball ≈ 0.66° wide, image ≈ 65°/s</div>
+      BP's tunnel point. The image is now crossing the visual field too fast to track and is about to leave central vision altogether. Perception mode hides the ball from here: the swing is aimed at the frozen projection.</div>
+    <div class="plpd-pane note"><h3 class="plpd-mini__title">Plate</h3><div class="when">≈ 380–480 ms after release</div>
+      The truth arrives. The gap between the projection and the real crossing point is the tunnel working: shape miss in inches, timing miss in milliseconds.</div>
+  </div>
+
+  <h2 class="plpd-pane__title sec">How the uncertainty is built</h2>
+  <div class="notes">
+    <div class="plpd-pane note"><h3 class="plpd-mini__title">The hitter knows the arsenal</h3>
+      His reference is the pitcher's known pitches, not what he has seen today. Here that memory is the pitcher's most recent ≈500 pitches to this batter side. Each memory is kept if it would have looked like the current pitch at the same instant after release.</div>
+    <div class="plpd-pane note"><h3 class="plpd-mini__title">Looking alike has a tolerance</h3>
+      Three cues, each blurred by a Weber fraction: where the image sits (0.1° plus the fraction of the angle travelled), how it moves over the last 50 ms (fraction of image speed), and how fast it grows (fraction of growth rate). <a href="https://perceptionaction.com/pitchtunnels/">Gray</a> puts batters' real tolerance for direction in depth far higher, at 50–80%. <b>Choosing the noise level:</b> compared with 869,398 tracked swings (Savant miss direction and swing timing, 2023–26), <b>20%</b> is the timing-focused setting: it best matches whether hitters are early or late. <b>10%</b> (the default) is the location-focused setting: it best matches where the bat misses, over or under and inside or outside. The two are close on location; 0% and 5% match swings clearly worse.</div>
+    <div class="plpd-pane note"><h3 class="plpd-mini__title">Projection = what matching pitches did next</h3>
+      Each surviving memory's remaining flight is grafted onto the ball's last processed position. The spread of those endings is the cloud on the zone; the share inside the zone is the strike chance; their mean arrival time is when the hitter expects the ball.</div>
+    <div class="plpd-pane note"><h3 class="plpd-mini__title">Not modeled</h3>
+      Eye height is fixed at 4.75 ft, the head is level and still, and the eye sits 3 ft off the plate's center line (Sutton-Brown's box position). Spin, seams and count are ignored. The delivery is a generic motion fitted to the release point and arm angle, the same for every pitch type, so it gives timing but no tells. The noise levels were compared with swings, not fitted to them.</div>
+  </div>
+</main>
+
+<script>
+'use strict';
+// Data: https://data.blandalytics.com/tunneling-viz/ (tools/tunneling_viz/build.py). On localhost, ?data=local
+// reads a build.py --out folder served at /_local/ instead.
+const QS = new URLSearchParams(location.search);
+const ROOT = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && QS.get('data') === 'local' ? '/_local/' : 'https://data.blandalytics.com/';
+let INDEX = null, PIT = null;                   // the pitcher list, and the pitcher on screen
+const COLORS = {FF:'#ff839b', SI:'#ffc277', FC:'#c59c9c', SL:'#ce66ff', ST:'#ffaaf7', CU:'#2a98ff', KC:'#2a98ff', SV:'#2a98ff',
+  CH:'#6de95d', FS:'#83d6ff', FA:'#ff839b', KN:'#a0a0a0', EP:'#a0a0a0', SC:'#90c890', FO:'#78e0ae'};
+const NAMES = {FF:'Four-seamer', SI:'Sinker', FC:'Cutter', FS:'Splitter', CH:'Changeup', SL:'Slider', ST:'Sweeper', CU:'Curveball',
+  KC:'Knuckle curve', FA:'Fastball', FO:'Forkball', KN:'Knuckleball', EP:'Eephus', SC:'Screwball'};
+const RESULT = {swinging_strike:'swinging strike', swinging_strike_blocked:'swinging strike', foul_tip:'foul tip',
+  called_strike:'called strike', ball:'called a ball', blocked_ball:'called a ball', hit_into_play:'put in play', foul:'fouled off', hit_by_pitch:'hit by pitch'};
+const TEXT = '#f0f1f5', AXIS = '#cbd7fd', SUB = '#a4aaca', CYAN = '#55e8ff', TRACK = '#3b4264', UP = '#7ddf9a', DOWN = '#ff8a8a', DIM = '#b9c2e6';
+const DEG = 180 / Math.PI, YF = 17 / 24, PF = 17 / 12, BALL_R = 2.9 / 24, PLATE_HALF = 17 / 24;
+// Checkpoints, in seconds
+const LAT = 0.080, LAST = 0.230, COMMIT = 0.150, WIN = 0.050;
+
+// ---------- physics: port of pitch_trajectory.py ----------
+function prep(p) {
+  const [rx, rz, vx0, vy0, vz0, ax, ay, az, ext] = p;
+  const t0 = (-vy0 - Math.sqrt(vy0 * vy0 - 2 * ay * (ext - 10.5))) / ay;     // y = 60.5 - extension
+  const t1 = (-vy0 - Math.sqrt(vy0 * vy0 - 2 * ay * (50 - YF))) / ay;        // y = middle of the plate, where Statcast's plate_x / plate_z are measured
+  const P = {rx, rz, vx0, vy0, vz0, ax, ay, az, t0, flight: t1 - t0,
+    x0: vx0 * t0 + 0.5 * ax * t0 * t0, z0: vz0 * t0 + 0.5 * az * t0 * t0};
+  const end = pos(P, P.flight);
+  P.px = end[0]; P.pz = end[2];
+  return P;
+}
+function pos(P, s) {            // field position (ft), s seconds after release
+  const t = P.t0 + s;
+  return [P.rx + P.vx0 * t + 0.5 * P.ax * t * t - P.x0, 50 + P.vy0 * t + 0.5 * P.ay * t * t,
+    P.rz + P.vz0 * t + 0.5 * P.az * t * t - P.z0];
+}
+function gazeFrame(stand, target) {     // level-headed eye in the box, aimed at the mean release point
+  const e = [stand === 'L' ? 3 : -3, -11 / 12, 4.75];
+  let f = [target[0] - e[0], target[1] - e[1], target[2] - e[2]];
+  const fl = Math.hypot(...f); f = f.map(v => v / fl);
+  const rl = Math.hypot(f[1], f[0]), r = [f[1] / rl, -f[0] / rl, 0];
+  const u = [r[1] * f[2], -r[0] * f[2], r[0] * f[1] - r[1] * f[0]];
+  return {e, f, r, u};
+}
+function view(F, b) {           // [deg right of gaze, deg above gaze, angular diameter of the ball in deg]
+  const d = [b[0] - F.e[0], b[1] - F.e[1], b[2] - F.e[2]];
+  const fd = d[0] * F.f[0] + d[1] * F.f[1] + d[2] * F.f[2], rd = d[0] * F.r[0] + d[1] * F.r[1], ud = d[0] * F.u[0] + d[1] * F.u[1] + d[2] * F.u[2];
+  return [Math.atan2(rd, fd) * DEG, Math.atan2(ud, Math.hypot(fd, rd)) * DEG, 2 * Math.atan(BALL_R / Math.hypot(...d)) * DEG];
+}
+function look(P, tau, F) {      // the cues at tau: position, image motion and growth over the last WIN
+  const a = view(F, pos(P, tau)), w = Math.min(WIN, tau), b = view(F, pos(P, tau - w));
+  if (!P.v0) P.v0 = view(F, pos(P, 0));
+  return {h: a[0], v: a[1], size: a[2], mh: (a[0] - b[0]) / w, mv: (a[1] - b[1]) / w, g: Math.log(a[2] / b[2]) / w,
+    trav: Math.hypot(a[0] - P.v0[0], a[1] - P.v0[1])};
+}
+
+// ---------- state ----------
+const S = {stand: 'R', mode: 'single', perceived: true, slow: 5, W: 0.10, playing: true, windows: true, windup: true,
+  s: 0, hold: 0, filter: 'any', cur: null, game: null, tally: {n: 0, ok: 0}};
+let side, F, pool, means, zoneBox, lastFrame = 0;
+// the zone on screen: this batter's own in one-pitch mode, the side's average for the whole arsenal
+function zoneNow() { return S.mode === 'single' && S.cur ? [S.cur.szb, S.cur.szt] : zoneBox; }
+
+function setup(pitchId) {
+  const p = PIT;
+  if (!p.sides[S.stand]) S.stand = Object.keys(p.sides)[0];
+  side = p.sides[S.stand];
+  F = gazeFrame(S.stand, side.gaze);
+  pool = side.pitches.map((row, i) => Object.assign(prep(row), {type: side.types[side.ptype[i]], k: side.ptype[i],
+    szt: row[9], szb: row[10], mph: row[11], desc: p.descs[side.desc[i]], id: side.ids[i]}));
+  for (const q of pool) q.strike = inZone(q.px, q.pz, q.szb, q.szt);
+  means = side.types.map((t, k) => Object.assign(prep(side.means[t].p), {type: t, k, mph: side.means[t].mph}));
+  zoneBox = side.sz;
+  const sel = document.getElementById('ptype');
+  sel.innerHTML = '<option value="any">Any (by usage)</option>' + side.types.map(t => `<option value="${t}">${NAMES[t] || t}</option>`).join('');
+  S.filter = 'any';
+  fitTunnel();
+  buildBars();
+  pickPitch(pitchId);
+}
+function inZone(x, z, bot, top) { return Math.abs(x) <= PLATE_HALF + BALL_R && z >= bot - BALL_R && z <= top + BALL_R; }
+function pickPitch(id) {       // a random pitch of the chosen type, or the one a shared link names
+  const c = pool.filter(q => S.filter === 'any' || q.type === S.filter);
+  S.cur = (id && pool.find(q => q.id === id)) || (c.length ? c : pool)[Math.floor(Math.random() * (c.length || pool.length))];
+  S.s = start(); S.hold = 0; S.final = null;
+  syncURL();
+}
+// ?pitcher=<MLBAM id>&pitch=<game>-<at bat>-<pitch>: enough to bring this pitch back. Whole-arsenal mode has
+// no single pitch, so it carries the batter side instead.
+function shareURL() {
+  const q = new URLSearchParams(location.search);
+  ['pitcher', 'pitch', 'hand'].forEach(k => q.delete(k));
+  q.set('pitcher', PIT.id);
+  if (S.mode === 'single' && S.cur) q.set('pitch', S.cur.id); else q.set('hand', S.stand);
+  return location.pathname + '?' + q;
+}
+function syncURL() { if (PIT) history.replaceState(null, '', shareURL()); }
+const shown = () => S.mode === 'single' ? [S.cur] : means;
+const endTime = () => Math.max(...shown().map(q => q.flight));
+
+// ---------- the hitter's read ----------
+// Every remembered pitch is weighted by how alike it would have looked tau seconds after release, each cue
+// within its perceptual tolerance; a memory's remaining flight is then grafted onto the ball's position at tau.
+function belief(T, tau) {
+  const n = pool.length, w = new Float64Array(n);
+  let sum = 0;
+  if (tau < 0.001) { for (let i = 0; i < n; i++) { w[i] = pool[i] === T ? 0 : 1; sum += w[i]; } }
+  else {
+    // Evidence builds as the first look fills: with only part of the 50 ms window seen, every cue is
+    // noisier, so the read moves off the usage prior gradually instead of in one frame. The ramp eases in
+    // and out (smoothstep) because a few remembered pitches differ so much that a linear ramp drops them at once.
+    const L = look(T, tau, F), u = Math.min(1, tau / WIN), fill = u * u * (3 - 2 * u);
+    const sP = Math.hypot(0.1 * S.W / 0.10, S.W * L.trav), sM = Math.max(S.W * Math.hypot(L.mh, L.mv), 0.3), sG = Math.max(S.W * Math.abs(L.g), 0.02);
+    for (let i = 0; i < n; i++) {
+      if (pool[i] === T) continue;
+      const l = look(pool[i], tau, F);
+      const q = ((l.h - L.h) ** 2 + (l.v - L.v) ** 2) / (sP * sP) + ((l.mh - L.mh) ** 2 + (l.mv - L.mv) ** 2) / (sM * sM) + (l.g - L.g) ** 2 / (sG * sG);
+      w[i] = Math.exp(-q * fill / 2); sum += w[i];
+    }
+  }
+  if (!(sum > 1e-300)) { for (let i = 0; i < n; i++) { w[i] = pool[i] === T ? 0 : 1; } sum = n - 1; }
+  const base = pos(T, tau), probs = new Array(side.types.length).fill(0), land = new Array(n);
+  let ps = 0, cx = 0, cz = 0, rem = 0, wmax = 0;
+  for (let i = 0; i < n; i++) {
+    w[i] /= sum;
+    const q = pool[i], a = pos(q, tau);
+    land[i] = [base[0] + q.px - a[0], base[2] + q.pz - a[2]];
+    probs[q.k] += w[i];
+    if (inZone(land[i][0], land[i][1], ...zoneNow())) ps += w[i];
+    cx += w[i] * land[i][0]; cz += w[i] * land[i][1]; rem += w[i] * (q.flight - tau);
+    if (w[i] > wmax) wmax = w[i];
+  }
+  return {tau, w, land, probs, ps, cx, cz, expFlight: tau + rem, base, wmax};
+}
+const readTime = (T, s) => Math.max(0, Math.min(s - LAT, T.flight - LAST));   // what the brain has processed by s
+
+// ---------- drawing helpers ----------
+const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+const css = (c, a = 1) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+const WHITE = [240, 241, 245];
+function beliefColor(B, K) {    // white while the type is in doubt, shading toward the type(s) the hitter believes
+  let c = [0, 0, 0], pm = 0;
+  B.probs.forEach((p, k) => { const t = rgb(COLORS[side.types[k]] || TEXT); c = c.map((v, i) => v + p * t[i]); pm = Math.max(pm, p); });
+  const conf = K > 1 ? Math.max(0, (pm - 1 / K) / (1 - 1 / K)) : 1;
+  return mix(WHITE, c.map(Math.round), conf ** 1.5);
+}
+function blob(ctx, x, y, r, blur, c, alpha = 1) {
+  const R = r + 2 * blur, g = ctx.createRadialGradient(x, y, 0, x, y, R);
+  g.addColorStop(0, css(c, alpha)); g.addColorStop(Math.max(0.05, (r - blur * 0.5) / R), css(c, alpha)); g.addColorStop(1, css(c, 0));
+  ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R, 0, 7); ctx.fill();
+}
+function ring(ctx, x, y, r, c, dash, lw = 1.5) {
+  ctx.save(); ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); ctx.restore();
+}
+function label(ctx, s, x, y, c = SUB, size = 12, align = 'left', weight = 400) {
+  ctx.font = `${weight} ${size}px 'Work Sans', sans-serif`; ctx.fillStyle = c; ctx.textAlign = align; ctx.fillText(s, x, y);
+}
+
+// ---------- pitcher figure ----------
+// A jointed body with fixed segment lengths (about 6 ft 1 in standing). The release pose is solved from the
+// data: the hand is at the release point and the shoulder sits one arm's length back down the Statcast arm
+// angle (0 = sidearm, 90 = over the top; the league median when a pitcher has none). The rest of the
+// delivery is generic keyframes around that pose, so the motion primes the release and clutters the view.
+const vadd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
+  vmul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], vlen = a => Math.hypot(a[0], a[1], a[2]), vnorm = a => vmul(a, 1 / (vlen(a) || 1)),
+  vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const ground = y => y >= 60 ? 0.83 : Math.max(0, 0.83 - (60 - y) / 12);      // mound: 10 in at the rubber, 1 in per ft down
+const BODY = {thigh: 1.5, shin: 1.62, trunk: 1.75, shoulders: 1.35, hips: 0.9, upper: 1.05, fore: 1.3, foreG: 1.15};
+const HANDS_APART = -0.62;                      // the ball stays hidden in the glove until the hands separate
+const LEAD = 1.5;                               // seconds of delivery shown before release
+const POSE_KEYS = ['P', 'C', 'a', 'b', 'fL', 'fB', 'kB', 'hT', 'hG', 'eG'];
+
+function deliveryKeys(G, armDeg) {
+  const hs = Math.sign(G[0]) || -1, th = armDeg / DEG, ph = Math.max(0, Math.min(40, armDeg * 0.5)) / DEG, half = BODY.shoulders / 2;
+  const X = v => [hs * v[0], v[1], v[2]];       // offsets written with + toward the throwing side
+  const at = (x, y, h) => [x, y, ground(y) + h];
+  // release: throwing shoulder from the hand and arm angle, shoulders tilted with it, trunk flexed toward the plate
+  const sR = vsub(G, X([2.15 * Math.cos(th), -0.8, 2.15 * Math.sin(th)]));
+  const aR = vnorm(X([Math.cos(ph), -0.1, Math.sin(ph)])), cR = vsub(sR, vmul(aR, half));
+  const pR = vadd(cR, vmul(vnorm(X([Math.sin(ph) * 0.75, 1.0, -1.3])), BODY.trunk));
+  const x0 = pR[0] + hs * 0.15, gr = 0.83, fPlant = at(pR[0] - hs * 0.25, pR[1] - 0.9, 0.12), fRub = at(x0, 60.3, 0.12);
+  const kUp = X([0.5, -1, 0.3]), kDown = X([0.2, -0.5, -1]), kTuck = X([0.1, -1, -0.2]);   // back knee: forward, under, driving through
+  // glove elbow: hanging below the arm early; once the glove tucks to the chest it points down and out to the glove side
+  const eHang = X([0.3, -0.4, -1]), eTuck = X([-0.6, 0.5, -1]);
+  const mk = (t, P, spine, a, b, fL, fB, kB, hands, eG = eHang) => {
+    const C = vadd(P, vmul(vnorm(spine), BODY.trunk)); a = vnorm(a);
+    const h = hands(C, vadd(C, vmul(a, half)), vsub(C, vmul(a, half)), P);
+    return {t, P, C, a, b: vnorm(b), fL, fB, kB, hT: h[0], hG: h[1], eG};
+  };
+  const set = C => [vadd(C, X([0.75, -0.1, -0.5])), vadd(C, X([0.75, -0.3, -0.55]))];
+  const pSet = [x0, 60.0, gr + 3.04], pMer = vadd(pR, [0, 0.3, 0.05]);
+  return [
+    mk(-LEAD, pSet, [0, 0, 1], [0, 1, 0], [0, 1, 0], at(x0, 59.4, 0.12), fRub, kUp, set),
+    mk(-1.25, pSet, [0, 0, 1], [0, 1, 0], [0, 1, 0], at(x0, 59.4, 0.12), fRub, kUp, set),
+    mk(-0.92, [x0, 60.05, gr + 3.06], X([0.03, 0.06, 1]), X([-0.25, 1, 0]), [0, 1, 0], [x0 + hs * 0.55, 59.75, gr + 1.8], fRub, kUp,
+      C => [vadd(C, X([0.7, -0.1, -0.35])), vadd(C, X([0.7, -0.3, -0.4]))]),
+    mk(-0.5, at(x0 - hs * 0.05, 58.6, 2.75), [0, 0.25, 1], X([-0.1, 1, 0]), [0, 1, 0], at(x0, 56.9, 0.7), fRub, kUp,
+      C => [vadd(C, X([0.35, 1.2, -1.45])), vadd(C, X([0.3, -1.5, -0.35]))]),
+    mk(-0.17, vadd(pR, X([0.1, 0.95, 0.15])), X([0.1, 0.35, 1]), X([0.45, 1, 0.05]), X([0.7, 1, 0]), fPlant, at(x0, 60.1, 0.2), kUp,
+      (C, sT, sG) => [vadd(sT, X([0.35, 0.55, 1.35])), vadd(sG, X([0.1, -1.1, -0.5]))]),
+    mk(-0.05, pMer, vsub(vadd(cR, X([-0.1, 0.45, 0.15])), pMer), X([Math.cos(ph), 0.45, Math.sin(ph) * 0.6]), X([1, 0.2, 0]), fPlant,
+      at(pR[0] + hs * 0.3, pR[1] + 2.8, 0.25), kDown, (C, sT, sG) => [vadd(sT, X([0.75, 0.85, 0.75])), vadd(sG, X([0.1, -0.6, -0.6]))], eTuck),
+    {t: 0, P: pR, C: cR, a: aR, b: vnorm(X([1, -0.1, 0])), fL: fPlant, fB: at(pR[0] + hs * 0.5, pR[1] + 2.5, 0.45), kB: kDown, hT: G,
+      hG: vadd(vsub(cR, vmul(aR, half)), X([0.05, -0.45, -0.55])), eG: eTuck},
+    mk(0.13, vadd(pR, X([-0.15, -0.55, 0.08])), X([-0.3, -0.75, 1]), X([0.75, -0.65, -0.15]), X([0.9, -0.4, 0]), fPlant,
+      at(pR[0] + hs * 0.5, pR[1] + 2.0, 1.2), kDown, (C, sT, sG) => [vadd(fPlant, X([-0.35, -0.5, 1.7])), vadd(sG, X([-0.05, -0.3, -0.65]))], eTuck),
+    mk(0.3, vadd(pR, X([-0.2, -0.7, 0.2])), X([-0.2, -0.6, 1]), X([0.85, -0.5, -0.1]), X([0.95, -0.3, 0]), fPlant,
+      at(pR[0] + hs * 0.6, pR[1] + 0.8, 0.75), kTuck, (C, sT, sG) => [vadd(fPlant, X([-0.25, -0.35, 1.9])), vadd(sG, X([0.05, -0.5, -0.75]))], eTuck),
+    mk(0.45, vadd(pR, X([-0.05, -0.75, 0.3])), X([-0.08, -0.45, 1]), X([0.97, -0.25, -0.03]), X([1, -0.15, 0]), fPlant,
+      at(pR[0] + hs * 0.8, pR[1] - 0.15, 0.12), kUp, (C, sT, sG) => [vadd(sT, X([-0.15, -0.65, -1.2])), vadd(sG, X([0.15, -0.75, -0.95]))]),
+    mk(0.7, vadd(pR, X([0, -0.75, 0.4])), X([0, -0.35, 1]), X([1, -0.15, 0]), X([1, -0.1, 0]), fPlant,
+      at(pR[0] + hs * 0.8, pR[1] - 0.15, 0.12), kUp, (C, sT, sG) => [vadd(sT, X([-0.1, -0.7, -1.1])), vadd(sG, X([0.15, -0.8, -1.0]))]),
+  ];
+}
+function poseAt(keys, t) {                     // Catmull-Rom through the keyframes, so each pose is hit exactly
+  const n = keys.length; t = Math.max(keys[0].t, Math.min(keys[n - 1].t, t));
+  let i = 0; while (i < n - 2 && t > keys[i + 1].t) i++;
+  const k0 = keys[Math.max(0, i - 1)], k1 = keys[i], k2 = keys[i + 1], k3 = keys[Math.min(n - 1, i + 2)], u = (t - k1.t) / (k2.t - k1.t), q = {};
+  for (const f of POSE_KEYS) q[f] = [0, 1, 2].map(j => { const a = k0[f][j], b = k1[f][j], c = k2[f][j], d = k3[f][j];
+    return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u); });
+  q.C = vadd(q.P, vmul(vnorm(vsub(q.C, q.P)), BODY.trunk)); q.a = vnorm(q.a); q.b = vnorm(q.b);
+  return q;
+}
+function ik(root, target, l1, l2, pole) {      // two-segment limb: the joint, and the end (pulled in if out of reach)
+  const d = vsub(target, root), dist = Math.min(vlen(d), l1 + l2 - 0.02), dir = vnorm(d);
+  const x = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
+  const perp = vnorm(vsub(pole, vmul(dir, vdot(pole, dir))));
+  return [vadd(vadd(root, vmul(dir, x)), vmul(perp, h)), vadd(root, vmul(dir, dist))];
+}
+function skeleton(q, hs) {
+  const X = v => [hs * v[0], v[1], v[2]], half = BODY.shoulders / 2;
+  const sT = vadd(q.C, vmul(q.a, half)), sG = vsub(q.C, vmul(q.a, half)), hL = vsub(q.P, vmul(q.b, BODY.hips / 2)), hB = vadd(q.P, vmul(q.b, BODY.hips / 2));
+  const [eT, hT] = ik(sT, q.hT, BODY.upper, BODY.fore, X([0.8, 0.6, -0.7])), [eG, hG] = ik(sG, q.hG, BODY.upper, BODY.foreG, q.eG);
+  const [kL, fL] = ik(hL, q.fL, BODY.thigh, BODY.shin, X([0.3, -1, 0.6])), [kB, fB] = ik(hB, q.fB, BODY.thigh, BODY.shin, q.kB);
+  const head = vadd(q.C, vmul(vnorm(vadd(vnorm(vsub(q.C, q.P)), [0, 0, 0.35])), 0.8));
+  return {sT, sG, hL, hB, eT, hT, eG, hG, kL, fL, kB, fB, head, C: q.C, P: q.P};
+}
+const UNI = '#5d6590', UNI2 = '#525a84', TRIM = '#3d4268', SKIN = '#8f869c', GLOVE = '#4b3f48';
+function drawPitcher(ctx, proj, k) {            // proj(p) -> [x, y, px per ft]; parts are painted far to near
+  const parts = [], P = {}; for (const j in k) P[j] = proj(k[j]);
+  const limb = (a, b, w, col) => parts.push({z: (P[a][2] + P[b][2]) / 2, f: () => { ctx.strokeStyle = col; ctx.lineWidth = w * (P[a][2] + P[b][2]) / 2;
+    ctx.beginPath(); ctx.moveTo(P[a][0], P[a][1]); ctx.lineTo(P[b][0], P[b][1]); ctx.stroke(); }});
+  const disc = (a, r, col, z = 0) => parts.push({z: P[a][2] + z, f: () => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(P[a][0], P[a][1], r * P[a][2], 0, 7); ctx.fill(); }});
+  for (const s of ['L', 'B']) {
+    const col = s === 'L' ? UNI : UNI2; limb('h' + s, 'k' + s, 0.52, col); limb('k' + s, 'f' + s, 0.38, col);
+    const toe = proj(vadd(k['f' + s], [0, -0.55, -0.05])), f = P['f' + s];
+    parts.push({z: f[2], f: () => { ctx.strokeStyle = TRIM; ctx.lineWidth = 0.3 * f[2]; ctx.beginPath(); ctx.moveTo(f[0], f[1]); ctx.lineTo(toe[0], toe[1]); ctx.stroke(); }});
+  }
+  parts.push({z: (P.sT[2] + P.sG[2] + P.hL[2] + P.hB[2]) / 4, f: () => { ctx.fillStyle = ctx.strokeStyle = UNI; ctx.lineWidth = 0.45 * P.C[2]; ctx.beginPath();
+    for (const j of ['sG', 'sT', 'hB', 'hL']) ctx.lineTo(P[j][0], P[j][1]); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = TRIM; ctx.lineWidth = 0.14 * P.P[2]; ctx.beginPath(); ctx.moveTo(P.hL[0], P.hL[1]); ctx.lineTo(P.hB[0], P.hB[1]); ctx.stroke(); }});
+  limb('C', 'head', 0.3, SKIN);
+  parts.push({z: P.head[2], f: () => { const [x, y, s] = P.head; ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(x, y, 0.36 * s, 0, 7); ctx.fill();
+    ctx.fillStyle = TRIM; ctx.beginPath(); ctx.arc(x, y - 0.06 * s, 0.37 * s, Math.PI, 2 * Math.PI); ctx.fill(); }});
+  limb('sT', 'eT', 0.34, UNI); limb('eT', 'hT', 0.26, SKIN); disc('hT', 0.17, SKIN);
+  limb('sG', 'eG', 0.34, UNI); limb('eG', 'hG', 0.26, SKIN); disc('hG', 0.34, GLOVE, 1e-6);
+  ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
+  parts.sort((a, b) => a.z - b.z).forEach(p => p.f());
+  ctx.restore();
+}
+let FIG = null;                                 // this frame's skeleton, shared by both views
+function updateFigure() {
+  const G = S.mode === 'single' ? pos(S.cur, 0) : side.gaze, arm = PIT.arm_angle ?? INDEX.league_arm_angle ?? 40;
+  FIG = skeleton(poseAt(deliveryKeys(G, arm), S.s), Math.sign(G[0]) || -1);
+}
+const start = () => S.windup ? -LEAD : 0;       // where a pitch's playback begins
+
+// ---------- batter's-eye view ----------
+const bat = document.getElementById('bat'), bctx = bat.getContext('2d');
+const PPD = 44;                                   // pixels per degree of visual angle
+function bxy(v) { const cx = S.stand === 'L' ? 440 : 200; return [cx + v[0] * PPD, 150 - v[1] * PPD]; }
+const bpt = p => bxy(view(F, p));
+function drawBatter(beliefs) {
+  const ctx = bctx, W = bat.width, H = bat.height;
+  ctx.clearRect(0, 0, W, H);
+  const hz = bpt([side.gaze[0], 460, 4.75])[1];
+  ctx.fillStyle = '#1f2238'; ctx.fillRect(0, 0, W, hz);                       // batter's-eye wall
+  ctx.fillStyle = '#2b3049'; ctx.fillRect(0, hz, W, H - hz);                  // field
+  ctx.fillStyle = '#343a58'; ctx.beginPath();                                 // mound
+  for (let a = 0; a < 6.3; a += 0.2) { const p = bpt([9 * Math.cos(a), 59 + 9 * Math.sin(a), 0]); a ? ctx.lineTo(...p) : ctx.moveTo(...p); }
+  ctx.fill();
+  ctx.fillStyle = '#3b4163'; ctx.beginPath();                                 // top of the mound and the rubber
+  for (let a = 0; a < 6.3; a += 0.3) { const p = bpt([2.6 * Math.cos(a), 59.6 + 2.6 * Math.sin(a), 0.8]); a ? ctx.lineTo(...p) : ctx.moveTo(...p); }
+  ctx.fill();
+  ctx.strokeStyle = '#8d96b3'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(...bpt([-1, 60.5, 0.83])); ctx.lineTo(...bpt([1, 60.5, 0.83])); ctx.stroke();
+  const bproj = p => { const q = bpt(p); return [q[0], q[1], PPD * DEG / Math.hypot(p[0] - F.e[0], p[1] - F.e[1], p[2] - F.e[2])]; };
+  drawPitcher(ctx, bproj, FIG);
+  const c0 = bxy([0, 0]);
+  for (const d of [5, 10]) { ring(ctx, c0[0], c0[1], d * PPD, 'rgba(203,215,253,0.16)', [3, 5], 1); label(ctx, d + '°', c0[0] + d * PPD * 0.707 + 4, c0[1] - d * PPD * 0.707, DIM, 12); }
+  ctx.strokeStyle = 'rgba(203,215,253,0.5)'; ctx.lineWidth = 1; ctx.beginPath();
+  ctx.moveTo(c0[0] - 6, c0[1]); ctx.lineTo(c0[0] + 6, c0[1]); ctx.moveTo(c0[0], c0[1] - 6); ctx.lineTo(c0[0], c0[1] + 6); ctx.stroke();
+
+  const s = Math.max(0, S.s), gaming = S.game && !S.game.done;
+  if (S.windows && !gaming && S.s >= 0 && s < endTime() - 0.06) drawWindows(ctx, s);
+  if (S.s < 0 && S.s > HANDS_APART) { const h = bproj(FIG.hT); blob(ctx, h[0], h[1], Math.max(BALL_R * h[2], 1.5), 0.6, WHITE); }   // still in the hand
+  shown().forEach((T, j) => {
+    const B = beliefs[j], truth = !S.perceived || gaming;
+    if (S.s < 0) return;
+    const sc = Math.min(s, T.flight), v = view(F, pos(T, sc)), [x, y] = bxy(v), r = Math.max(v[2] * PPD / 2, 1.5);
+    if (s >= T.flight && !truth) return;
+    if (truth) { if (s < T.flight) blob(ctx, x, y, r, 0.6, gaming ? WHITE : rgb(COLORS[T.type] || TEXT)); return; }
+    const c = beliefColor(B, side.types.length);
+    if (s > LAT && s - LAT < T.flight - LAST + 0.02) { const q = bxy(view(F, pos(T, B.tau))); ring(ctx, q[0], q[1], Math.max(view(F, pos(T, B.tau))[2] * PPD / 2, 2), css(c, 0.55), [2, 2], 1); }
+    if (s <= T.flight - LAST) blob(ctx, x, y, r, 0.1 * S.W / 0.10 * PPD, c);
+    else if (s <= T.flight - COMMIT) ring(ctx, x, y, r, css(c, 0.8), [3, 3], 1.5);
+  });
+  document.getElementById('bTitle').textContent = `Batter's eye · ${S.stand === 'L' ? 'left' : 'right'}-handed hitter vs ${PIT.name}`;
+  label(ctx, `${PPD} px = 1° of visual angle`, 10, H - 10, DIM, 12);
+  if (gaming) {
+    label(ctx, S.s < -1.2 ? 'Pitcher is set…' : 'SPACE or click to swing', W / 2, 28, CYAN, 16, 'center', 600);
+  } else if (S.perceived && S.mode === 'single' && S.s >= 0) {
+    const T = S.cur, msg = s <= T.flight - LAST ? '' : s <= T.flight - COMMIT ? 'Past the last look: seen, but too late to use' : s < T.flight ? 'Swing under way: ball no longer trackable' : '';
+    if (msg) label(ctx, msg, W / 2, 28, AXIS, 14, 'center', 500);
+  }
+}
+function drawWindows(ctx, s) {      // per type: 1.5-sd ellipse of where its eventual strikes are right now
+  side.types.forEach((t, k) => {
+    let n = 0, mx = 0, my = 0, xx = 0, yy = 0, xy = 0; const pts = [];
+    for (const q of pool) if (q.k === k && q.strike && s < q.flight - 0.05) pts.push(bpt(pos(q, s)));
+    if (pts.length < 6) return;
+    for (const p of pts) { mx += p[0]; my += p[1]; } n = pts.length; mx /= n; my /= n;
+    for (const p of pts) { xx += (p[0] - mx) ** 2; yy += (p[1] - my) ** 2; xy += (p[0] - mx) * (p[1] - my); }
+    xx /= n; yy /= n; xy /= n;
+    const tr = xx + yy, det = xx * yy - xy * xy, d = Math.sqrt(Math.max(0, tr * tr / 4 - det)), l1 = tr / 2 + d, l2 = Math.max(tr / 2 - d, 0.01);
+    const ang = Math.atan2(l1 - xx, xy || 1e-9);
+    ctx.save(); ctx.beginPath(); ctx.ellipse(mx, my, 1.5 * Math.sqrt(l1) + 2, 1.5 * Math.sqrt(l2) + 2, ang, 0, 7);
+    const c = rgb(COLORS[t] || TEXT); ctx.fillStyle = css(c, 0.07); ctx.fill(); ctx.strokeStyle = css(c, 0.45); ctx.lineWidth = 1; ctx.stroke(); ctx.restore();
+  });
+}
+
+// ---------- tunnel view (the BP-style camera of tunnel_gif.py) ----------
+const tun = document.getElementById('tun'), tctx = tun.getContext('2d');
+let cam, tS, tOx, tOy;
+function tproj(b) { const d = b[1] - cam[1]; return [tOx + (b[0] - cam[0]) / d * tS, tOy - (b[2] - cam[2]) / d * tS, d]; }
+function fitTunnel() {
+  cam = [S.stand === 'L' ? 1.8 : -1.8, PF - 7.7, 4.15];
+  const raw = b => { const d = b[1] - cam[1]; return [(b[0] - cam[0]) / d, (b[2] - cam[2]) / d]; };
+  const pts = [[-2, YF, 0.4], [2, YF, 0.4], [-2, YF, 5.1], [2, YF, 5.1], [0, 0, 0],
+    [side.gaze[0] - 1, side.gaze[1], side.gaze[2] + 0.8], [side.gaze[0] + 1, side.gaze[1], side.gaze[2] + 0.8]].map(raw);
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  tS = Math.min(tun.width / (x1 - x0), tun.height / (y1 - y0)) * 0.94;
+  tOx = tun.width / 2 - (x0 + x1) / 2 * tS; tOy = tun.height / 2 + (y0 + y1) / 2 * tS;
+}
+function poly(ctx, pts3, close) { ctx.beginPath(); pts3.forEach((p, i) => { const q = tproj(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); if (close) ctx.closePath(); }
+function drawTunnel(beliefs) {
+  const ctx = tctx, W = tun.width, H = tun.height, [zb, zt] = zoneNow(), h = PLATE_HALF;
+  ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#292c42'; ctx.fillRect(0, 0, W, H);
+  poly(ctx, [[-h, PF, 0], [h, PF, 0], [h, h, 0], [0, 0, 0], [-h, h, 0]], true); ctx.fillStyle = 'rgba(203,215,253,0.12)'; ctx.fill();
+  ctx.strokeStyle = 'rgba(203,215,253,0.3)'; ctx.lineWidth = 1;
+  for (const x of [-h / 3, h / 3]) { poly(ctx, [[x, YF, zb], [x, YF, zt]]); ctx.stroke(); }
+  for (const z of [zb + (zt - zb) / 3, zb + 2 * (zt - zb) / 3]) { poly(ctx, [[-h, YF, z], [h, YF, z]]); ctx.stroke(); }
+  ctx.strokeStyle = 'rgba(203,215,253,0.7)'; ctx.lineWidth = 1.5; poly(ctx, [[-h, YF, zb], [h, YF, zb], [h, YF, zt], [-h, YF, zt]], true); ctx.stroke();
+  const gaming = S.game && !S.game.done;
+  if (gaming) { label(ctx, 'Hidden during the at-bat', W / 2, 40, SUB, 14, 'center'); return; }
+  const fproj = p => { const q = tproj(p); return [q[0], q[1], tS / q[2]]; };
+  drawPitcher(ctx, fproj, FIG);
+  if (S.s < 0) { const h = fproj(FIG.hT); if (S.s > HANDS_APART) blob(ctx, h[0], h[1], Math.max(BALL_R * h[2], 1.5), 0.5, WHITE); return; }
+  const s = S.s, truth = !S.perceived;
+  shown().forEach((T, j) => {
+    const B = beliefs[j], c = truth ? rgb(COLORS[T.type] || TEXT) : beliefColor(B, side.types.length);
+    if (S.mode === 'single' && !truth) drawFan(ctx, T, B);
+    const stop = truth ? Math.min(s, T.flight) : Math.min(s, T.flight - COMMIT);
+    ctx.strokeStyle = css(c, 0.75); ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath();
+    for (let u = 0; ; u += 0.003) { const v = Math.min(u, stop), q = tproj(pos(T, v)); u ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); if (v >= stop) break; }
+    ctx.stroke();
+    if (s >= T.flight - COMMIT) { const q = tproj(pos(T, T.flight - COMMIT)); ring(ctx, q[0], q[1], 8, css(c, 0.9), [3, 2]); }
+    if (truth || s <= T.flight - COMMIT || s >= T.flight) {
+      const done = s >= T.flight, q = tproj(pos(T, Math.min(s, T.flight)));
+      const cc = done ? rgb(COLORS[T.type] || TEXT) : c;
+      const rb = BALL_R / q[2] * tS;
+      // at the plate the ball is drawn crisp at its exact size, so touching the box means a rulebook strike
+      if (done) { ctx.fillStyle = css(cc, 1); ctx.beginPath(); ctx.arc(q[0], q[1], rb, 0, 7); ctx.fill(); if (S.mode === 'single') ring(ctx, q[0], q[1], rb - 0.75, TEXT, null, 1.5); }
+      else blob(ctx, q[0], q[1], Math.max(rb, 1.5), 0.5, cc);
+    }
+  });
+  if (S.mode === 'single' && !truth) label(ctx, s < LAT ? 'Before the first image is processed: the whole arsenal is possible' : s < S.cur.flight - COMMIT ? 'Memories that still match' : 'Read frozen at the last look', 10, H - 10, DIM, 12.5);
+}
+function drawFan(ctx, T, B) {       // grafted futures of the memories that still match, opacity = weight
+  const idx = []; for (let i = 0; i < pool.length; i++) if (B.w[i] > B.wmax * 0.02) idx.push(i);
+  idx.sort((a, b) => B.w[b] - B.w[a]);
+  for (const i of idx.slice(0, 220)) {
+    const q = pool[i], a = pos(q, B.tau), c = rgb(COLORS[q.type] || TEXT), alpha = Math.min(0.7, B.w[i] * 12);
+    ctx.strokeStyle = css(c, alpha); ctx.lineWidth = 1; ctx.lineJoin = 'round'; ctx.beginPath();
+    const rem = q.flight - B.tau; let e;
+    // 48 steps, packed toward the plate where the camera magnifies each one. Depth follows the memory's own
+    // progress to the plate, so the curve has no kink and ends exactly on its landing dot.
+    for (let k = 0; k <= 48; k++) {
+      const u = 1 - (1 - k / 48) ** 2, b = pos(q, B.tau + rem * u), f = (a[1] - b[1]) / (a[1] - YF);
+      e = tproj([B.base[0] + b[0] - a[0], B.base[1] + (YF - B.base[1]) * f, B.base[2] + b[2] - a[2]]); k ? ctx.lineTo(e[0], e[1]) : ctx.moveTo(e[0], e[1]);
+    }
+    ctx.stroke();
+    e = tproj([B.land[i][0], YF, B.land[i][1]]); ctx.fillStyle = css(c, Math.min(0.85, alpha * 1.6)); ctx.beginPath(); ctx.arc(e[0], e[1], 2.2, 0, 7); ctx.fill();
+  }
+}
+
+// ---------- read panel ----------
+const zc = document.getElementById('zone'), zctx = zc.getContext('2d');
+function buildBars() {
+  document.getElementById('bars').innerHTML = side.types.map(t => {
+    return `<div class="row"><span style="color:${COLORS[t] || TEXT}">${NAMES[t] || t}</span><div class="bar"><i id="bar_${t}" style="background:${COLORS[t] || TEXT};width:0"></i></div><span class="pct" id="pct_${t}"></span></div>`;
+  }).join('');
+}
+function drawPanel(beliefs) {
+  const single = S.mode === 'single', gaming = S.game && !S.game.done, K = side.types.length;
+  document.getElementById('pTitle').textContent = single ? "Hitter's read" : 'Can he tell them apart yet?';
+  document.getElementById('pSub').textContent = single ? 'What this pitch could be, given what has been processed so far, and where it would cross the plate.'
+    : "Each type's average pitch, thrown to its usual spot. The bar is the chance the hitter would name it correctly from what he has processed.";
+  side.types.forEach((t, k) => {
+    const p = gaming ? 0 : single ? beliefs[0].probs[k] : beliefs[k].probs[k];
+    document.getElementById('bar_' + t).style.width = (p * 100).toFixed(1) + '%';
+    document.getElementById('pct_' + t).textContent = gaming ? '?' : Math.round(p * 100) + '%';
+  });
+  const ctx = zctx, W = zc.width, H = zc.height, sc = 46, ox = W / 2, oy = H - 14;
+  const zx = x => ox + x * sc, zy = z => oy - z * sc;
+  ctx.clearRect(0, 0, W, H);
+  ctx.strokeStyle = 'rgba(203,215,253,0.7)'; ctx.lineWidth = 1.5; { const [zb, zt] = zoneNow(); ctx.strokeRect(zx(-PLATE_HALF), zy(zt), PLATE_HALF * 2 * sc, (zt - zb) * sc); }
+  ctx.fillStyle = 'rgba(203,215,253,0.15)'; ctx.fillRect(zx(-PLATE_HALF), oy - 4, PLATE_HALF * 2 * sc, 4);
+  label(ctx, "catcher's view", W - 6, 14, DIM, 12, 'right');
+  const psEl = document.getElementById('ps'), rd = document.getElementById('read');
+  if (gaming) { psEl.textContent = '?'; rd.innerHTML = `<span>Your calls</span><b>${S.tally.ok} / ${S.tally.n}</b>`; return; }
+  if (single) {
+    const B = beliefs[0], T = S.cur;
+    for (let i = 0; i < pool.length; i++) {
+      const a = Math.min(0.85, B.w[i] * 15); if (a < 0.02) continue;
+      ctx.fillStyle = css(rgb(COLORS[pool[i].type] || TEXT), a); ctx.beginPath(); ctx.arc(zx(B.land[i][0]), zy(B.land[i][1]), 3, 0, 7); ctx.fill();
+    }
+    ring(ctx, zx(B.cx), zy(B.cz), 6, TEXT, [2, 2], 1.5);
+    if (S.s >= T.flight) { blob(ctx, zx(T.px), zy(T.pz), BALL_R * sc, 0.5, rgb(COLORS[T.type] || TEXT)); ring(ctx, zx(T.px), zy(T.pz), BALL_R * sc + 2, TEXT, null, 1.5); }
+    document.getElementById('psLabel').textContent = "Chance it's a strike";
+    psEl.textContent = Math.round(B.ps * 100) + '%';
+    psEl.style.color = B.ps > 0.6 ? UP : B.ps < 0.4 ? DOWN : TEXT;
+    const y = pos(T, Math.max(0, Math.min(S.s, T.flight)))[1];
+    rd.innerHTML = `<span>Distance to plate</span><b>${Math.max(0, y - YF).toFixed(1)} ft</b>`;
+  } else {
+    means.forEach(T => { if (S.s >= T.flight) blob(ctx, zx(T.px), zy(T.pz), BALL_R * sc, 0.5, rgb(COLORS[T.type] || TEXT)); });
+    const avg = beliefs.reduce((a, B, k) => a + B.probs[k], 0) / K;
+    document.getElementById('psLabel').textContent = 'Average chance of naming the pitch';
+    psEl.textContent = Math.round(avg * 100) + '%'; psEl.style.color = TEXT;
+    rd.innerHTML = means.map(T => `<span style="color:${COLORS[T.type]}">${NAMES[T.type] || T.type}</span><b>${T.mph.toFixed(0)} mph · ${(T.flight * 1000).toFixed(0)} ms</b>`).join('');
+  }
+}
+
+// ---------- timeline ----------
+const tl = document.getElementById('tl'), lctx = tl.getContext('2d');
+let TLW = 1340;                                   // on-page width in CSS px; the backing store is scaled by the device pixel ratio
+function sizeTimeline() {
+  const w = Math.max(320, Math.round(tl.clientWidth)), r = window.devicePixelRatio || 1;
+  if (w === TLW && tl.width === Math.round(w * r)) return;
+  TLW = w; tl.width = Math.round(w * r); tl.height = Math.round(92 * r);
+}
+const TLX = 24, tlScale = () => (TLW - 2 * TLX) / (endTime() + 0.02);
+function drawTimeline() {
+  sizeTimeline();
+  const ctx = lctx, W = TLW, y = 44, k = tlScale(), X = s => TLX + s * k, s = Math.max(0, Math.min(S.s, endTime()));
+  ctx.setTransform(tl.width / TLW, 0, 0, tl.width / TLW, 0, 0); ctx.clearRect(0, 0, W, 92);
+  ctx.lineCap = 'round'; ctx.strokeStyle = TRACK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(X(0), y); ctx.lineTo(X(endTime()), y); ctx.stroke();
+  ctx.strokeStyle = CYAN; ctx.beginPath(); ctx.moveTo(X(0), y); ctx.lineTo(X(s), y); ctx.stroke();
+  ctx.strokeStyle = AXIS; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(X(0), y + 12); ctx.lineTo(X(WIN), y + 12); ctx.stroke();
+  label(ctx, 'First 50 ms: release-angle read', X(0), y + 28, AXIS, 12);
+  const mark = (t, text, c, up) => { ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(t), y - 17); ctx.lineTo(X(t), y - 11); ctx.stroke(); if (text) label(ctx, text, X(t), up ? y - 22 : y + 28, c, 12, 'center', 500); };
+  if (S.mode === 'single') {
+    const T = S.cur;
+    ctx.fillStyle = 'rgba(240,138,138,0.12)'; ctx.fillRect(X(T.flight - LAST), y - 14, X(T.flight) - X(T.flight - LAST), 28);
+    mark(T.flight - LAST, 'Last look (−230 ms)', AXIS, true); mark(T.flight - COMMIT, 'Swing must start (−150 ms)', AXIS, false); mark(T.flight, 'Plate', AXIS, false);
+  } else {
+    means.forEach(T => { mark(T.flight - COMMIT, '', COLORS[T.type]); ctx.fillStyle = COLORS[T.type]; ctx.beginPath(); ctx.arc(X(T.flight), y - 14, 4.5, 0, 7); ctx.fill(); });
+    label(ctx, "Ticks: each pitch's swing-start point (plate − 150 ms) · Dots: plate", X(endTime()), y + 28, AXIS, 12, 'right');
+  }
+  if (!(S.game && !S.game.done) && S.perceived && s > LAT) {
+    // hollow: punch the track out of the middle, then an opaque outline
+    ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.beginPath(); ctx.arc(X(s - LAT), y, 8, 0, 7); ctx.fill(); ctx.restore();
+    ring(ctx, X(s - LAT), y, 8, CYAN, null, 2.5);
+  }
+  ctx.fillStyle = CYAN; ctx.beginPath(); ctx.arc(X(s), y, 10, 0, 7); ctx.fill();
+  label(ctx, S.s < 0 ? (S.game && !S.game.done ? 'Windup' : `Release in ${(-S.s * 1000).toFixed(0)} ms`) : `${(s * 1000).toFixed(0)} ms after release`, W - TLX, 16, TEXT, 14, 'right', 600);
+  if (S.perceived && s > LAT) label(ctx, 'ring = what has been processed (80 ms behind)', TLX, 16, CYAN, 12);
+}
+function scrub(ev) {
+  const r = tl.getBoundingClientRect(), x = (ev.clientX - r.left) * TLW / r.width;
+  S.s = Math.max(0, Math.min(endTime(), (x - TLX) / tlScale())); S.playing = false; S.hold = 0; S.final = null; syncButtons();
+}
+tl.addEventListener('mousedown', ev => { if (S.game && !S.game.done) return; scrub(ev); const mv = e => scrub(e), up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); }; addEventListener('mousemove', mv); addEventListener('mouseup', up); });
+
+// ---------- reveal ----------
+function reveal() {
+  const el = document.getElementById('reveal');
+  if (S.game && !S.game.done) { el.innerHTML = 'Real time. Decide whether this pitch is a strike and press <kbd>Space</kbd> (or click the batter\'s view) to swing. The swing has to start at least 150 ms before the ball reaches the plate.'; return; }
+  if (S.mode !== 'single') {
+    el.innerHTML = 'Each pitch type\'s <b>average pitch</b>, released together and aimed at its most common location. In perception mode a ball stays white until the hitter could tell which pitch it is, then takes its color. Switch to <b>One pitch</b> to follow the hitter\'s read of a single real pitch, or <b>Take an at-bat</b> to try it in real time.';
+    return;
+  }
+  const T = S.cur;
+  if (S.s < T.flight) { el.innerHTML = S.perceived ? 'A real pitch from this season. Its type is hidden until it reaches the plate. Watch the read sharpen, freeze at the last look, and then be tested.' : `<b>${NAMES[T.type] || T.type}</b>, ${T.mph.toFixed(0)} mph. Camera truth: no lag, no blur, nothing hidden.`; return; }
+  const B = S.final || (S.final = belief(T, T.flight - LAST)), K = B.probs.indexOf(Math.max(...B.probs)), top = side.types[K];
+  const strike = inZone(T.px, T.pz, T.szb, T.szt), dx = (T.px - B.cx) * 12, dz = (T.pz - B.cz) * 12, dt = (T.flight - B.expFlight) * 1000;
+  let h = '';
+  if (S.game) { const g = S.game; h = `<span class="${g.ok ? 'good' : 'bad'}">${g.late ? 'Too late: the swing had to start 150 ms before the plate.' : g.swung ? (strike ? 'Good swing decision.' : 'You chased.') : (strike ? 'Caught looking.' : 'Good take.')}</span> (${S.tally.ok} of ${S.tally.n} right) `; }
+  h += `It was a <b style="color:${COLORS[T.type]}">${(NAMES[T.type] || T.type).toLowerCase()}</b> at ${T.mph.toFixed(0)} mph, <b>${strike ? 'touching the zone' : 'entirely outside the zone'}</b>${RESULT[T.desc] ? ` (actual result: ${RESULT[T.desc]})` : ''}. `;
+  h += `At the last look the modeled hitter read it as a <b style="color:${COLORS[top]}">${(NAMES[top] || top).toLowerCase()}</b> (${Math.round(B.probs[K] * 100)}%)${top !== T.type ? ', <span class="bad">the wrong pitch</span>' : ''}, `;
+  h += `gave it a <b>${Math.round(B.ps * 100)}%</b> chance of being a strike, and projected it <b>${Math.hypot(dx, dz).toFixed(1)} in</b> from where it crossed (the ball finished ${Math.abs(dz).toFixed(1)} in ${dz > 0 ? 'above' : 'below'} the projection). `;
+  h += `It arrived <b>${Math.abs(dt).toFixed(0)} ms ${dt > 0 ? 'later' : 'earlier'}</b> than expected.`;
+  el.innerHTML = h;
+}
+
+// ---------- loop ----------
+function frame(now) {
+  const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
+  const end = endTime();
+  if (S.playing) {
+    // the windup runs in real time until about foot plant, then at the chosen speed
+    if (S.s < end) { S.s = Math.min(end, S.s + dt / (S.s < -0.2 ? 1 : S.slow)); if (S.s >= end) finish(); }
+    else if (S.mode === 'arsenal') { S.hold += dt; if (S.hold > 1.8) { S.s = start(); S.hold = 0; } }
+  }
+  updateFigure();
+  const beliefs = shown().map(T => belief(T, readTime(T, Math.max(0, S.s))));
+  drawBatter(beliefs); drawTunnel(beliefs); drawPanel(beliefs); drawTimeline(); reveal();
+  requestAnimationFrame(frame);
+}
+function finish() {
+  const g = S.game;
+  if (g && !g.done) {
+    const T = S.cur, strike = inZone(T.px, T.pz, T.szb, T.szt);
+    g.done = true; g.ok = g.late ? false : g.swung === strike; S.tally.n++; S.tally.ok += g.ok ? 1 : 0;
+    document.getElementById('game').textContent = 'Next at-bat pitch';
+  }
+}
+function swing() {
+  const g = S.game; if (!g || g.done || g.swung || S.s < 0) return;
+  g.swung = true; g.late = S.s > S.cur.flight - COMMIT;
+}
+function startGame() {
+  S.mode = 'single'; S.filter = 'any'; document.getElementById('ptype').value = 'any'; pickPitch();
+  S.game = {done: false, swung: false, late: false, prevSlow: S.game ? S.game.prevSlow : S.slow}; S.s = -LEAD - 0.2 - Math.random() * 0.9; S.playing = true; S.slow = 1; syncButtons();
+}
+function endGame() { if (S.game) { S.slow = S.game.prevSlow; S.game = null; document.getElementById('game').textContent = 'Take an at-bat'; } }
+
+// ---------- controls ----------
+// nothing responds until the first pitcher has loaded
+for (const ev of ['click', 'change']) document.querySelector('.controls').addEventListener(ev, e => { if (!PIT) e.stopPropagation(); }, true);
+function syncButtons() {
+  const on = (id, v) => document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(v)));
+  on('stand', S.stand); document.querySelectorAll('#stand button').forEach(b => { b.disabled = !PIT.sides[b.dataset.v]; }); on('mode', S.mode); on('perc', S.perceived ? 1 : 0); on('slow', S.slow); on('weber', S.W);
+  document.getElementById('play').textContent = S.playing ? 'Pause' : 'Play';
+  document.getElementById('windows').setAttribute('aria-pressed', S.windows);
+  document.getElementById('windup').setAttribute('aria-pressed', S.windup);
+  document.getElementById('typeGroup').style.display = S.mode === 'single' ? '' : 'none';
+  document.getElementById('next').textContent = S.mode === 'single' && S.s >= endTime() ? 'Next pitch' : 'New pitch';
+}
+function seg(id, fn) { document.getElementById(id).addEventListener('click', e => { const v = e.target.dataset.v; if (v == null || e.target.disabled) return; fn(v); syncButtons(); }); }
+seg('stand', v => { if (!PIT.sides[v]) return; endGame(); S.stand = v; setup(); });
+seg('mode', v => { endGame(); S.mode = v; S.s = start(); S.hold = 0; S.final = null; S.playing = true; syncURL(); });
+seg('perc', v => { S.perceived = v === '1'; });
+seg('slow', v => { S.slow = +v; });
+seg('weber', v => { S.W = +v; S.final = null; });
+document.getElementById('pitcher').addEventListener('change', e => { endGame(); loadPitcher(+e.target.value); });
+document.getElementById('share').addEventListener('click', e => {
+  const b = e.currentTarget, done = t => { b.textContent = t; setTimeout(() => { b.textContent = 'Copy link'; }, 1500); };
+  navigator.clipboard.writeText(location.origin + shareURL()).then(() => done('Copied'), () => done('Copy failed'));
+});
+document.getElementById('ptype').addEventListener('change', e => { endGame(); S.filter = e.target.value; pickPitch(); S.playing = true; syncButtons(); });
+document.getElementById('next').addEventListener('click', () => { endGame(); pickPitch(); S.playing = true; syncButtons(); });
+document.getElementById('play').addEventListener('click', () => { if (!S.playing && S.s >= endTime()) { S.s = start(); S.final = null; } S.playing = !S.playing; syncButtons(); });
+document.getElementById('windows').addEventListener('click', () => { S.windows = !S.windows; syncButtons(); });
+document.getElementById('windup').addEventListener('click', () => { S.windup = !S.windup; if (S.s < 0 && !S.game) S.s = 0; syncButtons(); });
+document.getElementById('game').addEventListener('click', startGame);
+bat.addEventListener('mousedown', swing);
+addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); if (S.game && !S.game.done) swing(); else document.getElementById('play').click(); } });
+
+// ---------- data ----------
+const statusEl = document.getElementById('status');
+function status(text, err) { statusEl.textContent = text; statusEl.classList.toggle('err', !!err); }
+async function getJSON(url) { const r = await fetch(url); if (!r.ok) throw new Error(`${r.status} for ${url}`); return r.json(); }
+let loadSeq = 0, running = false;
+// Fetch one pitcher and show him. stand and pitchId come from a shared link or the default; without them the
+// batter side on screen is kept when the pitcher has it.
+async function loadPitcher(id, stand, pitchId) {
+  const seq = ++loadSeq, row = INDEX.pitchers.find(r => r[0] === id);
+  if (!row) { status(`No 2026 pitcher with id ${id}.`, true); return false; }
+  status(`Loading ${row[1]}…`);
+  let p;
+  try { p = await getJSON(ROOT + INDEX.prefix + id + '.json'); }
+  catch (e) { if (seq === loadSeq) status(`Could not load ${row[1]}. ${e.message}`, true); return false; }
+  if (seq !== loadSeq) return false;            // a later choice overtook this one
+  PIT = p;
+  if (pitchId) { const s = Object.keys(p.sides).find(k => p.sides[k].ids.includes(pitchId)); if (s) stand = s; }
+  if (stand && p.sides[stand]) S.stand = stand;
+  document.getElementById('pitcher').value = id;
+  setup(pitchId); S.playing = true; syncButtons();
+  status(pitchId && S.cur.id !== pitchId ? `Pitch ${pitchId} is not among this pitcher's stored pitches; showing another.` : '');
+  if (!running) { running = true; requestAnimationFrame(t => { lastFrame = t; frame(t); }); }
+  return true;
+}
+async function init() {
+  try { INDEX = await getJSON(`${ROOT}tunneling-viz/index.json?v=${Math.floor(Date.now() / 3600000)}`); }
+  catch (e) { status(`Could not load the pitcher list. ${e.message}`, true); return; }
+  document.getElementById('pitcher').innerHTML = INDEX.pitchers.map(r => `<option value="${r[0]}">${r[1]} (${r[2]}HP)</option>`).join('');
+  const want = +QS.get('pitcher'), hand = (QS.get('hand') || '').toUpperCase(), d = INDEX.default;
+  if (want && await loadPitcher(want, hand, QS.get('pitch'))) return;
+  const note = statusEl.textContent;            // keep "no such pitcher" on screen under the default
+  if (await loadPitcher(d.pitcher, d.stand) && want) status(note, true);
+}
+init();
+</script>
+</body>
+</html>

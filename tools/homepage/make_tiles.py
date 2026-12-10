@@ -54,6 +54,7 @@ CROPS = {
     "xmiss": None,                       # square already: the share image's title, wordmark and footer sit at the edges
     "contract-eval": None,               # square already: the share image's title, wordmark and KPI strip sit at the edges
     "player-comps": (0.0, 0.0),          # the player's card over his next-season forecast
+    "tunneling-viz": (0.0, 0.5),         # the batter's eye cut square: the pitcher and the strike windows
     "created-runs": (0.0, 0.0),          # the title over the top of the leaderboard: names, CR and the batting columns
     # the court under its xPTS scale and per-shot line (a box, in the 1600 x 2780 export's pixels)
     "nba-shot-charts": (83, 130, 1518, 1565),
