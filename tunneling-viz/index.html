@@ -83,7 +83,7 @@ kbd { background: var(--track); border-radius: 4px; padding: 1px 6px; font: 500 
     <div class="plpd-filter-field"><span class="plpd-filter-field__label">Render</span><div class="plpd-chips" role="group" aria-label="Render" id="perc"><button class="plpd-chip" type="button" data-v="1">Hitter's perception</button><button class="plpd-chip" type="button" data-v="0">Camera truth</button></div></div>
     <div class="plpd-filter-field"><span class="plpd-filter-field__label">Speed</span><div class="plpd-chips" role="group" aria-label="Speed" id="slow"><button class="plpd-chip" type="button" data-v="1">Real time</button><button class="plpd-chip" type="button" data-v="5">5× slow</button><button class="plpd-chip" type="button" data-v="20">20× slow</button></div></div>
     <div class="plpd-filter-field"><span class="plpd-filter-field__label">Visual noise</span><div class="plpd-chips" role="group" aria-label="Visual noise" id="weber"><button class="plpd-chip" type="button" data-v="0.1" title="Best match to where bats miss (location)">10% · location</button><button class="plpd-chip" type="button" data-v="0.2" title="Best match to when bats arrive (timing)">20% · timing</button></div></div>
-    <div class="plpd-filter-field"><span class="plpd-filter-field__label">Playback</span><div class="inline"><button id="play" class="plpd-btn" type="button">Pause</button><button id="windows" class="plpd-chip" type="button">Strike windows</button><button id="windup" class="plpd-chip" type="button">Windup</button><button id="game" class="plpd-btn plpd-btn--primary" type="button">Take an at-bat</button><button id="share" class="plpd-btn" type="button" title="Copy a link to this pitcher and pitch">Copy link</button></div></div>
+    <div class="plpd-filter-field"><span class="plpd-filter-field__label">Playback</span><div class="inline"><button id="play" class="plpd-btn" type="button">Pause</button><button id="windows" class="plpd-chip" type="button">Strike windows</button><button id="windup" class="plpd-chip" type="button">Windup</button><button id="game" class="plpd-btn plpd-btn--primary" type="button">Take an at-bat</button><button id="share" class="plpd-btn" type="button" title="Copy a link to this pitcher and pitch">Copy link</button><button id="shareImg" class="plpd-btn" type="button" title="This pitch as square PNGs and a GIF for X and Bluesky">Share image ▾</button></div></div>
   </section>
   <p class="plpd-status" id="status" aria-live="polite">Loading pitchers…</p>
 
@@ -142,6 +142,7 @@ kbd { background: var(--track); border-radius: 4px; padding: 1px 6px; font: 500 
   </section>
 </main>
 
+<script src="/shared/share-image.js?v=2"></script>
 <script>
 'use strict';
 // Data: https://data.blandalytics.com/tunneling-viz/ (tools/tunneling_viz/build.py). On localhost, ?data=local
@@ -503,9 +504,9 @@ function fitTunnel() {
   tOx = 230 - (x0 + x1) / 2 * tS; tOy = 230 + (y0 + y1) / 2 * tS;
 }
 function poly(ctx, pts3, close) { ctx.beginPath(); pts3.forEach((p, i) => { const q = tproj(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); if (close) ctx.closePath(); }
-function drawTunnel(beliefs) {
-  fit(tun, 460, 460);
-  const ctx = tctx, W = 460, H = 460, [zb, zt] = zoneNow(), h = PLATE_HALF;
+function drawTunnel(beliefs, ctx = tctx) {       // another ctx (the GIF's) comes already scaled to 460 x 460
+  if (ctx === tctx) fit(tun, 460, 460);
+  const W = 460, H = 460, [zb, zt] = zoneNow(), h = PLATE_HALF;
   ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#292c42'; ctx.fillRect(0, 0, W, H);
   poly(ctx, [[-h, PF, 0], [h, PF, 0], [h, h, 0], [0, 0, 0], [-h, h, 0]], true); ctx.fillStyle = 'rgba(203,215,253,0.12)'; ctx.fill();
   ctx.strokeStyle = 'rgba(203,215,253,0.3)'; ctx.lineWidth = 1;
@@ -561,6 +562,22 @@ function buildBars() {
     return `<div class="row"><span style="color:${COLORS[t] || TEXT}">${NAMES[t] || t}</span><div class="bar"><i id="bar_${t}" style="background:${COLORS[t] || TEXT};width:0"></i></div><span class="pct" id="pct_${t}"></span></div>`;
   }).join('');
 }
+// The zone plot in its 240 x 230 units: the zone and plate, and with a read B the memories' landing spots, their
+// mean (the dashed ring) and, once it arrives, the ball. Shared by the page and the GIF.
+const ZSC = 46, ZX = x => 120 + x * ZSC, ZY = z => 216 - z * ZSC;
+function zonePlot(ctx, B) {
+  const [zb, zt] = zoneNow();
+  ctx.strokeStyle = 'rgba(203,215,253,0.7)'; ctx.lineWidth = 1.5; ctx.strokeRect(ZX(-PLATE_HALF), ZY(zt), PLATE_HALF * 2 * ZSC, (zt - zb) * ZSC);
+  ctx.fillStyle = 'rgba(203,215,253,0.15)'; ctx.fillRect(ZX(-PLATE_HALF), 212, PLATE_HALF * 2 * ZSC, 4);
+  if (!B) return;
+  const T = S.cur;
+  for (let i = 0; i < pool.length; i++) {
+    const a = Math.min(0.85, B.w[i] * 15); if (a < 0.02) continue;
+    ctx.fillStyle = css(rgb(COLORS[pool[i].type] || TEXT), a); ctx.beginPath(); ctx.arc(ZX(B.land[i][0]), ZY(B.land[i][1]), 3, 0, 7); ctx.fill();
+  }
+  ring(ctx, ZX(B.cx), ZY(B.cz), 6, TEXT, [2, 2], 1.5);
+  if (S.s >= T.flight) { blob(ctx, ZX(T.px), ZY(T.pz), BALL_R * ZSC, 0.5, rgb(COLORS[T.type] || TEXT)); ring(ctx, ZX(T.px), ZY(T.pz), BALL_R * ZSC + 2, TEXT, null, 1.5); }
+}
 function drawPanel(beliefs) {
   const single = S.mode === 'single', gaming = S.game && !S.game.done, K = side.types.length;
   document.getElementById('pTitle').textContent = single ? "Hitter's Read" : 'Can He Tell Them Apart Yet?';
@@ -570,21 +587,13 @@ function drawPanel(beliefs) {
     document.getElementById('pct_' + t).textContent = gaming ? '?' : Math.round(p * 100) + '%';
   });
   fit(zc, 240, 230);
-  const ctx = zctx, W = 240, H = 230, sc = 46, ox = W / 2, oy = H - 14;
-  const zx = x => ox + x * sc, zy = z => oy - z * sc;
-  ctx.clearRect(0, 0, W, H);
-  ctx.strokeStyle = 'rgba(203,215,253,0.7)'; ctx.lineWidth = 1.5; { const [zb, zt] = zoneNow(); ctx.strokeRect(zx(-PLATE_HALF), zy(zt), PLATE_HALF * 2 * sc, (zt - zb) * sc); }
-  ctx.fillStyle = 'rgba(203,215,253,0.15)'; ctx.fillRect(zx(-PLATE_HALF), oy - 4, PLATE_HALF * 2 * sc, 4);
+  const ctx = zctx;
+  ctx.clearRect(0, 0, 240, 230);
   const psEl = document.getElementById('ps'), rd = document.getElementById('read');
-  if (gaming) { psEl.textContent = '?'; rd.innerHTML = `<span>Your calls</span><b>${S.tally.ok} / ${S.tally.n}</b>`; return; }
+  if (gaming) { zonePlot(ctx); psEl.textContent = '?'; rd.innerHTML = `<span>Your calls</span><b>${S.tally.ok} / ${S.tally.n}</b>`; return; }
   if (single) {
     const B = beliefs[0], T = S.cur;
-    for (let i = 0; i < pool.length; i++) {
-      const a = Math.min(0.85, B.w[i] * 15); if (a < 0.02) continue;
-      ctx.fillStyle = css(rgb(COLORS[pool[i].type] || TEXT), a); ctx.beginPath(); ctx.arc(zx(B.land[i][0]), zy(B.land[i][1]), 3, 0, 7); ctx.fill();
-    }
-    ring(ctx, zx(B.cx), zy(B.cz), 6, TEXT, [2, 2], 1.5);
-    if (S.s >= T.flight) { blob(ctx, zx(T.px), zy(T.pz), BALL_R * sc, 0.5, rgb(COLORS[T.type] || TEXT)); ring(ctx, zx(T.px), zy(T.pz), BALL_R * sc + 2, TEXT, null, 1.5); }
+    zonePlot(ctx, B);
     document.getElementById('psLabel').textContent = "Chance it's a strike";
     psEl.textContent = Math.round(B.ps * 100) + '%';
     psEl.style.color = B.ps > 0.6 ? UP : B.ps < 0.4 ? DOWN : TEXT;
@@ -595,13 +604,174 @@ function drawPanel(beliefs) {
     rd.innerHTML = `<span>Distance to Plate</span><b>${Math.max(0, y - YF).toFixed(1)} ft</b>`
       + `<span>Distance (Projected Location)</span><b>${S.s >= T.flight ? off.toFixed(1) + ' in' : '&nbsp;'}</b>`;
   } else {
-    means.forEach(T => { if (S.s >= T.flight) blob(ctx, zx(T.px), zy(T.pz), BALL_R * sc, 0.5, rgb(COLORS[T.type] || TEXT)); });
+    zonePlot(ctx);
+    means.forEach(T => { if (S.s >= T.flight) blob(ctx, ZX(T.px), ZY(T.pz), BALL_R * ZSC, 0.5, rgb(COLORS[T.type] || TEXT)); });
     const avg = beliefs.reduce((a, B, k) => a + B.probs[k], 0) / K;
     document.getElementById('psLabel').textContent = 'Average chance of naming the pitch';
     psEl.textContent = Math.round(avg * 100) + '%'; psEl.style.color = TEXT;
     rd.innerHTML = means.map(T => `<span style="color:${COLORS[T.type]}">${NAMES[T.type] || T.type}</span><b>${T.mph.toFixed(0)} mph · ${(T.flight * 1000).toFixed(0)} ms</b>`).join('');
   }
 }
+
+// ---------- GIF ----------
+// One pitch as a square GIF for X and Bluesky: the tunnel view and the hitter's read under Release Angles'
+// header (the pitcher in cyan, a muted line under him, the Pitcher List Stats word mark top right). 1080 x 1080
+// at a steady 20 fps, the frame count under X's 350, so nothing rests on how a re-encode treats long delays.
+// The flight plays at 5x slow and holds at release, at the swing-start point and at the plate; a held frame
+// is a 1 x 1 transparent frame left over the last one, so the holds cost almost nothing.
+const GIF_FPS = 20, GIF_SLOW = 5, GIF_HOLD = [1.5, 1.5, 3.5];   // seconds held at release, swing start, plate
+const GIF_WINDUP = 0.5;                         // the last half second of the delivery opens the loop, also 1/5 speed
+const G_SIZE = 1080, G_SURF = '#262940', G_PANEL = '#292c42', G_HEAD = '#00D4FF', G_SUB = '#8D96B3';
+const G_DM = '"DM Sans", sans-serif', G_WORK = "'Work Sans', sans-serif";
+const G_TUN = {x: 38, y: 150, w: 620, h: 664}, G_READ = {x: 676, y: 150, w: 366, h: 664}, G_TL = 868;
+let wordmark = null, gifDate = '', gifContext = '';
+// The pitch data has no dates, so the subtitle's game date comes from MLB's schedule by the game_pk at the front
+// of the pitch id (its officialDate: the date the game counts on, not the UTC start). The year stands in if
+// the lookup fails.
+const gameDates = {};
+async function gameDate(id) {
+  const pk = id.split('-')[0];
+  if (!(pk in gameDates)) gameDates[pk] = await fetch(`https://statsapi.mlb.com/api/v1/schedule?gamePk=${pk}`)
+    .then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+      const [y, m, day] = d.dates[0].games[0].officialDate.split('-');
+      return `${+m}/${+day}/${y}`;
+    }).catch(() => '');
+  return gameDates[pk];
+}
+// The footer's pitch context, "5th Inning, 2-0 vs Jake McCarthy. Double", from the game's play-by-play: the at
+// bat is the id's second part (Savant's at_bat_number, one more than atBatIndex), the pitch its third. The count
+// is the one the pitch was thrown in: the count after the event before it, or 0-0 for the first. A ball in play
+// gives the play's result, any other pitch its call. Left out if the lookup fails.
+const ordinal = n => n + (n % 100 >= 11 && n % 100 <= 13 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
+const contexts = {};
+async function pitchContext(id) {
+  if (!(id in contexts)) {
+    const [pk, ab, pn] = id.split('-').map(Number);
+    contexts[id] = await fetch(`https://statsapi.mlb.com/api/v1/game/${pk}/playByPlay`).then(r => r.ok ? r.json() : Promise.reject()).then(d => {
+      const play = d.allPlays.find(p => p.about.atBatIndex === ab - 1), ev = play.playEvents, i = ev.findIndex(e => e.isPitch && e.pitchNumber === pn);
+      if (i < 0) return '';
+      const c = i ? ev[i - 1].count : {balls: 0, strikes: 0}, e = ev[i];
+      const result = e.details.isInPlay ? play.result.event : e.details.description;
+      return `${ordinal(play.about.inning)} Inning, ${c.balls}-${c.strikes} vs ${play.matchup.batter.fullName}. ${result}`;
+    }).catch(() => '');
+  }
+  return contexts[id];
+}
+function gifTimes(T) {                            // the pitch-clock time of every frame, holds included
+  const step = 1 / (GIF_FPS * GIF_SLOW), swing = T.flight - COMMIT, out = [];
+  const hold = (s, sec) => { for (let i = 0; i < Math.round(sec * GIF_FPS); i++) out.push(s); };
+  for (let s = -GIF_WINDUP; s < -1e-9; s += step) out.push(s);
+  hold(0, GIF_HOLD[0]);
+  for (let s = step; s < swing - 1e-9; s += step) out.push(s);
+  hold(swing, GIF_HOLD[1]);
+  for (let s = swing + step; s < T.flight - 1e-9; s += step) out.push(s);
+  hold(T.flight, GIF_HOLD[2]);
+  return out;
+}
+function gtext(ctx, s, x, y, {size = 22, weight = 400, color = TEXT, align = 'left', font = G_WORK} = {}) {
+  ctx.font = `${weight} ${size}px ${font}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = 'alphabetic'; ctx.fillText(s, x, y);
+}
+function gpanel(ctx, b) { ctx.fillStyle = G_PANEL; ctx.beginPath(); ctx.roundRect(b.x, b.y, b.w, b.h, 10); ctx.fill(); }
+function gifFrame(ctx, s, still = false) {
+  const T = S.cur, keep = {s: S.s, p: S.perceived, fig: FIG};
+  S.s = s; S.perceived = true; updateFigure();
+  const B = belief(T, readTime(T, s)), done = s >= T.flight;
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = G_SURF; ctx.fillRect(0, 0, G_SIZE, G_SIZE);
+
+  // header, at Release Angles' GIF sizes: the name shrinks to clear the word mark
+  const markW = 270, room = 1042 - markW - 20 - 38;
+  ctx.font = `700 41px ${G_DM}`; const nw = ctx.measureText(PIT.name).width;
+  gtext(ctx, PIT.name, 38, 75, {size: nw > room ? 41 * room / nw : 41, weight: 700, color: G_HEAD, font: G_DM});
+  gtext(ctx, `${gifDate || PIT.season} Tunneling vs ${S.stand}HH${still ? '' : `, 1/${GIF_SLOW} Speed`}`, 38, 117, {size: 26, color: G_SUB, font: G_DM});
+  if (wordmark) ctx.drawImage(wordmark, 1042 - markW, 40, markW, markW * wordmark.height / wordmark.width);
+
+  // the tunnel view, the page's own drawing scaled from 460 units
+  gpanel(ctx, G_TUN);
+  const side0 = 600, tx = G_TUN.x + 10, ty = G_TUN.y + (G_TUN.h - side0) / 2;
+  ctx.save(); ctx.beginPath(); ctx.roundRect(tx, ty, side0, side0, 6); ctx.clip();
+  ctx.translate(tx, ty); ctx.scale(side0 / 460, side0 / 460); drawTunnel([B], ctx); ctx.restore();
+
+  // the hitter's read: the bars, the strike chance, the zone plot centred in the room left, and at the plate
+  // how far the projection was from where the ball crossed
+  const R = G_READ, L = R.x + 18, Rt = R.x + R.w - 18;
+  gpanel(ctx, R);
+  let y = R.y + 44;
+  side.types.forEach((t, k) => {
+    const p = B.probs[k], c = COLORS[t] || TEXT, bx = L + 142, bw = Rt - 58 - bx;
+    gtext(ctx, NAMES[t] || t, L, y, {size: 20, color: c});
+    ctx.fillStyle = TRACK; ctx.beginPath(); ctx.roundRect(bx, y - 13, bw, 12, 6); ctx.fill();
+    if (p > 0.005) { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(bx, y - 13, Math.max(12, bw * p), 12, 6); ctx.fill(); }
+    gtext(ctx, Math.round(p * 100) + '%', Rt, y, {size: 20, weight: 600, align: 'right', color: done && t === T.type ? c : TEXT});   // at the plate the real type's share takes its colour
+    y += 36;
+  });
+  y += 22;
+  // at the plate the chance settles to the truth: 100% if the ball touches the zone, 0% if not
+  const ps = done ? (inZone(T.px, T.pz, T.szb, T.szt) ? 1 : 0) : B.ps;
+  gtext(ctx, "Chance It's In-Zone", L, y, {size: 20, color: AXIS});
+  gtext(ctx, Math.round(ps * 100) + '%', Rt, y + 4, {size: 38, weight: 600, align: 'right', color: ps > 0.6 ? UP : ps < 0.4 ? DOWN : TEXT});
+  const foot = R.y + R.h - 22, top = y + 18, bottom = foot - 36, k = Math.min((Rt - L) / 240, (bottom - top) / 230);
+  ctx.save(); ctx.translate(R.x + R.w / 2 - 120 * k, (top + bottom) / 2 - 115 * k); ctx.scale(k, k); zonePlot(ctx, B); ctx.restore();
+  gtext(ctx, 'Distance (Projected Location)', L, foot, {size: 18, color: AXIS});
+  if (done) gtext(ctx, (Math.hypot(T.px - B.cx, T.pz - B.cz) * 12).toFixed(1) + ' in', Rt, foot, {size: 20, weight: 600, align: 'right'});
+
+  // a slim timeline under its three checkpoints; a checkpoint's tick and name turn cyan while the GIF holds on it
+  const x0 = 38, x1 = 1042, X = v => x0 + v / T.flight * (x1 - x0), yl = G_TL + 44, at = Math.max(0, Math.min(s, T.flight));
+  ctx.lineCap = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = TRACK; ctx.beginPath(); ctx.moveTo(x0, yl); ctx.lineTo(x1, yl); ctx.stroke();
+  ctx.strokeStyle = CYAN; ctx.beginPath(); ctx.moveTo(x0, yl); ctx.lineTo(X(at), yl); ctx.stroke();
+  const swing = T.flight - COMMIT;
+  [[0, 'Release', 'left', AXIS, s === 0], [swing, 'Swing Must Start', 'center', AXIS,Math.abs(s - swing) < 1e-9],
+    [T.flight, 'Plate', 'right', AXIS, done]].forEach(([v, name, align, c, on]) => {
+    ctx.lineWidth = 2; ctx.strokeStyle = on ? CYAN : AXIS; ctx.beginPath(); ctx.moveTo(X(v), yl - 22); ctx.lineTo(X(v), yl - 14); ctx.stroke();
+    gtext(ctx, name, X(v), yl - 32, {size: 26, weight: 600, color: on ? CYAN : c, align});
+  });
+  ctx.fillStyle = CYAN; ctx.beginPath(); ctx.arc(X(at), yl, 11, 0, 7); ctx.fill();
+
+  // footer: the pitch's context, then the data credit
+  if (gifContext) gtext(ctx, gifContext, 38, 1006, {size: 19, color: G_SUB, font: G_DM});
+  gtext(ctx, 'Data: MLB StatsAPI', 38, 1036, {size: 19, color: G_SUB, font: G_DM});
+
+  S.s = keep.s; S.perceived = keep.p; FIG = keep.fig;
+}
+// a turn of the event loop between frames, so the button's progress paints (a message: background tabs don't
+// throttle it the way they do setTimeout)
+const yieldTask = () => new Promise(r => { const ch = new MessageChannel(); ch.port1.onmessage = () => r(); ch.port2.postMessage(0); });
+// what every export needs first: the fonts, the word mark, and the game's date and the pitch's context
+async function gifPrep() {
+  await Promise.all([`400 20px ${G_DM}`, `700 20px ${G_DM}`, `600 20px ${G_DM}`, `400 20px ${G_WORK}`, `600 20px ${G_WORK}`]
+    .map(f => document.fonts.load(f))).catch(() => null);
+  if (!wordmark) wordmark = await fetch('/pitcher-cards/PitcherList_Stats_watermark_with_logo.webp')
+    .then(r => r.ok ? r.blob() : Promise.reject()).then(b => createImageBitmap(b)).catch(() => null);
+  [gifDate, gifContext] = await Promise.all([gameDate(S.cur.id), pitchContext(S.cur.id)]);
+}
+// one of the GIF's three holds as a 1080 x 1080 PNG
+const STILLS = [['release', 'Release', T => 0], ['swing', 'Swing Must Start', T => T.flight - COMMIT], ['plate', 'Plate', T => T.flight]];
+async function stillPng(at) {
+  await gifPrep();
+  const cv = document.createElement('canvas'); cv.width = cv.height = G_SIZE; cv._k = 1;
+  gifFrame(cv.getContext('2d'), at(S.cur), true);
+  return new Promise((ok, no) => cv.toBlob(b => b ? ok(b) : no(new Error('no PNG')), 'image/png'));
+}
+async function makeGif(onProgress) {
+  const {GIFEncoder, quantize, applyPalette} = await import('https://cdn.jsdelivr.net/npm/gifenc@1.0.3/+esm');
+  await gifPrep();
+  const T = S.cur, times = gifTimes(T), cv = document.createElement('canvas');
+  cv.width = cv.height = G_SIZE; cv._k = 1;
+  const ctx = cv.getContext('2d', {willReadFrequently: true}), enc = GIFEncoder(), delay = 1000 / GIF_FPS;
+  const still = {palette: [[0, 0, 0], [0, 0, 0]], transparent: true, transparentIndex: 0, dispose: 1, delay};
+  for (let f = 0; f < times.length; f++) {
+    if (f && times[f] === times[f - 1]) enc.writeFrame(new Uint8Array([0]), 1, 1, still);
+    else {
+      gifFrame(ctx, times[f]);
+      const {data} = ctx.getImageData(0, 0, G_SIZE, G_SIZE), palette = quantize(data, 256, {format: 'rgb565'});
+      enc.writeFrame(applyPalette(data, palette, 'rgb565'), G_SIZE, G_SIZE, {palette, delay, repeat: 0, dispose: 1});
+      await yieldTask();
+    }
+    onProgress((f + 1) / times.length);
+  }
+  enc.finish();
+  return new Blob([enc.bytes()], {type: 'image/gif'});
+}
+const gifStem = () => `${PIT.name.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '')}_${PIT.season}_tunnel_${S.cur.id}`;
 
 // ---------- timeline ----------
 const tl = document.getElementById('tl'), lctx = tl.getContext('2d');
@@ -730,6 +900,7 @@ function syncButtons() {
   document.getElementById('windup').setAttribute('aria-pressed', S.windup);
   document.getElementById('typeGroup').style.display = S.mode === 'single' ? '' : 'none';
   document.getElementById('next').textContent = S.mode === 'single' && S.s >= endTime() ? 'Next pitch' : 'New pitch';
+  document.getElementById('shareImg').style.display = S.mode === 'single' ? '' : 'none';
 }
 function seg(id, fn) { document.getElementById(id).addEventListener('click', e => { const v = e.target.dataset.v; if (v == null || e.target.disabled) return; fn(v); syncButtons(); }); }
 seg('stand', v => { if (!PIT.sides[v]) return; endGame(); S.stand = v; setup(); });
@@ -845,6 +1016,22 @@ document.getElementById('share').addEventListener('click', e => {
   const b = e.currentTarget, done = t => { b.textContent = t; setTimeout(() => { b.textContent = 'Copy link'; }, 1500); };
   navigator.clipboard.writeText(location.origin + shareURL()).then(() => done('Copied'), () => done('Copy failed'));
 });
+{ // Share image (shared/share-image.js): each hold as a PNG, and the GIF
+  const b = document.getElementById('shareImg');
+  ShareImage.attach(b, [
+    {label: 'Copy Plate image', id: 'shareImg_copy', copy: () => stillPng(STILLS[2][2]), name: () => `${gifStem()}_plate.png`},
+    {heading: 'Download PNG'},
+    ...STILLS.map(([key, label, at]) => ({label, id: `shareImg_${key}`, download: () => stillPng(at), name: () => `${gifStem()}_${key}.png`})),
+    {heading: 'GIF'},
+    {label: 'Download GIF', id: 'shareImg_gif', run: async () => {
+      try {
+        const blob = await makeGif(p => { b.textContent = `GIF ${Math.round(p * 100)}%`; });
+        ShareImage.save(blob, `${gifStem()}.gif`);
+        return `Downloaded (${(blob.size / 1e6).toFixed(1)} MB)`;
+      } catch (err) { status(`GIF failed: ${err.message}`, true); throw err; }
+    }},
+  ]);
+}
 document.getElementById('ptype').addEventListener('change', e => { endGame(); S.filter = e.target.value; pickPitch(); S.playing = true; syncButtons(); });
 document.getElementById('next').addEventListener('click', () => { endGame(); pickPitch(); S.playing = true; syncButtons(); });
 document.getElementById('play').addEventListener('click', () => { if (!S.playing && S.s >= endTime()) { S.s = start(); S.final = null; } S.playing = !S.playing; syncButtons(); });
