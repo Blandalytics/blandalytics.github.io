@@ -608,24 +608,44 @@ function drawTimeline() {
   ctx.lineCap = 'round'; ctx.strokeStyle = TRACK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(X(0), y); ctx.lineTo(X(endTime()), y); ctx.stroke();
   ctx.strokeStyle = CYAN; ctx.beginPath(); ctx.moveTo(X(0), y); ctx.lineTo(X(s), y); ctx.stroke();
   ctx.strokeStyle = AXIS; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(X(0), y + 12); ctx.lineTo(X(WIN), y + 12); ctx.stroke();
-  if (!narrow) label(ctx, 'First 50 ms: release-angle read', X(0), y + 28, AXIS, 12);
-  const mark = (t, text, c, up) => { ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(t), y - 17); ctx.lineTo(X(t), y - 11); ctx.stroke(); if (text) label(ctx, text, X(t), up ? y - 22 : y + 28, c, 12, 'center', 500); };
+  // Labels sit in two rows, above and below the track. The marks' and the clock's are fixed; the two legends
+  // take their full text, then a shorter one, then a second spot, and are left out only when none fits (a fast
+  // pitch's Last look comes early enough to run into the ring legend).
+  const top = [], bottom = [];
+  const add = (row, text, x, yy, c, size, align, weight = 400) => {
+    ctx.font = `${weight} ${size}px 'Work Sans', sans-serif`;
+    const w = ctx.measureText(text).width, a = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
+    row.push({text, x, yy, c, size, align, weight, a, b: a + w});
+  };
+  const fits = (row, l) => l.a >= 0 && l.b <= W && row.every(o => l.b + 10 <= o.a || o.b + 10 <= l.a);
+  const fallback = (row, tries) => {
+    for (const t of tries) { const n = row.length; add(row, ...t); if (fits(row.slice(0, n), row[n])) return; row.pop(); }
+  };
+  const mark = (t, text, c, up) => { ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(t), y - 17); ctx.lineTo(X(t), y - 11); ctx.stroke(); if (text) add(up ? top : bottom, text, X(t), up ? y - 22 : y + 28, c, 12, 'center', 500); };
   if (S.mode === 'single') {
     const T = S.cur;
     ctx.fillStyle = 'rgba(240,138,138,0.12)'; ctx.fillRect(X(T.flight - LAST), y - 14, X(T.flight) - X(T.flight - LAST), 28);
     mark(T.flight - LAST, narrow ? 'Last look' : 'Last look (−230 ms)', AXIS, true); mark(T.flight - COMMIT, narrow ? 'Swing' : 'Swing must start (−150 ms)', AXIS, false); mark(T.flight, 'Plate', AXIS, false);
   } else {
     means.forEach(T => { mark(T.flight - COMMIT, '', COLORS[T.type]); ctx.fillStyle = COLORS[T.type]; ctx.beginPath(); ctx.arc(X(T.flight), y - 14, 4.5, 0, 7); ctx.fill(); });
-    if (!narrow) label(ctx, "Ticks: each pitch's swing-start point (plate − 150 ms) · Dots: plate", X(endTime()), y + 28, AXIS, 12, 'right');
+    if (!narrow) add(bottom, "Ticks: each pitch's swing-start point (plate − 150 ms) · Dots: plate", X(endTime()), y + 28, AXIS, 12, 'right');
   }
+  if (!narrow) fallback(bottom, [['First 50 ms: release-angle read', X(0), y + 28, AXIS, 12, 'left'], ['First 50 ms', X(0), y + 28, AXIS, 12, 'left']]);
   if (!(S.game && !S.game.done) && S.perceived && s > LAT) {
     // hollow: punch the track out of the middle, then an opaque outline
     ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.beginPath(); ctx.arc(X(s - LAT), y, 8, 0, 7); ctx.fill(); ctx.restore();
     ring(ctx, X(s - LAT), y, 8, CYAN, null, 2.5);
   }
   ctx.fillStyle = CYAN; ctx.beginPath(); ctx.arc(X(s), y, 10, 0, 7); ctx.fill();
-  label(ctx, S.s < 0 ? (S.game && !S.game.done ? 'Windup' : `Release in ${(-S.s * 1000).toFixed(0)} ms`) : `${(s * 1000).toFixed(0)} ms${narrow ? '' : ' after release'}`, W - TLX, 16, TEXT, 14, 'right', 600);
-  if (S.perceived && s > LAT && !narrow) label(ctx, 'ring = what has been processed (80 ms behind)', TLX, 16, CYAN, 12);
+  add(top, S.s < 0 ? (S.game && !S.game.done ? 'Windup' : `Release in ${(-S.s * 1000).toFixed(0)} ms`) : `${(s * 1000).toFixed(0)} ms${narrow ? '' : ' after release'}`, W - TLX, 16, TEXT, 14, 'right', 600);
+  if (S.perceived && s > LAT && !narrow) {
+    const right = top[top.length - 1].a - 16;                     // just left of the clock
+    fallback(top, [['ring = what has been processed (80 ms behind)', TLX, 16, CYAN, 12, 'left'],
+      ['ring = what has been processed (80 ms behind)', right, 16, CYAN, 12, 'right'],
+      ['ring = processed (80 ms behind)', TLX, 16, CYAN, 12, 'left'],
+      ['ring = processed (80 ms behind)', right, 16, CYAN, 12, 'right']]);
+  }
+  for (const l of [...top, ...bottom]) label(ctx, l.text, l.x, l.yy, l.c, l.size, l.align, l.weight);
 }
 function scrub(ev) {
   const r = tl.getBoundingClientRect(), x = (ev.clientX - r.left) * TLW / r.width;
