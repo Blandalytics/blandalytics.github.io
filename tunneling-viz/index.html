@@ -52,7 +52,11 @@ canvas { display: block; max-width: 100%; height: auto; border-radius: 6px; }
 .note .plpd-mini__title { color: var(--brand-brand-cyan-header); margin-bottom: 2px; }
 .note .when { font: 500 12px var(--font-text); color: var(--sub); margin-bottom: 6px; }
 .note b { color: var(--text); }
-h2.sec { margin: 16px 0 0; }
+/* How It Works: League Factors' collapsed section, the explainer tiles inside it */
+.how details summary { cursor: pointer; list-style-position: outside; }
+.how details summary .plpd-pane__title { display: inline; }
+.how .sec { margin: 20px 0 12px; }
+@media (pointer: coarse) { .how details summary { padding-block: 8px; } }
 kbd { background: var(--track); border-radius: 4px; padding: 1px 6px; font: 500 12px var(--font-text); }
 </style>
 </head>
@@ -85,18 +89,15 @@ kbd { background: var(--track); border-radius: 4px; padding: 1px 6px; font: 500 
 
   <div class="stage">
     <div class="plpd-pane view">
-      <h2 class="plpd-mini__title" id="bTitle">Batter's eye</h2>
-      <p class="plpd-mini__desc">From the eye in the box, gaze fixed on the release point, drawn at true angular size. The pitcher is posed from his release point and Statcast arm angle. Rings mark 5° and 10° from the gaze line. Shaded windows show where each pitch type's eventual strikes are at this instant.</p>
+      <h2 class="plpd-mini__title">Batter's Eye</h2>
       <canvas id="bat" width="640" height="460"></canvas>
     </div>
     <div class="plpd-pane view">
-      <h2 class="plpd-mini__title">Tunnel view, behind the plate</h2>
-      <p class="plpd-mini__desc" style="max-width:440px">A camera behind the plate, on the batter's side. Faint paths are every pitch in the hitter's memory of this arsenal that still matches what he has seen. The box is the rulebook zone (this batter's in One pitch mode); a finished pitch is a rulebook strike if any part of the ball touches it.</p>
+      <h2 class="plpd-mini__title">Tunnel View, Behind the Plate</h2>
       <canvas id="tun" width="460" height="460"></canvas>
     </div>
     <div class="plpd-pane view panel">
-      <h2 class="plpd-mini__title" id="pTitle">Hitter's read</h2>
-      <p class="plpd-mini__desc" id="pSub"></p>
+      <h2 class="plpd-mini__title" id="pTitle">Hitter's Read</h2>
       <div class="bars" id="bars"></div>
       <div class="big"><span id="psLabel">Chance it's a strike</span><b id="ps">–</b></div>
       <canvas id="zone" width="240" height="230"></canvas>
@@ -107,33 +108,38 @@ kbd { background: var(--track); border-radius: 4px; padding: 1px 6px; font: 500 
   <div class="plpd-pane view timeline"><canvas id="tl" width="1340" height="92"></canvas></div>
   <div class="plpd-pane" id="reveal"></div>
 
-  <h2 class="plpd-pane__title sec">The checkpoints, and what gets hidden at each</h2>
+  <section class="plpd-pane how">
+    <details>
+      <summary><h2 class="plpd-pane__title">How It Works</h2></summary>
+  <h3 class="plpd-mini__title sec">The Checkpoints, and What Gets Hidden at Each</h3>
   <div class="notes">
     <div class="plpd-pane note"><h3 class="plpd-mini__title">Release</h3><div class="when">0 ms · ball ≈ 0.25° wide</div>
       The ball is a quarter of a degree across, about an aspirin at arm's length, and every pitch type leaves from nearly the same spot. The ball is drawn white: nothing yet tells the types apart.</div>
-    <div class="plpd-pane note"><h3 class="plpd-mini__title">Stage one: the first 50 ms</h3><div class="when">release → +50 ms · image moves ≈ 8°/s</div>
+    <div class="plpd-pane note"><h3 class="plpd-mini__title">Stage One: The First 50 ms</h3><div class="when">release → +50 ms · image moves ≈ 8°/s</div>
       Hitters read a "release angle" from how the image moves over the first 50 ms, plus speed from how fast the image grows (Sutton-Brown, Saberseminar 2025). Coarse cues only. A curveball's hump shows here; a changeup's does not.</div>
-    <div class="plpd-pane note"><h3 class="plpd-mini__title">The 80 ms lag</h3><div class="when">always · the hollow ring</div>
+    <div class="plpd-pane note"><h3 class="plpd-mini__title">The 80 ms Lag</h3><div class="when">always · the hollow ring</div>
       Vision takes about 80 ms to process. The hitter's read always describes where the ball was 80 ms ago: the hollow ring trailing the ball, and the paler marker on the timeline.</div>
-    <div class="plpd-pane note"><h3 class="plpd-mini__title">Last look</h3><div class="when">plate − 230 ms · ball ≈ 30 ft away</div>
+    <div class="plpd-pane note"><h3 class="plpd-mini__title">Last Look</h3><div class="when">plate − 230 ms · ball ≈ 30 ft away</div>
       150 ms of swing plus 80 ms of processing. Light leaving the ball after this cannot change whether or where the bat goes. The read freezes; the ball turns to an outline.</div>
-    <div class="plpd-pane note"><h3 class="plpd-mini__title">Swing must start</h3><div class="when">plate − 150 ms · ball ≈ 0.66° wide, image ≈ 65°/s</div>
+    <div class="plpd-pane note"><h3 class="plpd-mini__title">Swing Must Start</h3><div class="when">plate − 150 ms · ball ≈ 0.66° wide, image ≈ 65°/s</div>
       BP's tunnel point. The image is now crossing the visual field too fast to track and is about to leave central vision altogether. Perception mode hides the ball from here: the swing is aimed at the frozen projection.</div>
     <div class="plpd-pane note"><h3 class="plpd-mini__title">Plate</h3><div class="when">≈ 380–480 ms after release</div>
       The truth arrives. The gap between the projection and the real crossing point is the tunnel working: shape miss in inches, timing miss in milliseconds.</div>
   </div>
 
-  <h2 class="plpd-pane__title sec">How the uncertainty is built</h2>
+  <h3 class="plpd-mini__title sec">How the Uncertainty Is Built</h3>
   <div class="notes">
-    <div class="plpd-pane note"><h3 class="plpd-mini__title">The hitter knows the arsenal</h3>
+    <div class="plpd-pane note"><h3 class="plpd-mini__title">The Hitter Knows the Arsenal</h3>
       His reference is the pitcher's known pitches, not what he has seen today. Here that memory is the pitcher's most recent ≈500 pitches to this batter side. Each memory is kept if it would have looked like the current pitch at the same instant after release.</div>
-    <div class="plpd-pane note"><h3 class="plpd-mini__title">Looking alike has a tolerance</h3>
+    <div class="plpd-pane note"><h3 class="plpd-mini__title">Looking Alike Has a Tolerance</h3>
       Three cues, each blurred by a Weber fraction: where the image sits (0.1° plus the fraction of the angle travelled), how it moves over the last 50 ms (fraction of image speed), and how fast it grows (fraction of growth rate). <a href="https://perceptionaction.com/pitchtunnels/">Gray</a> puts batters' real tolerance for direction in depth far higher, at 50–80%. <b>Choosing the noise level:</b> compared with 869,398 tracked swings (Savant miss direction and swing timing, 2023–26), <b>20%</b> is the timing-focused setting: it best matches whether hitters are early or late. <b>10%</b> (the default) is the location-focused setting: it best matches where the bat misses, over or under and inside or outside. The two are close on location; 0% and 5% match swings clearly worse.</div>
-    <div class="plpd-pane note"><h3 class="plpd-mini__title">Projection = what matching pitches did next</h3>
+    <div class="plpd-pane note"><h3 class="plpd-mini__title">Projection = What Matching Pitches Did Next</h3>
       Each surviving memory's remaining flight is grafted onto the ball's last processed position. The spread of those endings is the cloud on the zone; the share inside the zone is the strike chance; their mean arrival time is when the hitter expects the ball.</div>
-    <div class="plpd-pane note"><h3 class="plpd-mini__title">Not modeled</h3>
+    <div class="plpd-pane note"><h3 class="plpd-mini__title">Not Modeled</h3>
       Eye height is fixed at 4.75 ft, the head is level and still, and the eye sits 3 ft off the plate's center line (Sutton-Brown's box position). Spin, seams and count are ignored. The delivery is a generic motion fitted to the release point and arm angle, the same for every pitch type, so it gives timing but no tells. The noise levels were compared with swings, not fitted to them.</div>
   </div>
+    </details>
+  </section>
 </main>
 
 <script>
@@ -450,12 +456,10 @@ function drawBatter(beliefs) {
     if (s <= T.flight - LAST) blob(ctx, x, y, r, 0.1 * S.W / 0.10 * PPD, c);
     else if (s <= T.flight - COMMIT) ring(ctx, x, y, r, css(c, 0.8), [3, 3], 1.5);
   });
-  document.getElementById('bTitle').textContent = `Batter's eye · ${S.stand === 'L' ? 'left' : 'right'}-handed hitter vs ${PIT.name}`;
-  label(ctx, `${Math.round(PPD * (bat._k || 1))} px = 1° of visual angle`, 10, H - 10, DIM, 12);
   if (gaming) {
     label(ctx, S.s < -1.2 ? 'Pitcher is set…' : 'SPACE or click to swing', W / 2, 28, CYAN, 16, 'center', 600);
   } else if (S.perceived && S.mode === 'single' && S.s >= 0) {
-    const T = S.cur, msg = s <= T.flight - LAST ? '' : s <= T.flight - COMMIT ? 'Past the last look: seen, but too late to use' : s < T.flight ? 'Swing under way: ball no longer trackable' : '';
+    const T = S.cur, msg = s <= T.flight - LAST ? '' : s <= T.flight - COMMIT ? 'After Last Look: Seen, but too late to process' : s < T.flight ? 'Swing Committed' : '';
     if (msg) label(ctx, msg, W / 2, 28, AXIS, 14, 'center', 500);
   }
 }
@@ -521,7 +525,6 @@ function drawTunnel(beliefs) {
       else blob(ctx, q[0], q[1], Math.max(rb, 1.5), 0.5, cc);
     }
   });
-  if (S.mode === 'single' && !truth) label(ctx, s < LAT ? 'Before the first image is processed: the whole arsenal is possible' : s < S.cur.flight - COMMIT ? 'Memories that still match' : 'Read frozen at the last look', 10, H - 10, DIM, 12.5);
 }
 function drawFan(ctx, T, B) {       // grafted futures of the memories that still match, opacity = weight
   const idx = []; for (let i = 0; i < pool.length; i++) if (B.w[i] > B.wmax * 0.02) idx.push(i);
@@ -550,9 +553,7 @@ function buildBars() {
 }
 function drawPanel(beliefs) {
   const single = S.mode === 'single', gaming = S.game && !S.game.done, K = side.types.length;
-  document.getElementById('pTitle').textContent = single ? "Hitter's read" : 'Can he tell them apart yet?';
-  document.getElementById('pSub').textContent = single ? 'What this pitch could be, given what has been processed so far, and where it would cross the plate.'
-    : "Each type's average pitch, thrown to its usual spot. The bar is the chance the hitter would name it correctly from what he has processed.";
+  document.getElementById('pTitle').textContent = single ? "Hitter's Read" : 'Can He Tell Them Apart Yet?';
   side.types.forEach((t, k) => {
     const p = gaming ? 0 : single ? beliefs[0].probs[k] : beliefs[k].probs[k];
     document.getElementById('bar_' + t).style.width = (p * 100).toFixed(1) + '%';
@@ -564,7 +565,6 @@ function drawPanel(beliefs) {
   ctx.clearRect(0, 0, W, H);
   ctx.strokeStyle = 'rgba(203,215,253,0.7)'; ctx.lineWidth = 1.5; { const [zb, zt] = zoneNow(); ctx.strokeRect(zx(-PLATE_HALF), zy(zt), PLATE_HALF * 2 * sc, (zt - zb) * sc); }
   ctx.fillStyle = 'rgba(203,215,253,0.15)'; ctx.fillRect(zx(-PLATE_HALF), oy - 4, PLATE_HALF * 2 * sc, 4);
-  label(ctx, "catcher's view", W - 6, 14, DIM, 12, 'right');
   const psEl = document.getElementById('ps'), rd = document.getElementById('read');
   if (gaming) { psEl.textContent = '?'; rd.innerHTML = `<span>Your calls</span><b>${S.tally.ok} / ${S.tally.n}</b>`; return; }
   if (single) {
@@ -579,7 +579,10 @@ function drawPanel(beliefs) {
     psEl.textContent = Math.round(B.ps * 100) + '%';
     psEl.style.color = B.ps > 0.6 ? UP : B.ps < 0.4 ? DOWN : TEXT;
     const y = pos(T, Math.max(0, Math.min(S.s, T.flight)))[1];
-    rd.innerHTML = `<span>Distance to plate</span><b>${Math.max(0, y - YF).toFixed(1)} ft</b>`;
+    // how far the hitter's projected crossing point is from where the pitch really crosses (reveal's shape miss)
+    const off = Math.hypot(T.px - B.cx, T.pz - B.cz) * 12;
+    rd.innerHTML = `<span>Distance to Plate</span><b>${Math.max(0, y - YF).toFixed(1)} ft</b>`
+      + `<span>Distance (Projected Location)</span><b>${off.toFixed(1)} in</b>`;
   } else {
     means.forEach(T => { if (S.s >= T.flight) blob(ctx, zx(T.px), zy(T.pz), BALL_R * sc, 0.5, rgb(COLORS[T.type] || TEXT)); });
     const avg = beliefs.reduce((a, B, k) => a + B.probs[k], 0) / K;
