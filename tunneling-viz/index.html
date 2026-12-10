@@ -341,7 +341,7 @@ function deliveryKeys(G, armDeg) {
   };
   const set = C => [vadd(C, X([0.75, -0.1, -0.5])), vadd(C, X([0.75, -0.3, -0.55]))];
   const pSet = [x0, 60.0, gr + 3.04], pMer = vadd(pR, [0, 0.3, 0.05]);
-  return [
+  const keys = [
     mk(-LEAD, pSet, [0, 0, 1], [0, 1, 0], [0, 1, 0], at(x0, 59.4, 0.12), fRub, kUp, set),
     mk(-1.25, pSet, [0, 0, 1], [0, 1, 0], [0, 1, 0], at(x0, 59.4, 0.12), fRub, kUp, set),
     mk(-0.92, [x0, 60.05, gr + 3.06], X([0.03, 0.06, 1]), X([-0.25, 1, 0]), [0, 1, 0], [x0 + hs * 0.55, 59.75, gr + 1.8], fRub, kUp,
@@ -363,6 +363,15 @@ function deliveryKeys(G, armDeg) {
     mk(0.7, vadd(pR, X([0, -0.75, 0.4])), X([0, -0.35, 1]), X([1, -0.15, 0]), X([1, -0.1, 0]), fPlant,
       at(pR[0] + hs * 0.8, pR[1] - 0.15, 0.12), kUp, (C, sT, sG) => [vadd(sT, X([-0.1, -0.7, -1.1])), vadd(sG, X([0.15, -0.8, -1.0]))]),
   ];
+  // follow-through: the hand keeps going toward the plate with the arm long, then sweeps down and across. A spline
+  // straight from release to the finish cuts in by the shoulder and folds the elbow, so the arc is pinned at
+  // nearly full reach from the throwing shoulder.
+  const arc = [[0.04, [1.0, -2.05, 0.35]], [0.08, [-0.1, -1.6, -1.6]]].map(([t, rel]) => {
+    const q = poseAt(keys, t); q.t = t; q.hT = vadd(vadd(q.C, vmul(q.a, half)), X(rel)); return q;
+  });
+  const i = keys.findIndex(k => k.t > 0);
+  keys.splice(i, 0, ...arc);
+  return keys;
 }
 function poseAt(keys, t) {                     // Catmull-Rom through the keyframes, so each pose is hit exactly
   const n = keys.length; t = Math.max(keys[0].t, Math.min(keys[n - 1].t, t));
