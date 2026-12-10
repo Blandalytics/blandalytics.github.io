@@ -579,10 +579,11 @@ function drawPanel(beliefs) {
     psEl.textContent = Math.round(B.ps * 100) + '%';
     psEl.style.color = B.ps > 0.6 ? UP : B.ps < 0.4 ? DOWN : TEXT;
     const y = pos(T, Math.max(0, Math.min(S.s, T.flight)))[1];
-    // how far the hitter's projected crossing point is from where the pitch really crosses (reveal's shape miss)
+    // how far the hitter's projected crossing point is from where the pitch really crosses (reveal's shape miss);
+    // blank until the pitch arrives, because the real crossing point is hidden until then
     const off = Math.hypot(T.px - B.cx, T.pz - B.cz) * 12;
     rd.innerHTML = `<span>Distance to Plate</span><b>${Math.max(0, y - YF).toFixed(1)} ft</b>`
-      + `<span>Distance (Projected Location)</span><b>${off.toFixed(1)} in</b>`;
+      + `<span>Distance (Projected Location)</span><b>${S.s >= T.flight ? off.toFixed(1) + ' in' : '&nbsp;'}</b>`;
   } else {
     means.forEach(T => { if (S.s >= T.flight) blob(ctx, zx(T.px), zy(T.pz), BALL_R * sc, 0.5, rgb(COLORS[T.type] || TEXT)); });
     const avg = beliefs.reduce((a, B, k) => a + B.probs[k], 0) / K;
