@@ -147,6 +147,7 @@ kbd { background: var(--track); border-radius: 4px; padding: 1px 6px; font: 500 
 // Data: https://data.blandalytics.com/tunneling-viz/ (tools/tunneling_viz/build.py). On localhost, ?data=local
 // reads a build.py --out folder served at /_local/ instead.
 const QS = new URLSearchParams(location.search);
+const DEFAULT = { pitcher: 592662, pitch: '823210-18-4' };   // Robbie Ray, shown when no link names a pitch
 const ROOT = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && QS.get('data') === 'local' ? '/_local/' : 'https://data.blandalytics.com/';
 let INDEX = null, PIT = null;                   // the pitcher list, and the pitcher on screen
 const COLORS = {FF:'#ff839b', SI:'#ffc277', FC:'#c59c9c', SL:'#ce66ff', ST:'#ffaaf7', CU:'#2a98ff', KC:'#2a98ff', SV:'#2a98ff',
@@ -633,8 +634,10 @@ function drawTimeline() {
   }
   if (!narrow) fallback(bottom, [['First 50 ms: release-angle read', X(0), y + 28, AXIS, 12, 'left'], ['First 50 ms', X(0), y + 28, AXIS, 12, 'left']]);
   if (!(S.game && !S.game.done) && S.perceived && s > LAT) {
-    // hollow: punch the track out of the middle, then an opaque outline
-    ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.beginPath(); ctx.arc(X(s - LAT), y, 8, 0, 7); ctx.fill(); ctx.restore();
+    // open: punch the track out of the middle, then an opaque outline. The punch needs an opaque fill; the
+    // band's 12% fill left in fillStyle would only take 12% of the track away.
+    ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000';
+    ctx.beginPath(); ctx.arc(X(s - LAT), y, 8, 0, 7); ctx.fill(); ctx.restore();
     ring(ctx, X(s - LAT), y, 8, CYAN, null, 2.5);
   }
   ctx.fillStyle = CYAN; ctx.beginPath(); ctx.arc(X(s), y, 10, 0, 7); ctx.fill();
@@ -874,7 +877,11 @@ async function init() {
   const want = +QS.get('pitcher'), hand = (QS.get('hand') || '').toUpperCase(), d = INDEX.default;
   if (want && await loadPitcher(want, hand, QS.get('pitch'))) return;
   const note = statusEl.textContent;            // keep "no such pitcher" on screen under the default
-  if (await loadPitcher(d.pitcher, d.stand) && want) status(note, true);
+  // the chosen default pitch; the build's pick (INDEX.default) only if that pitcher drops out of the data
+  let ok = await loadPitcher(DEFAULT.pitcher, '', DEFAULT.pitch);
+  if (ok) status('');                           // no "pitch not stored" note for the default itself
+  else ok = await loadPitcher(d.pitcher, d.stand);
+  if (ok && want) status(note, true);
 }
 init();
 </script>
