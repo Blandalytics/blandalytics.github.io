@@ -434,7 +434,7 @@ function renderRosters(rows) {
     const bySlot = {};
     for (const r of t.players) (bySlot[r.slot] = bySlot[r.slot] || []).push(r.name + (r.price !== null && r.price !== undefined ? ` $${r.price}` : ""));
     const txt = Object.keys(bySlot).length ? Object.entries(bySlot).map(([s, n]) => `<b>${esc(s)}</b> ${n.map(esc).join(", ")}`).join(" &nbsp;|&nbsp; ") : "(empty)";
-    html += `<p class="note" style="color:var(--ink)"><b style="color:${t.you ? "var(--good)" : "var(--muted)"}">${t.you ? "you" : "team " + t.team}</b>${t.budget !== null ? ` <span class="dim">($${t.budget} left)</span>` : ""} ${txt}</p>`;
+    html += `<p class="note" style="color:var(--ink)"><b style="color:${t.you ? "var(--accent)" : "var(--muted)"}">${t.you ? "you" : "team " + t.team}</b>${t.budget !== null ? ` <span class="dim">($${t.budget} left)</span>` : ""} ${txt}</p>`;
   }
   $("panel").innerHTML = html;
 }
