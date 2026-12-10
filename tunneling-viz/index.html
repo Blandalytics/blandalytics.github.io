@@ -436,7 +436,7 @@ function drawBatter(beliefs) {
     else if (s <= T.flight - COMMIT) ring(ctx, x, y, r, css(c, 0.8), [3, 3], 1.5);
   });
   document.getElementById('bTitle').textContent = `Batter's eye · ${S.stand === 'L' ? 'left' : 'right'}-handed hitter vs ${PIT.name}`;
-  label(ctx, `${PPD} px = 1° of visual angle`, 10, H - 10, DIM, 12);
+  label(ctx, `${Math.round(PPD * (bat._k || 1))} px = 1° of visual angle`, 10, H - 10, DIM, 12);
   if (gaming) {
     label(ctx, S.s < -1.2 ? 'Pitcher is set…' : 'SPACE or click to swing', W / 2, 28, CYAN, 16, 'center', 600);
   } else if (S.perceived && S.mode === 'single' && S.s >= 0) {
