@@ -714,13 +714,17 @@ function gifFrame(ctx, s, still = false) {
   gtext(ctx, 'Distance (Projected Location)', L, foot, {size: 18, color: AXIS});
   if (done) gtext(ctx, (Math.hypot(T.px - B.cx, T.pz - B.cz) * 12).toFixed(1) + ' in', Rt, foot, {size: 20, weight: 600, align: 'right'});
 
-  // a slim timeline under its three checkpoints; a checkpoint's tick and name turn cyan while the GIF holds on it
-  const x0 = 38, x1 = 1042, X = v => x0 + v / T.flight * (x1 - x0), yl = G_TL + 44, at = Math.max(0, Math.min(s, T.flight));
+  // a slim timeline under its three checkpoints; a checkpoint's tick and name turn cyan while the GIF holds on it.
+  // Every name is centred over its tick, and the track runs from the middle of "Release" to the middle of
+  // "Plate", so the marker sits centred under the name at each hold while the names keep the 38 px margins.
+  ctx.font = `600 26px ${G_WORK}`;
+  const x0 = 38 + ctx.measureText('Release').width / 2, x1 = 1042 - ctx.measureText('Plate').width / 2;
+  const X = v => x0 + v / T.flight * (x1 - x0), yl = G_TL + 44, at = Math.max(0, Math.min(s, T.flight));
   ctx.lineCap = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = TRACK; ctx.beginPath(); ctx.moveTo(x0, yl); ctx.lineTo(x1, yl); ctx.stroke();
   ctx.strokeStyle = CYAN; ctx.beginPath(); ctx.moveTo(x0, yl); ctx.lineTo(X(at), yl); ctx.stroke();
   const swing = T.flight - COMMIT;
-  [[0, 'Release', 'left', AXIS, s === 0], [swing, 'Swing Must Start', 'center', AXIS,Math.abs(s - swing) < 1e-9],
-    [T.flight, 'Plate', 'right', AXIS, done]].forEach(([v, name, align, c, on]) => {
+  [[0, 'Release', 'center', AXIS, s === 0], [swing, 'Swing Must Start', 'center', AXIS, Math.abs(s - swing) < 1e-9],
+    [T.flight, 'Plate', 'center', AXIS, done]].forEach(([v, name, align, c, on]) => {
     ctx.lineWidth = 2; ctx.strokeStyle = on ? CYAN : AXIS; ctx.beginPath(); ctx.moveTo(X(v), yl - 22); ctx.lineTo(X(v), yl - 14); ctx.stroke();
     gtext(ctx, name, X(v), yl - 32, {size: 26, weight: 600, color: on ? CYAN : c, align});
   });
