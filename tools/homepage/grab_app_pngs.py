@@ -206,12 +206,12 @@ PAGES = [
      "document.querySelector('#comps tbody tr') && document.getElementById('target_card').textContent.includes('Skubal')"
      " && document.fonts.status === 'loaded'",
      "[document.getElementById('target_card'), document.getElementById('forecast_card')]", 600),
-    # a Robbie Ray slider to a left-handed hitter (the page's default pitcher), frozen just past the
-    # hitter's last look, with the strike windows of each pitch type around the ball
+    # a Robbie Ray slider to a left-handed hitter (the page's default pitcher) in the tunnel view
+    # behind the plate, frozen as it reaches the plate, among the remembered pitches that matched it
     ("tunneling-viz", "https://blandalytics.com/tunneling-viz/?pitcher=592662&pitch=823204-30-1",
      "typeof S === 'object' && S.cur && S.cur.id === '823204-30-1' && document.fonts.status === 'loaded'"
-     " && ((S.playing = false), (S.s = S.cur.flight * 0.45), true)",
-     "[document.getElementById('bat')]", 1440),
+     " && ((S.playing = false), (S.s = S.cur.flight), true)",
+     "[document.getElementById('tun')]", 1440),
 ]
 
 
