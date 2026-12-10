@@ -818,6 +818,7 @@ function matchesPos(p, pos) {
 }
 
 function render() {
+  markZeros();
   $("impact").disabled = view() !== "stats" || !result.players.some((p) => p.full);
   const cols = columns();
   const col = cols.find((c) => c.key === sort.key) || (sort = { key: "value", dir: -1 }, VALUE_COL);
@@ -1011,6 +1012,15 @@ addEventListener("scroll", hideTip, true);
 // a screen reader reads the small print as the button's name
 document.querySelectorAll("button.tip").forEach((b) => b.setAttribute("aria-label", b.dataset.tip));
 
+// A setting at 0 adds nothing (no slots, no bench, no noise), so its number is muted. The
+// presets, the restore and the auto split set values without an input event, so render() marks
+// them too.
+function markZeros() {
+  for (const el of $("settings").querySelectorAll("input[type=number]"))
+    el.classList.toggle("zero", el.value.trim() !== "" && Number(el.value) === 0);
+}
+for (const type of ["input", "change"]) $("settings").addEventListener(type, () => requestAnimationFrame(markZeros));
+
 restore();
 showSplit();
 showFormat();
@@ -1019,4 +1029,5 @@ showPL();
 showSlotTotals();
 showPreset();
 renderSources();
+markZeros();
 loadDefaults();
