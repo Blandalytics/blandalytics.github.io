@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="preconnect" href="https://data.blandalytics.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700&family=Work+Sans:wght@400;500;600&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/shared/plpd.css?v=3">
 <style>
 :root { --card: #232640; --sub: #a4aaca; --axis: #cbd7fd; --text: #f0f1f5; --body: #ebeae7; --up: #7ddf9a; --down: #ff8a8a;
@@ -19,7 +19,7 @@
 .page { max-width: 1440px; margin: 0 auto; padding: 32px var(--layout-page-content-gutter) 64px; display: flex; flex-direction: column; gap: var(--space-400); }
 .controls { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; }
 .controls .plpd-chips { gap: 6px; }
-.controls .inline { display: flex; gap: 8px; }
+.controls .inline { display: flex; flex-wrap: wrap; gap: 8px; }
 #pitcher { width: 230px; } #ptype { width: 170px; }
 .plpd-btn:disabled { opacity: .4; }
 #status { min-height: 20px; margin: 0; }
@@ -27,6 +27,7 @@
 .view { padding: 14px; }
 .view .plpd-mini__desc { margin: 4px 0 10px; max-width: 620px; }
 canvas { display: block; max-width: 100%; height: auto; border-radius: 6px; }
+#bat { width: 640px; aspect-ratio: 640 / 460; } #tun { width: 460px; aspect-ratio: 1; } #zone { width: 240px; aspect-ratio: 240 / 230; }
 .panel { flex: 1 1 260px; min-width: 260px; max-width: 350px; }
 .bars .row { display: grid; grid-template-columns: 112px 1fr 44px; gap: 8px; align-items: center; font-size: 14px; margin: 6px 0; }
 .bars .bar { height: 10px; background: var(--track); border-radius: 5px; overflow: hidden; }
@@ -273,8 +274,16 @@ function blob(ctx, x, y, r, blur, c, alpha = 1) {
 function ring(ctx, x, y, r, c, dash, lw = 1.5) {
   ctx.save(); ctx.strokeStyle = c; ctx.lineWidth = lw; ctx.setLineDash(dash || []); ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.stroke(); ctx.restore();
 }
+// Each scene is drawn in fixed logical units (640 x 460 and so on). fit() sizes the backing store to the
+// canvas's on-page size and pixel ratio; label() divides by the shrink factor so text stays at its stated
+// size on screen when a narrow window scales the scene down.
+function fit(cv, LW, LH) {
+  const w = cv.clientWidth || LW, r = window.devicePixelRatio || 1, pw = Math.round(w * r), ph = Math.round(w * LH / LW * r);
+  if (cv.width !== pw || cv.height !== ph) { cv.width = pw; cv.height = ph; }
+  cv._k = w / LW; cv.getContext('2d').setTransform(pw / LW, 0, 0, ph / LH, 0, 0);
+}
 function label(ctx, s, x, y, c = SUB, size = 12, align = 'left', weight = 400) {
-  ctx.font = `${weight} ${size}px 'Work Sans', sans-serif`; ctx.fillStyle = c; ctx.textAlign = align; ctx.fillText(s, x, y);
+  ctx.font = `${weight} ${size / (ctx.canvas._k || 1)}px 'Work Sans', sans-serif`; ctx.fillStyle = c; ctx.textAlign = align; ctx.fillText(s, x, y);
 }
 
 // ---------- pitcher figure ----------
@@ -392,7 +401,8 @@ const PPD = 44;                                   // pixels per degree of visual
 function bxy(v) { const cx = S.stand === 'L' ? 440 : 200; return [cx + v[0] * PPD, 150 - v[1] * PPD]; }
 const bpt = p => bxy(view(F, p));
 function drawBatter(beliefs) {
-  const ctx = bctx, W = bat.width, H = bat.height;
+  fit(bat, 640, 460);
+  const ctx = bctx, W = 640, H = 460;
   ctx.clearRect(0, 0, W, H);
   const hz = bpt([side.gaze[0], 460, 4.75])[1];
   ctx.fillStyle = '#1f2238'; ctx.fillRect(0, 0, W, hz);                       // batter's-eye wall
@@ -460,12 +470,13 @@ function fitTunnel() {
     [side.gaze[0] - 1, side.gaze[1], side.gaze[2] + 0.8], [side.gaze[0] + 1, side.gaze[1], side.gaze[2] + 0.8]].map(raw);
   const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-  tS = Math.min(tun.width / (x1 - x0), tun.height / (y1 - y0)) * 0.94;
-  tOx = tun.width / 2 - (x0 + x1) / 2 * tS; tOy = tun.height / 2 + (y0 + y1) / 2 * tS;
+  tS = Math.min(460 / (x1 - x0), 460 / (y1 - y0)) * 0.94;
+  tOx = 230 - (x0 + x1) / 2 * tS; tOy = 230 + (y0 + y1) / 2 * tS;
 }
 function poly(ctx, pts3, close) { ctx.beginPath(); pts3.forEach((p, i) => { const q = tproj(p); i ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }); if (close) ctx.closePath(); }
 function drawTunnel(beliefs) {
-  const ctx = tctx, W = tun.width, H = tun.height, [zb, zt] = zoneNow(), h = PLATE_HALF;
+  fit(tun, 460, 460);
+  const ctx = tctx, W = 460, H = 460, [zb, zt] = zoneNow(), h = PLATE_HALF;
   ctx.clearRect(0, 0, W, H); ctx.fillStyle = '#292c42'; ctx.fillRect(0, 0, W, H);
   poly(ctx, [[-h, PF, 0], [h, PF, 0], [h, h, 0], [0, 0, 0], [-h, h, 0]], true); ctx.fillStyle = 'rgba(203,215,253,0.12)'; ctx.fill();
   ctx.strokeStyle = 'rgba(203,215,253,0.3)'; ctx.lineWidth = 1;
@@ -532,7 +543,8 @@ function drawPanel(beliefs) {
     document.getElementById('bar_' + t).style.width = (p * 100).toFixed(1) + '%';
     document.getElementById('pct_' + t).textContent = gaming ? '?' : Math.round(p * 100) + '%';
   });
-  const ctx = zctx, W = zc.width, H = zc.height, sc = 46, ox = W / 2, oy = H - 14;
+  fit(zc, 240, 230);
+  const ctx = zctx, W = 240, H = 230, sc = 46, ox = W / 2, oy = H - 14;
   const zx = x => ox + x * sc, zy = z => oy - z * sc;
   ctx.clearRect(0, 0, W, H);
   ctx.strokeStyle = 'rgba(203,215,253,0.7)'; ctx.lineWidth = 1.5; { const [zb, zt] = zoneNow(); ctx.strokeRect(zx(-PLATE_HALF), zy(zt), PLATE_HALF * 2 * sc, (zt - zb) * sc); }
@@ -566,27 +578,27 @@ function drawPanel(beliefs) {
 const tl = document.getElementById('tl'), lctx = tl.getContext('2d');
 let TLW = 1340;                                   // on-page width in CSS px; the backing store is scaled by the device pixel ratio
 function sizeTimeline() {
-  const w = Math.max(320, Math.round(tl.clientWidth)), r = window.devicePixelRatio || 1;
+  const w = Math.max(240, Math.round(tl.clientWidth)), r = window.devicePixelRatio || 1;
   if (w === TLW && tl.width === Math.round(w * r)) return;
   TLW = w; tl.width = Math.round(w * r); tl.height = Math.round(92 * r);
 }
 const TLX = 24, tlScale = () => (TLW - 2 * TLX) / (endTime() + 0.02);
 function drawTimeline() {
   sizeTimeline();
-  const ctx = lctx, W = TLW, y = 44, k = tlScale(), X = s => TLX + s * k, s = Math.max(0, Math.min(S.s, endTime()));
+  const ctx = lctx, W = TLW, y = 44, narrow = TLW < 700, k = tlScale(), X = s => TLX + s * k, s = Math.max(0, Math.min(S.s, endTime()));
   ctx.setTransform(tl.width / TLW, 0, 0, tl.width / TLW, 0, 0); ctx.clearRect(0, 0, W, 92);
   ctx.lineCap = 'round'; ctx.strokeStyle = TRACK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(X(0), y); ctx.lineTo(X(endTime()), y); ctx.stroke();
   ctx.strokeStyle = CYAN; ctx.beginPath(); ctx.moveTo(X(0), y); ctx.lineTo(X(s), y); ctx.stroke();
   ctx.strokeStyle = AXIS; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(X(0), y + 12); ctx.lineTo(X(WIN), y + 12); ctx.stroke();
-  label(ctx, 'First 50 ms: release-angle read', X(0), y + 28, AXIS, 12);
+  if (!narrow) label(ctx, 'First 50 ms: release-angle read', X(0), y + 28, AXIS, 12);
   const mark = (t, text, c, up) => { ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(t), y - 17); ctx.lineTo(X(t), y - 11); ctx.stroke(); if (text) label(ctx, text, X(t), up ? y - 22 : y + 28, c, 12, 'center', 500); };
   if (S.mode === 'single') {
     const T = S.cur;
     ctx.fillStyle = 'rgba(240,138,138,0.12)'; ctx.fillRect(X(T.flight - LAST), y - 14, X(T.flight) - X(T.flight - LAST), 28);
-    mark(T.flight - LAST, 'Last look (−230 ms)', AXIS, true); mark(T.flight - COMMIT, 'Swing must start (−150 ms)', AXIS, false); mark(T.flight, 'Plate', AXIS, false);
+    mark(T.flight - LAST, narrow ? 'Last look' : 'Last look (−230 ms)', AXIS, true); mark(T.flight - COMMIT, narrow ? 'Swing' : 'Swing must start (−150 ms)', AXIS, false); mark(T.flight, 'Plate', AXIS, false);
   } else {
     means.forEach(T => { mark(T.flight - COMMIT, '', COLORS[T.type]); ctx.fillStyle = COLORS[T.type]; ctx.beginPath(); ctx.arc(X(T.flight), y - 14, 4.5, 0, 7); ctx.fill(); });
-    label(ctx, "Ticks: each pitch's swing-start point (plate − 150 ms) · Dots: plate", X(endTime()), y + 28, AXIS, 12, 'right');
+    if (!narrow) label(ctx, "Ticks: each pitch's swing-start point (plate − 150 ms) · Dots: plate", X(endTime()), y + 28, AXIS, 12, 'right');
   }
   if (!(S.game && !S.game.done) && S.perceived && s > LAT) {
     // hollow: punch the track out of the middle, then an opaque outline
@@ -594,8 +606,8 @@ function drawTimeline() {
     ring(ctx, X(s - LAT), y, 8, CYAN, null, 2.5);
   }
   ctx.fillStyle = CYAN; ctx.beginPath(); ctx.arc(X(s), y, 10, 0, 7); ctx.fill();
-  label(ctx, S.s < 0 ? (S.game && !S.game.done ? 'Windup' : `Release in ${(-S.s * 1000).toFixed(0)} ms`) : `${(s * 1000).toFixed(0)} ms after release`, W - TLX, 16, TEXT, 14, 'right', 600);
-  if (S.perceived && s > LAT) label(ctx, 'ring = what has been processed (80 ms behind)', TLX, 16, CYAN, 12);
+  label(ctx, S.s < 0 ? (S.game && !S.game.done ? 'Windup' : `Release in ${(-S.s * 1000).toFixed(0)} ms`) : `${(s * 1000).toFixed(0)} ms${narrow ? '' : ' after release'}`, W - TLX, 16, TEXT, 14, 'right', 600);
+  if (S.perceived && s > LAT && !narrow) label(ctx, 'ring = what has been processed (80 ms behind)', TLX, 16, CYAN, 12);
 }
 function scrub(ev) {
   const r = tl.getBoundingClientRect(), x = (ev.clientX - r.left) * TLW / r.width;
