@@ -20,7 +20,14 @@
 .controls { display: flex; flex-wrap: wrap; gap: 14px 24px; align-items: flex-end; }
 .controls .plpd-chips { gap: 6px; }
 .controls .inline { display: flex; flex-wrap: wrap; gap: 8px; }
-#pitcher { width: 230px; } #ptype { width: 170px; }
+#ptype { width: 170px; }
+/* the Pitcher box: xMiss's name entry, its suggestions ten rows tall before they scroll */
+.pitcher-field { max-width: 100%; } .pitcher-field .plpd-autocomplete { width: 360px; max-width: 100%; }
+.suggest-list { --rows: 10; max-height: calc(var(--rows) * 34px + 14px); overflow-y: auto; overscroll-behavior: contain;
+  scrollbar-width: thin; scrollbar-color: var(--navy-500) transparent; }
+.suggest-list li span { white-space: nowrap; }
+.suggest-list li small { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.suggest-list li.active { background: var(--dropdown-dd-item-hover-bg); }
 .plpd-btn:disabled { opacity: .4; }
 #status { min-height: 20px; margin: 0; }
 .stage { display: flex; flex-wrap: wrap; gap: var(--space-400); align-items: flex-start; }
@@ -57,7 +64,15 @@ kbd { background: var(--track); border-radius: 4px; padding: 1px 6px; font: 500 
   </header>
 
   <section class="plpd-pane controls" aria-label="Controls">
-    <div class="plpd-filter-field"><label class="plpd-filter-field__label" for="pitcher">Pitcher</label><select id="pitcher" class="plpd-filter-dropdown"></select></div>
+    <div class="plpd-filter-field pitcher-field">
+      <label class="plpd-filter-field__label" for="pitcherQ">Pitcher</label>
+      <div class="plpd-autocomplete">
+        <input id="pitcherQ" class="plpd-autocomplete__input" type="text" placeholder="Name or MLBAM ID"
+          autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false"
+          aria-controls="pitcherList" disabled>
+        <ul id="pitcherList" class="plpd-autocomplete__menu suggest-list" role="listbox" hidden></ul>
+      </div>
+    </div>
     <div class="plpd-filter-field"><span class="plpd-filter-field__label">Batter hand</span><div class="plpd-chips" role="group" aria-label="Batter hand" id="stand"><button class="plpd-chip" type="button" data-v="L">LHH</button><button class="plpd-chip" type="button" data-v="R">RHH</button></div></div>
     <div class="plpd-filter-field"><span class="plpd-filter-field__label">Show</span><div class="plpd-chips" role="group" aria-label="Show" id="mode"><button class="plpd-chip" type="button" data-v="arsenal">Whole arsenal</button><button class="plpd-chip" type="button" data-v="single">One pitch</button></div></div>
     <div class="plpd-filter-field" id="typeGroup"><label class="plpd-filter-field__label" for="ptype">Pitch</label><div class="inline"><select id="ptype" class="plpd-filter-dropdown"></select><button id="next" class="plpd-btn" type="button">Next pitch</button></div></div>
@@ -686,7 +701,110 @@ seg('mode', v => { endGame(); S.mode = v; S.s = start(); S.hold = 0; S.final = n
 seg('perc', v => { S.perceived = v === '1'; });
 seg('slow', v => { S.slow = +v; });
 seg('weber', v => { S.W = +v; S.final = null; });
-document.getElementById('pitcher').addEventListener('change', e => { endGame(); loadPitcher(+e.target.value); });
+// ---- the Pitcher box: xMiss's name entry. Typing ranks full-name starts, then last-name starts, then anything
+// containing it or an MLBAM id starting with it; arrows and Enter pick, Escape
+// closes, and leaving it empty puts the pitcher on stage back. Rows run alphabetically by last name, within each
+// rank when typing.
+const pitcherQ = document.getElementById('pitcherQ'), pitcherList = document.getElementById('pitcherList');
+const esc = t => String(t).replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+const thousands = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+let listed = [], suggested = [], active = -1, committed = false;
+// build.py's sort_name: the last word, unless it is a Jr. / Sr. / II-IV suffix
+function lastName(name) {
+  const w = name.split(' ');
+  let k = w.length - 1;
+  if (k > 1 && ['Jr', 'Sr', 'II', 'III', 'IV'].includes(w[k].replace(/\.$/, ''))) k--;
+  return w[k];
+}
+const byLastName = (a, b) => lastName(a[1]).localeCompare(lastName(b[1])) || a[1].localeCompare(b[1]);
+function normalize(t) {
+  return t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+}
+function showPicked(r) {
+  if (document.activeElement === pitcherQ && !committed) return;
+  pitcherQ.value = r ? r[1] : '';
+  committed = true;
+}
+function suggestions(query) {
+  const q = normalize(query);
+  if (!q) return listed.slice();
+  const scored = [];
+  listed.forEach(r => {
+    const full = normalize(r[1]), last = normalize(lastName(r[1]));
+    let score;
+    if (full.indexOf(q) === 0) score = 0;
+    else if (last.indexOf(q) === 0) score = 1;
+    else if (full.indexOf(q) >= 0 || String(r[0]).indexOf(q) === 0) score = 2;
+    else return;
+    scored.push([score, r]);
+  });
+  scored.sort((a, b) => a[0] - b[0]);                  // stable: listed's alphabetical order within each rank
+  return scored.map(x => x[1]);
+}
+function showSuggestions() {
+  suggested = suggestions(pitcherQ.value);          // all 739: alphabetical, so a cap would cut off the end of the alphabet
+  active = -1;
+  pitcherList.innerHTML = suggested.map((r, i) => {
+    const on = PIT && r[0] === PIT.id ? ' aria-selected="true"' : '';
+    return `<li role="option" data-index="${i}"${on}><span>${esc(r[1])}</span><small>${esc(r[2] + 'HP - ' + thousands(r[3]) + ' pitches')}</small></li>`;
+  }).join('');
+  pitcherList.hidden = !suggested.length;
+  pitcherQ.setAttribute('aria-expanded', suggested.length ? 'true' : 'false');
+}
+function hideSuggestions() {
+  pitcherList.hidden = true;
+  pitcherQ.setAttribute('aria-expanded', 'false');
+  suggested = []; active = -1;
+}
+function setActive(i) {
+  active = i;
+  [].forEach.call(pitcherList.children, (li, k) => li.classList.toggle('active', k === i));
+  if (i >= 0) pitcherList.children[i].scrollIntoView({block: 'nearest'});
+}
+function startSearch() {
+  if (committed) { pitcherQ.value = ''; committed = false; }
+  showSuggestions();
+}
+function pickSuggested(r) {
+  hideSuggestions();
+  committed = true;
+  pitcherQ.value = r[1];
+  pitcherQ.blur();
+  endGame(); loadPitcher(r[0]);
+}
+pitcherQ.addEventListener('input', () => { committed = false; showSuggestions(); });
+pitcherQ.addEventListener('focus', startSearch);
+pitcherQ.addEventListener('click', () => { if (pitcherList.hidden) startSearch(); });
+pitcherQ.addEventListener('blur', () => {
+  setTimeout(() => {
+    hideSuggestions();
+    if (!committed || !pitcherQ.value.trim()) { committed = false; showPicked(PIT && INDEX.pitchers.find(r => r[0] === PIT.id)); }
+  }, 150);
+});
+pitcherQ.addEventListener('keydown', ev => {
+  if (ev.key === 'Escape') { hideSuggestions(); pitcherQ.blur(); return; }
+  if (pitcherList.hidden) {
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); showSuggestions(); if (suggested.length) setActive(0); }
+    return;
+  }
+  if (ev.key === 'ArrowDown') { ev.preventDefault(); setActive((active + 1) % suggested.length); }
+  else if (ev.key === 'ArrowUp') { ev.preventDefault(); setActive((active - 1 + suggested.length) % suggested.length); }
+  else if (ev.key === 'Enter') {
+    ev.preventDefault();
+    if (active >= 0) pickSuggested(suggested[active]);
+    else if (suggested.length === 1) pickSuggested(suggested[0]);
+  }
+});
+pitcherList.addEventListener('pointerdown', ev => {
+  const li = ev.target.closest('li');
+  if (!li) return;
+  ev.preventDefault();
+  pickSuggested(suggested[+li.getAttribute('data-index')]);
+});
+pitcherList.addEventListener('pointermove', ev => {
+  const li = ev.target.closest('li');
+  if (li) setActive(+li.getAttribute('data-index'));
+});
 document.getElementById('share').addEventListener('click', e => {
   const b = e.currentTarget, done = t => { b.textContent = t; setTimeout(() => { b.textContent = 'Copy link'; }, 1500); };
   navigator.clipboard.writeText(location.origin + shareURL()).then(() => done('Copied'), () => done('Copy failed'));
@@ -698,7 +816,7 @@ document.getElementById('windows').addEventListener('click', () => { S.windows =
 document.getElementById('windup').addEventListener('click', () => { S.windup = !S.windup; if (S.s < 0 && !S.game) S.s = 0; syncButtons(); });
 document.getElementById('game').addEventListener('click', startGame);
 bat.addEventListener('mousedown', swing);
-addEventListener('keydown', e => { if (e.code === 'Space') { e.preventDefault(); if (S.game && !S.game.done) swing(); else document.getElementById('play').click(); } });
+addEventListener('keydown', e => { if (e.code === 'Space' && e.target !== pitcherQ) { e.preventDefault(); if (S.game && !S.game.done) swing(); else document.getElementById('play').click(); } });
 
 // ---------- data ----------
 const statusEl = document.getElementById('status');
@@ -718,7 +836,7 @@ async function loadPitcher(id, stand, pitchId) {
   PIT = p;
   if (pitchId) { const s = Object.keys(p.sides).find(k => p.sides[k].ids.includes(pitchId)); if (s) stand = s; }
   if (stand && p.sides[stand]) S.stand = stand;
-  document.getElementById('pitcher').value = id;
+  showPicked(row);
   setup(pitchId); S.playing = true; syncButtons();
   status(pitchId && S.cur.id !== pitchId ? `Pitch ${pitchId} is not among this pitcher's stored pitches; showing another.` : '');
   if (!running) { running = true; requestAnimationFrame(t => { lastFrame = t; frame(t); }); }
@@ -727,7 +845,8 @@ async function loadPitcher(id, stand, pitchId) {
 async function init() {
   try { INDEX = await getJSON(`${ROOT}tunneling-viz/index.json?v=${Math.floor(Date.now() / 3600000)}`); }
   catch (e) { status(`Could not load the pitcher list. ${e.message}`, true); return; }
-  document.getElementById('pitcher').innerHTML = INDEX.pitchers.map(r => `<option value="${r[0]}">${r[1]} (${r[2]}HP)</option>`).join('');
+  listed = INDEX.pitchers.slice().sort(byLastName);
+  pitcherQ.disabled = false;
   const want = +QS.get('pitcher'), hand = (QS.get('hand') || '').toUpperCase(), d = INDEX.default;
   if (want && await loadPitcher(want, hand, QS.get('pitch'))) return;
   const note = statusEl.textContent;            // keep "no such pitcher" on screen under the default
