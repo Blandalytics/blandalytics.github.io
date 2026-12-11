@@ -521,9 +521,9 @@ function drawTunnel(beliefs, ctx = tctx) {       // another ctx (the GIF's) come
   const s = S.s, truth = !S.perceived;
   shown().forEach((T, j) => {
     const B = beliefs[j], c = truth ? rgb(COLORS[T.type] || TEXT) : beliefColor(B, side.types.length);
-    if (S.mode === 'single' && !truth) drawFan(ctx, T, B);
+    if (S.mode === 'single' && !truth) drawFan(ctx, T, B, ctx !== tctx);
     const stop = truth ? Math.min(s, T.flight) : Math.min(s, T.flight - COMMIT);
-    ctx.strokeStyle = css(c, 0.75); ctx.lineWidth = 2; ctx.lineCap = 'round'; ctx.beginPath();
+    ctx.strokeStyle = css(c, 0.75); ctx.lineWidth = ctx === tctx ? 2 : 4; ctx.lineCap = 'round'; ctx.beginPath();
     for (let u = 0; ; u += 0.003) { const v = Math.min(u, stop), q = tproj(pos(T, v)); u ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); if (v >= stop) break; }
     ctx.stroke();
     if (s >= T.flight - COMMIT) { const q = tproj(pos(T, T.flight - COMMIT)); ring(ctx, q[0], q[1], 8, css(c, 0.9), [3, 2]); }
@@ -537,12 +537,21 @@ function drawTunnel(beliefs, ctx = tctx) {       // another ctx (the GIF's) come
     }
   });
 }
-function drawFan(ctx, T, B) {       // grafted futures of the memories that still match, opacity = weight
-  const idx = []; for (let i = 0; i < pool.length; i++) if (B.w[i] > B.wmax * 0.02) idx.push(i);
+// GIF trail opacity for memory i: blends from 0.055 for every trail at release to 1.5x the page's weight opacity
+// at the last look, on one smoothstep over the read window, so the likeliest trails rise and the rest fade at the
+// same rate (the page's own opacity jumps within ~40 ms of the first look). The GIF draws every memory, with no
+// weight cutoff and no top-220 cap, so a trail fades out instead of popping off when the ranking shifts. The
+// GIF's zone plot uses the same value for its dots.
+function gifAlpha(T, B, i) {
+  const p0 = Math.min(1, B.tau / (T.flight - LAST)), p = p0 * p0 * (3 - 2 * p0);
+  return (1 - p) * 0.055 + p * Math.min(0.85, 1.5 * Math.min(0.7, B.w[i] * 12));
+}
+function drawFan(ctx, T, B, gif = false) {       // grafted futures of the memories that still match, opacity = weight
+  const idx = []; for (let i = 0; i < pool.length; i++) if (gif ? B.w[i] > 0 : B.w[i] > B.wmax * 0.02) idx.push(i);
   idx.sort((a, b) => B.w[b] - B.w[a]);
-  for (const i of idx.slice(0, 220)) {
-    const q = pool[i], a = pos(q, B.tau), c = rgb(COLORS[q.type] || TEXT), alpha = Math.min(0.7, B.w[i] * 12);
-    ctx.strokeStyle = css(c, alpha); ctx.lineWidth = 1; ctx.lineJoin = 'round'; ctx.beginPath();
+  for (const i of gif ? idx : idx.slice(0, 220)) {
+    const q = pool[i], a = pos(q, B.tau), c = rgb(COLORS[q.type] || TEXT), alpha = gif ? gifAlpha(T, B, i) : Math.min(0.7, B.w[i] * 12);
+    ctx.strokeStyle = css(c, alpha); ctx.lineWidth = gif ? 2 : 1; ctx.lineJoin = 'round'; ctx.beginPath();
     const rem = q.flight - B.tau; let e;
     // 48 steps, packed toward the plate where the camera magnifies each one. Depth follows the memory's own
     // progress to the plate, so the curve has no kink and ends exactly on its landing dot.
@@ -551,7 +560,7 @@ function drawFan(ctx, T, B) {       // grafted futures of the memories that stil
       e = tproj([B.base[0] + b[0] - a[0], B.base[1] + (YF - B.base[1]) * f, B.base[2] + b[2] - a[2]]); k ? ctx.lineTo(e[0], e[1]) : ctx.moveTo(e[0], e[1]);
     }
     ctx.stroke();
-    e = tproj([B.land[i][0], YF, B.land[i][1]]); ctx.fillStyle = css(c, Math.min(0.85, alpha * 1.6)); ctx.beginPath(); ctx.arc(e[0], e[1], 2.2, 0, 7); ctx.fill();
+    e = tproj([B.land[i][0], YF, B.land[i][1]]); ctx.fillStyle = css(c, Math.min(0.85, alpha * 1.6)); ctx.beginPath(); ctx.arc(e[0], e[1], gif ? 3.2 : 2.2, 0, 7); ctx.fill();
   }
 }
 
@@ -565,14 +574,14 @@ function buildBars() {
 // The zone plot in its 240 x 230 units: the zone and plate, and with a read B the memories' landing spots, their
 // mean (the dashed ring) and, once it arrives, the ball. Shared by the page and the GIF.
 const ZSC = 46, ZX = x => 120 + x * ZSC, ZY = z => 216 - z * ZSC;
-function zonePlot(ctx, B) {
+function zonePlot(ctx, B, gif = false) {
   const [zb, zt] = zoneNow();
   ctx.strokeStyle = 'rgba(203,215,253,0.7)'; ctx.lineWidth = 1.5; ctx.strokeRect(ZX(-PLATE_HALF), ZY(zt), PLATE_HALF * 2 * ZSC, (zt - zb) * ZSC);
   ctx.fillStyle = 'rgba(203,215,253,0.15)'; ctx.fillRect(ZX(-PLATE_HALF), 212, PLATE_HALF * 2 * ZSC, 4);
   if (!B) return;
   const T = S.cur;
   for (let i = 0; i < pool.length; i++) {
-    const a = Math.min(0.85, B.w[i] * 15); if (a < 0.02) continue;
+    const a = gif ? Math.min(0.85, gifAlpha(T, B, i) * 1.6) : Math.min(0.85, B.w[i] * 15); if (gif ? !(B.w[i] > 0) : a < 0.02) continue;
     ctx.fillStyle = css(rgb(COLORS[pool[i].type] || TEXT), a); ctx.beginPath(); ctx.arc(ZX(B.land[i][0]), ZY(B.land[i][1]), 3, 0, 7); ctx.fill();
   }
   ring(ctx, ZX(B.cx), ZY(B.cz), 6, TEXT, [2, 2], 1.5);
@@ -701,16 +710,20 @@ function gifFrame(ctx, s, still = false) {
     gtext(ctx, NAMES[t] || t, L, y, {size: 20, color: c});
     ctx.fillStyle = TRACK; ctx.beginPath(); ctx.roundRect(bx, y - 13, bw, 12, 6); ctx.fill();
     if (p > 0.005) { ctx.fillStyle = c; ctx.beginPath(); ctx.roundRect(bx, y - 13, Math.max(12, bw * p), 12, 6); ctx.fill(); }
-    gtext(ctx, Math.round(p * 100) + '%', Rt, y, {size: 20, weight: 600, align: 'right', color: done && t === T.type ? c : TEXT});   // at the plate the real type's share takes its colour
+    const hit = done && t === T.type;       // at the plate the real type's share takes its colour and a border
+    gtext(ctx, Math.round(p * 100) + '%', Rt, y, {size: 20, weight: 600, align: 'right', color: hit ? c : TEXT});
+    if (hit) { const tw = ctx.measureText(Math.round(p * 100) + '%').width; ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(Rt - tw - 7, y - 20, tw + 14, 27, 6); ctx.stroke(); }
     y += 36;
   });
   y += 22;
   // at the plate the chance settles to the truth: 100% if the ball touches the zone, 0% if not
   const ps = done ? (inZone(T.px, T.pz, T.szb, T.szt) ? 1 : 0) : B.ps;
   gtext(ctx, "Chance It's In-Zone", L, y, {size: 20, color: AXIS});
-  gtext(ctx, Math.round(ps * 100) + '%', Rt, y + 4, {size: 38, weight: 600, align: 'right', color: ps > 0.6 ? UP : ps < 0.4 ? DOWN : TEXT});
+  const pc = ps > 0.6 ? UP : ps < 0.4 ? DOWN : TEXT;
+  gtext(ctx, Math.round(ps * 100) + '%', Rt, y + 4, {size: 38, weight: 600, align: 'right', color: pc});
+  if (done) { const tw = ctx.measureText(Math.round(ps * 100) + '%').width; ctx.strokeStyle = pc; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(Rt - tw - 9, y - 30, tw + 18, 42, 8); ctx.stroke(); }   // like the real type's share
   const foot = R.y + R.h - 22, top = y + 18, bottom = foot - 36, k = Math.min((Rt - L) / 240, (bottom - top) / 230);
-  ctx.save(); ctx.translate(R.x + R.w / 2 - 120 * k, (top + bottom) / 2 - 115 * k); ctx.scale(k, k); zonePlot(ctx, B); ctx.restore();
+  ctx.save(); ctx.translate(R.x + R.w / 2 - 120 * k, (top + bottom) / 2 - 115 * k); ctx.scale(k, k); zonePlot(ctx, s >= 0 ? B : null, true); ctx.restore();       // like the trails, no dots before release
   gtext(ctx, 'Distance (Projected Location)', L, foot, {size: 18, color: AXIS});
   if (done) gtext(ctx, (Math.hypot(T.px - B.cx, T.pz - B.cz) * 12).toFixed(1) + ' in', Rt, foot, {size: 20, weight: 600, align: 'right'});
 
