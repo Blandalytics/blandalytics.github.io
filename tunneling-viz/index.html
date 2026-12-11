@@ -327,11 +327,12 @@ function deliveryKeys(G, armDeg) {
   const hs = Math.sign(G[0]) || -1, th = armDeg / DEG, ph = Math.max(0, Math.min(40, armDeg * 0.5)) / DEG, half = BODY.shoulders / 2;
   const X = v => [hs * v[0], v[1], v[2]];       // offsets written with + toward the throwing side
   const at = (x, y, h) => [x, y, ground(y) + h];
-  // release: throwing shoulder from the hand and arm angle, shoulders tilted with it, trunk flexed toward the plate
-  const sR = vsub(G, X([2.15 * Math.cos(th), -0.8, 2.15 * Math.sin(th)]));
+  // release: throwing shoulder from the hand and arm angle, shoulders tilted with it, trunk flexed toward the plate.
+  // The shoulder sits 1.5 ft behind the hand, so the ball is out in front of the head as in a real release.
+  const sR = vsub(G, X([1.7 * Math.cos(th), -1.5, 1.7 * Math.sin(th)]));
   const aR = vnorm(X([Math.cos(ph), -0.1, Math.sin(ph)])), cR = vsub(sR, vmul(aR, half));
   const pR = vadd(cR, vmul(vnorm(X([Math.sin(ph) * 0.75, 1.0, -1.3])), BODY.trunk));
-  const x0 = pR[0] + hs * 0.15, gr = 0.83, fPlant = at(pR[0] - hs * 0.25, pR[1] - 0.9, 0.12), fRub = at(x0, 60.3, 0.12);
+  const x0 = pR[0] + hs * 0.15, gr = 0.83, fPlant = at(pR[0] - hs * 0.25, pR[1] - 1.2, 0.12), fRub = at(x0, 60.3, 0.12);
   const kUp = X([0.5, -1, 0.3]), kDown = X([0.2, -0.5, -1]), kTuck = X([0.1, -1, -0.2]);   // back knee: forward, under, driving through
   // glove elbow: hanging below the arm early; once the glove tucks to the chest it points down and out to the glove side
   const eHang = X([0.3, -0.4, -1]), eTuck = X([-0.6, 0.5, -1]);
@@ -399,7 +400,7 @@ function skeleton(q, hs) {
 }
 const UNI = '#5d6590', UNI2 = '#525a84', TRIM = '#3d4268', SKIN = '#8f869c', GLOVE = '#4b3f48';
 function drawPitcher(ctx, proj, k) {            // proj(p) -> [x, y, px per ft]; parts are painted far to near
-  const parts = [], P = {}; for (const j in k) P[j] = proj(k[j]);
+  const parts = [], P = {}; for (const j in k) if (j !== 'ball') P[j] = proj(k[j]);
   const limb = (a, b, w, col) => parts.push({z: (P[a][2] + P[b][2]) / 2, f: () => { ctx.strokeStyle = col; ctx.lineWidth = w * (P[a][2] + P[b][2]) / 2;
     ctx.beginPath(); ctx.moveTo(P[a][0], P[a][1]); ctx.lineTo(P[b][0], P[b][1]); ctx.stroke(); }});
   const disc = (a, r, col, z = 0) => parts.push({z: P[a][2] + z, f: () => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(P[a][0], P[a][1], r * P[a][2], 0, 7); ctx.fill(); }});
@@ -416,6 +417,8 @@ function drawPitcher(ctx, proj, k) {            // proj(p) -> [x, y, px per ft];
     ctx.fillStyle = TRIM; ctx.beginPath(); ctx.arc(x, y - 0.06 * s, 0.37 * s, Math.PI, 2 * Math.PI); ctx.fill(); }});
   limb('sT', 'eT', 0.34, UNI); limb('eT', 'hT', 0.26, SKIN); disc('hT', 0.17, SKIN);
   limb('sG', 'eG', 0.34, UNI); limb('eG', 'hG', 0.26, SKIN); disc('hG', 0.34, GLOVE, 1e-6);
+  if (k.ball && k.ball.a > 0.01) { const b = proj(k.ball.p);       // sorted with the body, so the trunk and arm can cover it
+    parts.push({z: b[2], f: () => blob(ctx, b[0], b[1], Math.max(BALL_R * b[2], 1.5), 0.6, WHITE, k.ball.a)}); }
   ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
   parts.sort((a, b) => a.z - b.z).forEach(p => p.f());
   ctx.restore();
@@ -424,6 +427,17 @@ let FIG = null;                                 // this frame's skeleton, shared
 function updateFigure() {
   const G = S.mode === 'single' ? pos(S.cur, 0) : side.gaze, arm = PIT.arm_angle ?? INDEX.league_arm_angle ?? 40;
   FIG = skeleton(poseAt(deliveryKeys(G, arm), S.s), Math.sign(G[0]) || -1);
+  FIG.ball = windupBall(FIG, S.s);
+}
+// The ball in the hand before release. Both views look from the plate (-y). After the hands break the palm faces
+// down and back, then away from the plate through the arm swing and cocking, so the back of the hand and the
+// fingers hide the ball; the hand turns to face the plate only in the last ~60 ms. The ball sits a little off the
+// palm, so as it turns it slides out from behind the hand, and drawPitcher sorts it with the body.
+function windupBall(f, s) {
+  if (!(s > HANDS_APART && s < 0)) return null;
+  const u = Math.max(0, Math.min(1, (s + 0.07) / 0.055)), py = 1 - 2 * u * u * (3 - 2 * u);     // +1 away from the plate, -1 toward it
+  const palm = vnorm([0, py, -0.35 * (1 - u)]);
+  return {p: vadd(f.hT, vmul(palm, 0.1)), a: Math.max(0, Math.min(1, (0.2 - py) / 0.6))};
 }
 const start = () => S.windup ? -LEAD : 0;       // where a pitch's playback begins
 
@@ -455,7 +469,6 @@ function drawBatter(beliefs) {
 
   const s = Math.max(0, S.s), gaming = S.game && !S.game.done;
   if (S.windows && !gaming && S.s >= 0 && s < endTime() - 0.06) drawWindows(ctx, s);
-  if (S.s < 0 && S.s > HANDS_APART) { const h = bproj(FIG.hT); blob(ctx, h[0], h[1], Math.max(BALL_R * h[2], 1.5), 0.6, WHITE); }   // still in the hand
   shown().forEach((T, j) => {
     const B = beliefs[j], truth = !S.perceived || gaming;
     if (S.s < 0) return;
@@ -517,7 +530,7 @@ function drawTunnel(beliefs, ctx = tctx) {       // another ctx (the GIF's) come
   if (gaming) { label(ctx, 'Hidden during the at-bat', W / 2, 40, SUB, 14, 'center'); return; }
   const fproj = p => { const q = tproj(p); return [q[0], q[1], tS / q[2]]; };
   drawPitcher(ctx, fproj, FIG);
-  if (S.s < 0) { const h = fproj(FIG.hT); if (S.s > HANDS_APART) blob(ctx, h[0], h[1], Math.max(BALL_R * h[2], 1.5), 0.5, WHITE); return; }
+  if (S.s < 0) return;                          // before release the ball is drawn with the figure
   const s = S.s, truth = !S.perceived;
   shown().forEach((T, j) => {
     const B = beliefs[j], c = truth ? rgb(COLORS[T.type] || TEXT) : beliefColor(B, side.types.length);
