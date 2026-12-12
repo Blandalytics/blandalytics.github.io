@@ -40,11 +40,12 @@ canvas { display: block; max-width: 100%; height: auto; border-radius: 6px; }
 .bars .bar { height: 10px; background: var(--track); border-radius: 5px; overflow: hidden; }
 .bars .bar i { display: block; height: 100%; border-radius: 5px; }
 .bars .pct { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.bars .pct.hit, .big b.hit { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
 .big { display: flex; justify-content: space-between; align-items: baseline; margin: 10px 0 2px; font-size: 14px; }
 .big b { font: 600 26px var(--font-text); font-variant-numeric: tabular-nums; }
 .read { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; font-size: 14px; margin: 8px 0 0; color: var(--axis); }
 .read b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
-#tl { width: 100%; height: 92px; cursor: pointer; }
+#tl { width: 100%; height: 76px; cursor: pointer; }
 #reveal { border-left: 3px solid var(--cyan); font-size: 15px; line-height: 1.45; color: var(--body); min-height: 56px; }
 #reveal b { color: var(--text); } #reveal .good { color: var(--up); font-weight: 600; } #reveal .bad { color: var(--down); font-weight: 600; }
 .notes { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
@@ -98,13 +99,13 @@ kbd { background: var(--track); border-radius: 4px; padding: 1px 6px; font: 500 
     <div class="plpd-pane view panel">
       <h2 class="plpd-mini__title" id="pTitle">Hitter's Read</h2>
       <div class="bars" id="bars"></div>
-      <div class="big"><span id="psLabel">Chance it's a strike</span><b id="ps">–</b></div>
+      <div class="big"><span id="psLabel">Chance It's In-Zone</span><b id="ps">–</b></div>
       <canvas id="zone" width="240" height="230"></canvas>
       <div class="read" id="read"></div>
     </div>
   </div>
 
-  <div class="plpd-pane view timeline"><canvas id="tl" width="1340" height="92"></canvas></div>
+  <div class="plpd-pane view timeline"><canvas id="tl" width="1340" height="76"></canvas></div>
   <div class="plpd-pane" id="reveal"></div>
 
   <section class="plpd-pane how">
@@ -117,7 +118,7 @@ kbd { background: var(--track); border-radius: 4px; padding: 1px 6px; font: 500 
     <div class="plpd-pane note"><h3 class="plpd-mini__title">Stage One: The First 50 ms</h3><div class="when">release → +50 ms · image moves ≈ 8°/s</div>
       Hitters read a "release angle" from how the image moves over the first 50 ms, plus speed from how fast the image grows (Sutton-Brown, Saberseminar 2025). Coarse cues only. A curveball's hump shows here; a changeup's does not.</div>
     <div class="plpd-pane note"><h3 class="plpd-mini__title">The 80 ms Lag</h3><div class="when">always · the hollow ring</div>
-      Vision takes about 80 ms to process. The hitter's read always describes where the ball was 80 ms ago: the hollow ring trailing the ball, and the paler marker on the timeline.</div>
+      Vision takes about 80 ms to process. The hitter's read always describes where the ball was 80 ms ago: the hollow ring trailing the ball.</div>
     <div class="plpd-pane note"><h3 class="plpd-mini__title">Last Look</h3><div class="when">plate − 230 ms · ball ≈ 30 ft away</div>
       150 ms of swing plus 80 ms of processing. Light leaving the ball after this cannot change whether or where the bat goes. The read freezes; the ball turns to an outline.</div>
     <div class="plpd-pane note"><h3 class="plpd-mini__title">Swing Must Start</h3><div class="when">plate − 150 ms · ball ≈ 0.66° wide, image ≈ 65°/s</div>
@@ -545,9 +546,9 @@ function drawTunnel(beliefs, ctx = tctx) {       // another ctx (the GIF's) come
   const s = S.s, truth = !S.perceived;
   shown().forEach((T, j) => {
     const B = beliefs[j], c = truth ? rgb(COLORS[T.type] || TEXT) : beliefColor(B, side.types.length);
-    if (S.mode === 'single' && !truth) drawFan(ctx, T, B, ctx !== tctx);
+    if (S.mode === 'single' && !truth) drawFan(ctx, T, B);
     const stop = truth ? Math.min(s, T.flight) : Math.min(s, T.flight - COMMIT);
-    ctx.strokeStyle = css(c, 0.75); ctx.lineWidth = ctx === tctx ? 2 : 4; ctx.lineCap = 'round'; ctx.beginPath();
+    ctx.strokeStyle = css(c, 0.75); ctx.lineWidth = 4; ctx.lineCap = 'round'; ctx.beginPath();
     for (let u = 0; ; u += 0.003) { const v = Math.min(u, stop), q = tproj(pos(T, v)); u ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); if (v >= stop) break; }
     ctx.stroke();
     if (s >= T.flight - COMMIT) { const q = tproj(pos(T, T.flight - COMMIT)); ring(ctx, q[0], q[1], 8, css(c, 0.9), [3, 2]); }
@@ -561,21 +562,21 @@ function drawTunnel(beliefs, ctx = tctx) {       // another ctx (the GIF's) come
     }
   });
 }
-// GIF trail opacity for memory i: blends from 0.055 for every trail at release to 1.5x the page's weight opacity
-// at the last look, on one smoothstep over the read window, so the likeliest trails rise and the rest fade at the
-// same rate (the page's own opacity jumps within ~40 ms of the first look). The GIF draws every memory, with no
-// weight cutoff and no top-220 cap, so a trail fades out instead of popping off when the ranking shifts. The
-// GIF's zone plot uses the same value for its dots.
-function gifAlpha(T, B, i) {
+// Trail opacity for memory i: blends from 0.055 for every trail at release to 1.5x its weight opacity at the last
+// look, on one smoothstep over the read window, so the likeliest trails rise and the rest fade at the same rate
+// (raw weight opacity jumps within ~40 ms of the first look). Every memory is drawn, with no weight cutoff and no
+// cap, so a trail fades out instead of popping off when the ranking shifts. The zone plot's dots use the same
+// value. The page and the GIF share this look.
+function trailAlpha(T, B, i) {
   const p0 = Math.min(1, B.tau / (T.flight - LAST)), p = p0 * p0 * (3 - 2 * p0);
   return (1 - p) * 0.055 + p * Math.min(0.85, 1.5 * Math.min(0.7, B.w[i] * 12));
 }
-function drawFan(ctx, T, B, gif = false) {       // grafted futures of the memories that still match, opacity = weight
-  const idx = []; for (let i = 0; i < pool.length; i++) if (gif ? B.w[i] > 0 : B.w[i] > B.wmax * 0.02) idx.push(i);
+function drawFan(ctx, T, B) {       // grafted futures of the memories that still match, opacity from weight
+  const idx = []; for (let i = 0; i < pool.length; i++) if (B.w[i] > 0) idx.push(i);
   idx.sort((a, b) => B.w[b] - B.w[a]);
-  for (const i of gif ? idx : idx.slice(0, 220)) {
-    const q = pool[i], a = pos(q, B.tau), c = rgb(COLORS[q.type] || TEXT), alpha = gif ? gifAlpha(T, B, i) : Math.min(0.7, B.w[i] * 12);
-    ctx.strokeStyle = css(c, alpha); ctx.lineWidth = gif ? 2 : 1; ctx.lineJoin = 'round'; ctx.beginPath();
+  for (const i of idx) {
+    const q = pool[i], a = pos(q, B.tau), c = rgb(COLORS[q.type] || TEXT), alpha = trailAlpha(T, B, i);
+    ctx.strokeStyle = css(c, alpha); ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.beginPath();
     const rem = q.flight - B.tau; let e;
     // 48 steps, packed toward the plate where the camera magnifies each one. Depth follows the memory's own
     // progress to the plate, so the curve has no kink and ends exactly on its landing dot.
@@ -584,7 +585,7 @@ function drawFan(ctx, T, B, gif = false) {       // grafted futures of the memor
       e = tproj([B.base[0] + b[0] - a[0], B.base[1] + (YF - B.base[1]) * f, B.base[2] + b[2] - a[2]]); k ? ctx.lineTo(e[0], e[1]) : ctx.moveTo(e[0], e[1]);
     }
     ctx.stroke();
-    e = tproj([B.land[i][0], YF, B.land[i][1]]); ctx.fillStyle = css(c, Math.min(0.85, alpha * 1.6)); ctx.beginPath(); ctx.arc(e[0], e[1], gif ? 3.2 : 2.2, 0, 7); ctx.fill();
+    e = tproj([B.land[i][0], YF, B.land[i][1]]); ctx.fillStyle = css(c, Math.min(0.85, alpha * 1.6)); ctx.beginPath(); ctx.arc(e[0], e[1], 3.2, 0, 7); ctx.fill();
   }
 }
 
@@ -598,14 +599,14 @@ function buildBars() {
 // The zone plot in its 240 x 230 units: the zone and plate, and with a read B the memories' landing spots, their
 // mean (the dashed ring) and, once it arrives, the ball. Shared by the page and the GIF.
 const ZSC = 46, ZX = x => 120 + x * ZSC, ZY = z => 216 - z * ZSC;
-function zonePlot(ctx, B, gif = false) {
+function zonePlot(ctx, B) {
   const [zb, zt] = zoneNow();
   ctx.strokeStyle = 'rgba(203,215,253,0.7)'; ctx.lineWidth = 1.5; ctx.strokeRect(ZX(-PLATE_HALF), ZY(zt), PLATE_HALF * 2 * ZSC, (zt - zb) * ZSC);
   ctx.fillStyle = 'rgba(203,215,253,0.15)'; ctx.fillRect(ZX(-PLATE_HALF), 212, PLATE_HALF * 2 * ZSC, 4);
   if (!B) return;
   const T = S.cur;
   for (let i = 0; i < pool.length; i++) {
-    const a = gif ? Math.min(0.85, gifAlpha(T, B, i) * 1.6) : Math.min(0.85, B.w[i] * 15); if (gif ? !(B.w[i] > 0) : a < 0.02) continue;
+    if (!(B.w[i] > 0)) continue; const a = Math.min(0.85, trailAlpha(T, B, i) * 1.6);
     ctx.fillStyle = css(rgb(COLORS[pool[i].type] || TEXT), a); ctx.beginPath(); ctx.arc(ZX(B.land[i][0]), ZY(B.land[i][1]), 3, 0, 7); ctx.fill();
   }
   ring(ctx, ZX(B.cx), ZY(B.cz), 6, TEXT, [2, 2], 1.5);
@@ -614,11 +615,16 @@ function zonePlot(ctx, B, gif = false) {
 function drawPanel(beliefs) {
   const single = S.mode === 'single', gaming = S.game && !S.game.done, K = side.types.length;
   document.getElementById('pTitle').textContent = single ? "Hitter's Read" : 'Can He Tell Them Apart Yet?';
+  const arrived = single && !gaming && S.s >= S.cur.flight;
   side.types.forEach((t, k) => {
-    const p = gaming ? 0 : single ? beliefs[0].probs[k] : beliefs[k].probs[k];
+    const p = gaming ? 0 : single ? beliefs[0].probs[k] : beliefs[k].probs[k], el = document.getElementById('pct_' + t);
     document.getElementById('bar_' + t).style.width = (p * 100).toFixed(1) + '%';
-    document.getElementById('pct_' + t).textContent = gaming ? '?' : Math.round(p * 100) + '%';
+    el.textContent = gaming ? '?' : Math.round(p * 100) + '%';
+    // at the plate the real type's share takes its colour and a border, as in the GIF
+    const hit = arrived && t === S.cur.type;
+    el.classList.toggle('hit', hit); el.style.color = hit ? COLORS[t] || TEXT : '';
   });
+  document.getElementById('ps').classList.toggle('hit', arrived);
   fit(zc, 240, 230);
   const ctx = zctx;
   ctx.clearRect(0, 0, 240, 230);
@@ -626,10 +632,12 @@ function drawPanel(beliefs) {
   if (gaming) { zonePlot(ctx); psEl.textContent = '?'; rd.innerHTML = `<span>Your calls</span><b>${S.tally.ok} / ${S.tally.n}</b>`; return; }
   if (single) {
     const B = beliefs[0], T = S.cur;
-    zonePlot(ctx, B);
-    document.getElementById('psLabel').textContent = "Chance it's a strike";
-    psEl.textContent = Math.round(B.ps * 100) + '%';
-    psEl.style.color = B.ps > 0.6 ? UP : B.ps < 0.4 ? DOWN : TEXT;
+    zonePlot(ctx, S.s >= 0 ? B : null);       // like the trails, no dots before release
+    document.getElementById('psLabel').textContent = "Chance It's In-Zone";
+    // at the plate the chance settles to the truth: 100% if the ball touches the zone, 0% if not
+    const ps = arrived ? (inZone(T.px, T.pz, T.szb, T.szt) ? 1 : 0) : B.ps;
+    psEl.textContent = Math.round(ps * 100) + '%';
+    psEl.style.color = ps > 0.6 ? UP : ps < 0.4 ? DOWN : TEXT;
     const y = pos(T, Math.max(0, Math.min(S.s, T.flight)))[1];
     // how far the hitter's projected crossing point is from where the pitch really crosses (reveal's shape miss);
     // blank until the pitch arrives, because the real crossing point is hidden until then
@@ -747,11 +755,12 @@ function gifFrame(ctx, s, still = false) {
   gtext(ctx, Math.round(ps * 100) + '%', Rt, y + 4, {size: 38, weight: 600, align: 'right', color: pc});
   if (done) { const tw = ctx.measureText(Math.round(ps * 100) + '%').width; ctx.strokeStyle = pc; ctx.lineWidth = 2; ctx.beginPath(); ctx.roundRect(Rt - tw - 9, y - 30, tw + 18, 42, 8); ctx.stroke(); }   // like the real type's share
   const foot = R.y + R.h - 22, top = y + 18, bottom = foot - 36, k = Math.min((Rt - L) / 240, (bottom - top) / 230);
-  ctx.save(); ctx.translate(R.x + R.w / 2 - 120 * k, (top + bottom) / 2 - 115 * k); ctx.scale(k, k); zonePlot(ctx, s >= 0 ? B : null, true); ctx.restore();       // like the trails, no dots before release
+  ctx.save(); ctx.translate(R.x + R.w / 2 - 120 * k, (top + bottom) / 2 - 115 * k); ctx.scale(k, k); zonePlot(ctx, s >= 0 ? B : null); ctx.restore();       // like the trails, no dots before release
   gtext(ctx, 'Distance (Projected Location)', L, foot, {size: 18, color: AXIS});
   if (done) gtext(ctx, (Math.hypot(T.px - B.cx, T.pz - B.cz) * 12).toFixed(1) + ' in', Rt, foot, {size: 20, weight: 600, align: 'right'});
 
-  // a slim timeline under its three checkpoints; a checkpoint's tick and name turn cyan while the GIF holds on it.
+  // a slim timeline under its three checkpoints, the same design as the page's (drawTimeline); a checkpoint's tick
+  // and name turn cyan while the GIF holds on it.
   // Every name is centred over its tick, and the track runs from the middle of "Release" to the middle of
   // "Plate", so the marker sits centred under the name at each hold while the names keep the 38 px margins.
   ctx.font = `600 26px ${G_WORK}`;
@@ -820,60 +829,50 @@ let TLW = 1340;                                   // on-page width in CSS px; th
 function sizeTimeline() {
   const w = Math.max(240, Math.round(tl.clientWidth)), r = window.devicePixelRatio || 1;
   if (w === TLW && tl.width === Math.round(w * r)) return;
-  TLW = w; tl.width = Math.round(w * r); tl.height = Math.round(92 * r);
+  TLW = w; tl.width = Math.round(w * r); tl.height = Math.round(76 * r);
 }
-const TLX = 24, tlScale = () => (TLW - 2 * TLX) / (endTime() + 0.02);
+// The GIF's timeline: a slim track from the middle of "Release" to the middle of "Plate", with each checkpoint's
+// name centred over its tick, so the marker sits centred under a name when it reaches it. A checkpoint's tick and
+// name turn cyan while the marker is on it. Names are 26 px as in the GIF, smaller on a narrow screen (never under
+// 14 px); "Swing Must Start" shortens to "Swing", then drops its name, when it would run into a neighbour.
+// The whole arsenal shows each pitch type's swing-start tick and plate dot in its colour.
+const TL_Y = 60;
+function tlGeom() {
+  const size = Math.max(14, Math.min(26, TLW * 26 / 1004));
+  lctx.font = `600 ${size}px 'Work Sans', sans-serif`;
+  const x0 = 4 + lctx.measureText('Release').width / 2, x1 = TLW - 4 - lctx.measureText('Plate').width / 2;
+  return {size, x0, x1, end: endTime()};
+}
 function drawTimeline() {
   sizeTimeline();
-  const ctx = lctx, W = TLW, y = 44, narrow = TLW < 700, k = tlScale(), X = s => TLX + s * k, s = Math.max(0, Math.min(S.s, endTime()));
-  ctx.setTransform(tl.width / TLW, 0, 0, tl.width / TLW, 0, 0); ctx.clearRect(0, 0, W, 92);
-  ctx.lineCap = 'round'; ctx.strokeStyle = TRACK; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(X(0), y); ctx.lineTo(X(endTime()), y); ctx.stroke();
-  ctx.strokeStyle = CYAN; ctx.beginPath(); ctx.moveTo(X(0), y); ctx.lineTo(X(s), y); ctx.stroke();
-  ctx.strokeStyle = AXIS; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(X(0), y + 12); ctx.lineTo(X(WIN), y + 12); ctx.stroke();
-  // Labels sit in two rows, above and below the track. The marks' and the clock's are fixed; the two legends
-  // take their full text, then a shorter one, then a second spot, and are left out only when none fits (a fast
-  // pitch's Last look comes early enough to run into the ring legend).
-  const top = [], bottom = [];
-  const add = (row, text, x, yy, c, size, align, weight = 400) => {
-    ctx.font = `${weight} ${size}px 'Work Sans', sans-serif`;
-    const w = ctx.measureText(text).width, a = align === 'left' ? x : align === 'right' ? x - w : x - w / 2;
-    row.push({text, x, yy, c, size, align, weight, a, b: a + w});
-  };
-  const fits = (row, l) => l.a >= 0 && l.b <= W && row.every(o => l.b + 10 <= o.a || o.b + 10 <= l.a);
-  const fallback = (row, tries) => {
-    for (const t of tries) { const n = row.length; add(row, ...t); if (fits(row.slice(0, n), row[n])) return; row.pop(); }
-  };
-  const mark = (t, text, c, up) => { ctx.strokeStyle = c; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(X(t), y - 17); ctx.lineTo(X(t), y - 11); ctx.stroke(); if (text) add(up ? top : bottom, text, X(t), up ? y - 22 : y + 28, c, 12, 'center', 500); };
+  const ctx = lctx, W = TLW, yl = TL_Y, {size, x0, x1, end} = tlGeom(), X = v => x0 + v / end * (x1 - x0);
+  const at = Math.max(0, Math.min(S.s, end)), near = v => Math.abs(S.s - v) < 0.003;
+  ctx.setTransform(tl.width / TLW, 0, 0, tl.width / TLW, 0, 0); ctx.clearRect(0, 0, W, 76);
+  ctx.lineCap = 'round'; ctx.lineWidth = 6; ctx.strokeStyle = TRACK; ctx.beginPath(); ctx.moveTo(x0, yl); ctx.lineTo(x1, yl); ctx.stroke();
+  ctx.strokeStyle = CYAN; ctx.beginPath(); ctx.moveTo(x0, yl); ctx.lineTo(X(at), yl); ctx.stroke();
+  const tick = (v, c) => { ctx.lineWidth = 2; ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(X(v), yl - 22); ctx.lineTo(X(v), yl - 14); ctx.stroke(); };
+  const names = [[0, 'Release', near(0)], [end, 'Plate', S.s >= end]];
   if (S.mode === 'single') {
-    const T = S.cur;
-    ctx.fillStyle = 'rgba(240,138,138,0.12)'; ctx.fillRect(X(T.flight - LAST), y - 14, X(T.flight) - X(T.flight - LAST), 28);
-    mark(T.flight - LAST, narrow ? 'Last look' : 'Last look (−230 ms)', AXIS, true); mark(T.flight - COMMIT, narrow ? 'Swing' : 'Swing must start (−150 ms)', AXIS, false); mark(T.flight, 'Plate', AXIS, false);
+    const swing = end - COMMIT, on = near(swing), x = X(swing);
+    for (const text of ['Swing Must Start', 'Swing']) {
+      ctx.font = `600 ${size}px 'Work Sans', sans-serif`;
+      const w = ctx.measureText(text).width, l = x - w / 2, r = x + w / 2;
+      const rel = ctx.measureText('Release').width, pl = ctx.measureText('Plate').width;
+      if (l >= x0 + rel / 2 + 10 && r <= x1 - pl / 2 - 10) { names.push([swing, text, on]); break; }
+    }
+    if (!names.some(nm => nm[0] === swing)) tick(swing, on ? CYAN : AXIS);
   } else {
-    means.forEach(T => { mark(T.flight - COMMIT, '', COLORS[T.type]); ctx.fillStyle = COLORS[T.type]; ctx.beginPath(); ctx.arc(X(T.flight), y - 14, 4.5, 0, 7); ctx.fill(); });
-    if (!narrow) add(bottom, "Ticks: each pitch's swing-start point (plate − 150 ms) · Dots: plate", X(endTime()), y + 28, AXIS, 12, 'right');
+    means.forEach(T => { tick(T.flight - COMMIT, COLORS[T.type]); ctx.fillStyle = COLORS[T.type]; ctx.beginPath(); ctx.arc(X(T.flight), yl - 18, 4.5, 0, 7); ctx.fill(); });
   }
-  if (!narrow) fallback(bottom, [['First 50 ms: release-angle read', X(0), y + 28, AXIS, 12, 'left'], ['First 50 ms', X(0), y + 28, AXIS, 12, 'left']]);
-  if (!(S.game && !S.game.done) && S.perceived && s > LAT) {
-    // open: punch the track out of the middle, then an opaque outline. The punch needs an opaque fill; the
-    // band's 12% fill left in fillStyle would only take 12% of the track away.
-    ctx.save(); ctx.globalCompositeOperation = 'destination-out'; ctx.fillStyle = '#000';
-    ctx.beginPath(); ctx.arc(X(s - LAT), y, 8, 0, 7); ctx.fill(); ctx.restore();
-    ring(ctx, X(s - LAT), y, 8, CYAN, null, 2.5);
+  for (const [v, text, on] of names) {
+    tick(v, on ? CYAN : AXIS);
+    label(ctx, text, X(v), yl - 32, on ? CYAN : AXIS, size, 'center', 600);
   }
-  ctx.fillStyle = CYAN; ctx.beginPath(); ctx.arc(X(s), y, 10, 0, 7); ctx.fill();
-  add(top, S.s < 0 ? (S.game && !S.game.done ? 'Windup' : `Release in ${(-S.s * 1000).toFixed(0)} ms`) : `${(s * 1000).toFixed(0)} ms${narrow ? '' : ' after release'}`, W - TLX, 16, TEXT, 14, 'right', 600);
-  if (S.perceived && s > LAT && !narrow) {
-    const right = top[top.length - 1].a - 16;                     // just left of the clock
-    fallback(top, [['ring = what has been processed (80 ms behind)', TLX, 16, CYAN, 12, 'left'],
-      ['ring = what has been processed (80 ms behind)', right, 16, CYAN, 12, 'right'],
-      ['ring = processed (80 ms behind)', TLX, 16, CYAN, 12, 'left'],
-      ['ring = processed (80 ms behind)', right, 16, CYAN, 12, 'right']]);
-  }
-  for (const l of [...top, ...bottom]) label(ctx, l.text, l.x, l.yy, l.c, l.size, l.align, l.weight);
+  ctx.fillStyle = CYAN; ctx.beginPath(); ctx.arc(X(at), yl, 11, 0, 7); ctx.fill();
 }
 function scrub(ev) {
-  const r = tl.getBoundingClientRect(), x = (ev.clientX - r.left) * TLW / r.width;
-  S.s = Math.max(0, Math.min(endTime(), (x - TLX) / tlScale())); S.playing = false; S.hold = 0; S.final = null; syncButtons();
+  const r = tl.getBoundingClientRect(), x = (ev.clientX - r.left) * TLW / r.width, {x0, x1, end} = tlGeom();
+  S.s = Math.max(0, Math.min(end, (x - x0) / (x1 - x0) * end)); S.playing = false; S.hold = 0; S.final = null; syncButtons();
 }
 tl.addEventListener('mousedown', ev => { if (S.game && !S.game.done) return; scrub(ev); const mv = e => scrub(e), up = () => { removeEventListener('mousemove', mv); removeEventListener('mouseup', up); }; addEventListener('mousemove', mv); addEventListener('mouseup', up); });
 
