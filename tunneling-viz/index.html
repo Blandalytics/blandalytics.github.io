@@ -82,7 +82,7 @@ kbd { background: var(--track); border-radius: 4px; padding: 1px 6px; font: 500 
     <div class="plpd-filter-field" id="typeGroup"><label class="plpd-filter-field__label" for="ptype">Pitch</label><div class="inline"><select id="ptype" class="plpd-filter-dropdown"></select><button id="next" class="plpd-btn" type="button">Next pitch</button></div></div>
     <div class="plpd-filter-field"><span class="plpd-filter-field__label">Render</span><div class="plpd-chips" role="group" aria-label="Render" id="perc"><button class="plpd-chip" type="button" data-v="1">Hitter's perception</button><button class="plpd-chip" type="button" data-v="0">Camera truth</button></div></div>
     <div class="plpd-filter-field"><span class="plpd-filter-field__label">Speed</span><div class="plpd-chips" role="group" aria-label="Speed" id="slow"><button class="plpd-chip" type="button" data-v="1">Real time</button><button class="plpd-chip" type="button" data-v="5">5× slow</button><button class="plpd-chip" type="button" data-v="20">20× slow</button></div></div>
-    <div class="plpd-filter-field"><span class="plpd-filter-field__label">Visual noise</span><div class="plpd-chips" role="group" aria-label="Visual noise" id="weber"><button class="plpd-chip" type="button" data-v="0.1" title="Best match to where bats miss (location)">10% · location</button><button class="plpd-chip" type="button" data-v="0.2" title="Best match to when bats arrive (timing)">20% · timing</button></div></div>
+    <div class="plpd-filter-field"><span class="plpd-filter-field__label">Visual noise</span><div class="plpd-chips" role="group" aria-label="Visual noise" id="weber"><button class="plpd-chip" type="button" data-v="0.125" title="Best match to where bats miss (location), and closer on timing than 10%">12.5% · location</button><button class="plpd-chip" type="button" data-v="0.2" title="Best match to when bats arrive (timing)">20% · timing</button></div></div>
     <div class="plpd-filter-field"><span class="plpd-filter-field__label">Playback</span><div class="inline"><button id="play" class="plpd-btn" type="button">Pause</button><button id="windows" class="plpd-chip" type="button">Strike windows</button><button id="windup" class="plpd-chip" type="button">Windup</button><button id="game" class="plpd-btn plpd-btn--primary" type="button">Take an at-bat</button><button id="share" class="plpd-btn" type="button" title="Copy a link to this pitcher and pitch">Copy link</button><button id="shareImg" class="plpd-btn" type="button" title="This pitch as square PNGs and a GIF for X and Bluesky">Share image ▾</button></div></div>
   </section>
   <p class="plpd-status" id="status" aria-live="polite">Loading pitchers…</p>
@@ -132,11 +132,11 @@ kbd { background: var(--track); border-radius: 4px; padding: 1px 6px; font: 500 
     <div class="plpd-pane note"><h3 class="plpd-mini__title">The Hitter Knows the Arsenal</h3>
       His reference is the pitcher's known pitches, not what he has seen today. Here that memory is the pitcher's most recent ≈500 pitches to this batter side. Each memory is kept if it would have looked like the current pitch at the same instant after release.</div>
     <div class="plpd-pane note"><h3 class="plpd-mini__title">Looking Alike Has a Tolerance</h3>
-      Three cues, each blurred by a Weber fraction: where the image sits (0.1° plus the fraction of the angle travelled), how it moves over the last 50 ms (fraction of image speed), and how fast it grows (fraction of growth rate). <a href="https://perceptionaction.com/pitchtunnels/">Gray</a> puts batters' real tolerance for direction in depth far higher, at 50–80%. <b>Choosing the noise level:</b> compared with 869,398 tracked swings (Savant miss direction and swing timing, 2023–26), <b>20%</b> is the timing-focused setting: it best matches whether hitters are early or late. <b>10%</b> (the default) is the location-focused setting: it best matches where the bat misses, over or under and inside or outside. The two are close on location; 0% and 5% match swings clearly worse.</div>
+      Three cues, each blurred by a Weber fraction: where the image sits (0.1° plus the fraction of the angle travelled), how it moves over the last 50 ms (fraction of image speed), and how fast it grows (fraction of growth rate). A fourth cue, the spin axis, is read off the blurred seam pattern to about ±40° and does not scale with the slider: at game spin rates the seams show the axis but not the spin rate or which way the ball turns, so a four-seamer's backspin and a curveball's topspin on the same tilt look alike. Speed gets no cue of its own, since image growth already carries it. <a href="https://perceptionaction.com/pitchtunnels/">Gray</a> puts batters' real tolerance for direction in depth far higher, at 50–80%. <b>Choosing the noise level:</b> compared with 869,398 tracked swings (Savant miss direction and swing timing, 2023–26), <b>20%</b> is the timing-focused setting: it best matches whether hitters are early or late. <b>12.5%</b> (the default) is the location-focused setting: with the spin-axis cue it ties 10% for the best match to where the bat misses, over or under and inside or outside, and it matches timing better than 10%. The two are close on location; 0% and 5% match swings clearly worse.</div>
     <div class="plpd-pane note"><h3 class="plpd-mini__title">Projection = What Matching Pitches Did Next</h3>
       Each surviving memory's remaining flight is grafted onto the ball's last processed position. The spread of those endings is the cloud on the zone; the share inside the zone is the strike chance; their mean arrival time is when the hitter expects the ball.</div>
     <div class="plpd-pane note"><h3 class="plpd-mini__title">Not Modeled</h3>
-      Eye height is fixed at 4.75 ft, the head is level and still, and the eye sits 3 ft off the plate's center line (Sutton-Brown's box position). Spin, seams and count are ignored. The delivery is a generic motion fitted to the release point and arm angle, the same for every pitch type, so it gives timing but no tells. The noise levels were compared with swings, not fitted to them.</div>
+      Eye height is fixed at 4.75 ft, the head is level and still, and the eye sits 3 ft off the plate's center line (Sutton-Brown's box position). Spin rate and count are ignored, and seams count only through the spin axis they show; seam orientation and gyro spin (a slider's "dot") are not in the data. The delivery is a generic motion fitted to the release point and arm angle, the same for every pitch type, so it gives timing but no tells. The noise levels were compared with swings, not fitted to them.</div>
   </div>
     </details>
   </section>
@@ -161,6 +161,9 @@ const TEXT = '#f0f1f5', AXIS = '#cbd7fd', SUB = '#a4aaca', CYAN = '#55e8ff', TRA
 const DEG = 180 / Math.PI, YF = 17 / 24, PF = 17 / 12, BALL_R = 2.9 / 24, PLATE_HALF = 17 / 24;
 // Checkpoints, in seconds
 const LAT = 0.080, LAST = 0.230, COMMIT = 0.150, WIN = 0.050;
+// Spin axis read off the blurred seam pattern: sd in deg (spin-perception research, about +-40). The pattern
+// shows the axis but not which way the ball turns, so axes are folded to [0, 180).
+const AXIS_SD = 40;
 
 // ---------- physics: port of pitch_trajectory.py ----------
 function prep(p) {
@@ -199,7 +202,7 @@ function look(P, tau, F) {      // the cues at tau: position, image motion and g
 }
 
 // ---------- state ----------
-const S = {stand: 'R', mode: 'single', perceived: true, slow: 5, W: 0.10, playing: true, windows: true, windup: true,
+const S = {stand: 'R', mode: 'single', perceived: true, slow: 5, W: 0.125, playing: true, windows: true, windup: true,
   s: 0, hold: 0, filter: 'any', cur: null, game: null, tally: {n: 0, ok: 0}};
 let side, F, pool, means, zoneBox, lastFrame = 0;
 // the zone on screen: this batter's own in one-pitch mode, the side's average for the whole arsenal
@@ -211,7 +214,7 @@ function setup(pitchId) {
   side = p.sides[S.stand];
   F = gazeFrame(S.stand, side.gaze);
   pool = side.pitches.map((row, i) => Object.assign(prep(row), {type: side.types[side.ptype[i]], k: side.ptype[i],
-    szt: row[9], szb: row[10], mph: row[11], desc: p.descs[side.desc[i]], id: side.ids[i]}));
+    szt: row[9], szb: row[10], mph: row[11], axis: row[12] >= 0 ? row[12] % 180 : null, desc: p.descs[side.desc[i]], id: side.ids[i]}));
   for (const q of pool) q.strike = inZone(q.px, q.pz, q.szb, q.szt);
   means = side.types.map((t, k) => Object.assign(prep(side.means[t].p), {type: t, k, mph: side.means[t].mph}));
   zoneBox = side.sz;
@@ -245,6 +248,9 @@ const endTime = () => Math.max(...shown().map(q => q.flight));
 // ---------- the hitter's read ----------
 // Every remembered pitch is weighted by how alike it would have looked tau seconds after release, each cue
 // within its perceptual tolerance; a memory's remaining flight is then grafted onto the ball's position at tau.
+// The cues are where the ball is, how its image moves, how fast it grows (the speed read) and the seam
+// pattern's spin axis. Speed has no cue of its own: image growth already carries it, and a second speed
+// term would count it twice. Spin rate is left out: the blurred seams look alike across game spin rates.
 function belief(T, tau) {
   const n = pool.length, w = new Float64Array(n);
   let sum = 0;
@@ -258,7 +264,8 @@ function belief(T, tau) {
     for (let i = 0; i < n; i++) {
       if (pool[i] === T) continue;
       const l = look(pool[i], tau, F);
-      const q = ((l.h - L.h) ** 2 + (l.v - L.v) ** 2) / (sP * sP) + ((l.mh - L.mh) ** 2 + (l.mv - L.mv) ** 2) / (sM * sM) + (l.g - L.g) ** 2 / (sG * sG);
+      let q = ((l.h - L.h) ** 2 + (l.v - L.v) ** 2) / (sP * sP) + ((l.mh - L.mh) ** 2 + (l.mv - L.mv) ** 2) / (sM * sM) + (l.g - L.g) ** 2 / (sG * sG);
+      if (T.axis != null && pool[i].axis != null) q += foldDiff(pool[i].axis, T.axis) ** 2 / (AXIS_SD * AXIS_SD);
       w[i] = Math.exp(-q * fill / 2); sum += w[i];
     }
   }
@@ -276,6 +283,7 @@ function belief(T, tau) {
   }
   return {tau, w, land, probs, ps, cx, cz, expFlight: tau + rem, base, wmax};
 }
+function foldDiff(a, b) { return ((a - b + 90) % 180 + 180) % 180 - 90; }   // folded axis difference, deg in [-90, 90)
 const readTime = (T, s) => Math.max(0, Math.min(s - LAT, T.flight - LAST));   // what the brain has processed by s
 
 // ---------- drawing helpers ----------
