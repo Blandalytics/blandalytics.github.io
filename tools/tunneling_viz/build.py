@@ -8,10 +8,13 @@ each batter side, from the bucket's pitch data (data/, see tools/data/README.md)
 Keys (bucket blandalytics-live, https://data.blandalytics.com/):
     tunneling-viz/<built>/p/<id>.json   one pitcher; a new build folder each build, never overwritten
     tunneling-viz/index.json            uploaded last: {built, season, source, prefix, default,
-                                        league_arm_angle, pitchers: [[id, "Last, First", throws,
+                                        league_arm_angle, league_height, pitchers: [[id, "Last, First", throws,
                                         pitches, sides]]}; sides is "L", "R" or "LR"
 
-A pitcher file: {id, name, throws, season, arm_angle, descs, sides: {L|R: <side>}}. A side is the
+A pitcher file: {id, name, throws, season, arm_angle, arm_types, height, descs, sides: {L|R: <side>}}.
+arm_angle is Savant's (shoulder to ball at release, catcher's view) averaged over his pitches, arm_types
+the same per pitch type, height his listed height in feet (Stats API); the page's figure is built from
+them. A side is the
 pitcher against that batter hand, regular season only:
     types    pitch types thrown MIN_SIDE+ times to this side, most used first (CS and SV count as CU)
     means    per type: p = the average pitch (the nine PARAMS) aimed at the type's most common
@@ -60,7 +63,7 @@ POOL = 500        # pitches kept per batter side: the hitter's memory of the ars
 MIN_SIDE = 25     # pitches of a type to one side for the type to count
 QUAL = 1000       # pitches for the default pitcher
 QUAL_TYPES, QUAL_TYPE_N = 4, 100   # and this many pitch types thrown this many times
-FORMAT = 3        # bump when what this script writes changes
+FORMAT = 4        # bump when what this script writes changes
 PLATE_MID_Y = 17 / 24
 PARAMS = ["release_pos_x", "release_pos_z", "vx0", "vy0", "vz0", "ax", "ay", "az", "release_extension"]
 ROW = PARAMS + ["sz_top", "sz_bot", "release_speed"]
@@ -196,20 +199,45 @@ def side_doc(s: pd.DataFrame, descs: list[str]) -> dict | None:
     }
 
 
-def arm_angles(d: pd.DataFrame) -> dict[int, float]:
-    """Mean arm angle per pitcher: the pitcher cards' per-pitch-type angles (regular season), weighted by
-    how often he threw each type."""
+def arm_angles(d: pd.DataFrame) -> tuple[dict[int, float], dict[int, dict[str, float]]]:
+    """Arm angles from the pitcher cards' per-pitch-type angles (regular season): per pitcher the mean
+    weighted by how often he threw each type, and per pitch type on the site's types (CS and SV folded
+    into CU, weighted the same way)."""
     try:
         by_type = json.loads(get(f"{BASE}cards/arms/{SEASON}.json?v={int(time.time())}")).get("R", {})
     except Exception as e:  # the page falls back to the league figure
         print("arm angles unavailable:", e)
-        return {}
+        return {}, {}
     counts = d.groupby(["pitcher", "raw_type"]).size()
-    out = {}
+    out, types = {}, {}
     for pid, angles in by_type.items():
         w = {t: int(counts.get((int(pid), t), 0)) for t in angles}
-        if sum(w.values()):
-            out[int(pid)] = sum(angles[t] * w[t] for t in angles) / sum(w.values())
+        if not sum(w.values()):
+            continue
+        out[int(pid)] = sum(angles[t] * w[t] for t in angles) / sum(w.values())
+        folded: dict[str, list[float]] = {}
+        for t, a in angles.items():
+            if w[t]:
+                f = folded.setdefault(FOLD.get(t, t), [0.0, 0.0])
+                f[0] += a * w[t]
+                f[1] += w[t]
+        types[int(pid)] = {t: round(v[0] / v[1], 1) for t, v in folded.items()}
+    return out, types
+
+
+def heights(ids: list[int]) -> dict[int, float]:
+    """Listed height in feet per pitcher, from the Stats API ("6' 3\"" -> 6.25)."""
+    out = {}
+    try:
+        for i in range(0, len(ids), 150):
+            people = json.loads(get("https://statsapi.mlb.com/api/v1/people?personIds="
+                                    + ",".join(map(str, ids[i:i + 150]))))["people"]
+            for p in people:
+                ft, _, inch = p.get("height", "").replace('"', "").partition("'")
+                if ft.strip().isdigit() and inch.strip().isdigit():
+                    out[int(p["id"])] = round(int(ft) + int(inch) / 12, 3)
+    except Exception as e:  # the page falls back to the league figure
+        print("heights unavailable:", e)
     return out
 
 
@@ -240,7 +268,8 @@ def sort_name(row: list) -> tuple:
 
 
 def build(d: pd.DataFrame, built: str, source: str) -> tuple[dict, dict[str, bytes]]:
-    arms = arm_angles(d)
+    arms, arm_types = arm_angles(d)
+    tall = heights(sorted(int(i) for i in d["pitcher"].unique()))
     files, rows = {}, []
     for pid, p in d.groupby("pitcher", sort=False):
         descs: list[str] = []
@@ -254,7 +283,8 @@ def build(d: pd.DataFrame, built: str, source: str) -> tuple[dict, dict[str, byt
         name, throws = str(p["pitcher_name"].iloc[-1]), str(p["p_throws"].iloc[-1])
         arm = arms.get(int(pid))
         doc = {"id": int(pid), "name": name, "throws": throws, "season": SEASON,
-               "arm_angle": None if arm is None else round(arm, 1), "descs": descs, "sides": sides}
+               "arm_angle": None if arm is None else round(arm, 1), "arm_types": arm_types.get(int(pid), {}),
+               "height": tall.get(int(pid)), "descs": descs, "sides": sides}
         files[f"{PREFIX}/{built}/p/{int(pid)}.json"] = json.dumps(doc, separators=(",", ":")).encode()
         rows.append([int(pid), name, throws, int(len(p)), "".join(sides)])
     rows.sort(key=sort_name)
@@ -263,6 +293,7 @@ def build(d: pd.DataFrame, built: str, source: str) -> tuple[dict, dict[str, byt
     index = {"built": built, "season": SEASON, "source": source, "prefix": f"{PREFIX}/{built}/p/",
              "default": pick_default(rows, deep),
              "league_arm_angle": round(float(np.median(list(arms.values()))), 1) if arms else 40.0,
+             "league_height": round(float(np.median(list(tall.values()))), 3) if tall else 6.25,
              "pitchers": rows}
     return index, files
 
