@@ -18,7 +18,7 @@ pitcher against that batter hand, regular season only:
              location, mph, n
     gaze     mean release point [x, y, z] in feet, the hitter's gaze target
     sz       mean [bottom, top] of the strike zone in feet
-    cols     the columns of a pitches row: PARAMS, then sz_top, sz_bot, release_speed
+    cols     the columns of a pitches row: PARAMS, then sz_top, sz_bot, release_speed, spin_axis (-1 if missing)
     pitches  the most recent POOL pitches of those types, oldest first
     ptype    each pitch's index into types
     desc     each pitch's index into descs (the file's list of results, Savant spelling)
@@ -60,13 +60,14 @@ POOL = 500        # pitches kept per batter side: the hitter's memory of the ars
 MIN_SIDE = 25     # pitches of a type to one side for the type to count
 QUAL = 1000       # pitches for the default pitcher
 QUAL_TYPES, QUAL_TYPE_N = 4, 100   # and this many pitch types thrown this many times
-FORMAT = 2        # bump when what this script writes changes
+FORMAT = 3        # bump when what this script writes changes
 PLATE_MID_Y = 17 / 24
 PARAMS = ["release_pos_x", "release_pos_z", "vx0", "vy0", "vz0", "ax", "ay", "az", "release_extension"]
 ROW = PARAMS + ["sz_top", "sz_bot", "release_speed"]
-DIGITS = [2, 2, 3, 3, 3, 3, 3, 3, 2, 2, 2, 1]
+DIGITS = [2, 2, 3, 3, 3, 3, 3, 3, 2, 2, 2, 1, 0]
+AXIS = "spin_axis"   # appended to each pitches row, -1 when Statcast has none; the page reads it as the seam-pattern cue
 COLUMNS = ["game_pk", "game_date", "game_type", "at_bat_index", "pitch_number", "pitcher", "pitcher_name",
-           "p_throws", "stand", "pitch_type", "description", "release_pos_y"] + ROW
+           "p_throws", "stand", "pitch_type", "description", "release_pos_y", AXIS] + ROW
 DESC = {"Ball": "ball", "Ball In Dirt": "blocked_ball", "Called Strike": "called_strike", "Foul": "foul",
         "Foul Tip": "foul_tip", "Foul Bunt": "foul_bunt", "Missed Bunt": "missed_bunt",
         "Swinging Strike": "swinging_strike", "Swinging Strike (Blocked)": "swinging_strike_blocked",
@@ -186,8 +187,9 @@ def side_doc(s: pd.DataFrame, descs: list[str]) -> dict | None:
         "gaze": [round(float(s["release_pos_x"].mean()), 3), round(float(60.5 - s["release_extension"].mean()), 3),
                  round(float(s["release_pos_z"].mean()), 3)],
         "sz": [round(float(s["sz_bot"].mean()), 3), round(float(s["sz_top"].mean()), 3)],
-        "cols": ROW,
-        "pitches": [[round(float(v), n) for v, n in zip(r, DIGITS)] for r in pool[ROW].to_numpy()],
+        "cols": ROW + [AXIS],
+        "pitches": [[round(float(v), n) for v, n in zip(r, DIGITS)]
+                    for r in pool[ROW].assign(**{AXIS: pool[AXIS].fillna(-1)}).to_numpy()],
         "ptype": [types.index(t) for t in pool["pitch_type"]],
         "desc": [descs.index(v) for v in pool["desc"]],
         "ids": pool["id"].tolist(),
