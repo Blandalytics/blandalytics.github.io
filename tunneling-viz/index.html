@@ -82,7 +82,6 @@ kbd { background: var(--track); border-radius: 4px; padding: 1px 6px; font: 500 
     <div class="plpd-filter-field" id="typeGroup"><label class="plpd-filter-field__label" for="ptype">Pitch</label><div class="inline"><select id="ptype" class="plpd-filter-dropdown"></select><button id="next" class="plpd-btn" type="button">Next pitch</button></div></div>
     <div class="plpd-filter-field"><span class="plpd-filter-field__label">Render</span><div class="plpd-chips" role="group" aria-label="Render" id="perc"><button class="plpd-chip" type="button" data-v="1">Hitter's perception</button><button class="plpd-chip" type="button" data-v="0">Camera truth</button></div></div>
     <div class="plpd-filter-field"><span class="plpd-filter-field__label">Speed</span><div class="plpd-chips" role="group" aria-label="Speed" id="slow"><button class="plpd-chip" type="button" data-v="1">Real time</button><button class="plpd-chip" type="button" data-v="5">5× slow</button><button class="plpd-chip" type="button" data-v="20">20× slow</button></div></div>
-    <div class="plpd-filter-field"><span class="plpd-filter-field__label">Visual noise</span><div class="plpd-chips" role="group" aria-label="Visual noise" id="weber"><button class="plpd-chip" type="button" data-v="0.125" title="Best match to where bats miss (location), and closer on timing than 10%">12.5% · location</button><button class="plpd-chip" type="button" data-v="0.2" title="Best match to when bats arrive (timing)">20% · timing</button></div></div>
     <div class="plpd-filter-field"><span class="plpd-filter-field__label">Playback</span><div class="inline"><button id="play" class="plpd-btn" type="button">Pause</button><button id="windows" class="plpd-chip" type="button">Strike windows</button><button id="windup" class="plpd-chip" type="button">Windup</button><button id="game" class="plpd-btn plpd-btn--primary" type="button">Take an at-bat</button><button id="share" class="plpd-btn" type="button" title="Copy a link to this pitcher and pitch">Copy link</button><button id="shareImg" class="plpd-btn" type="button" title="This pitch as square PNGs and a GIF for X and Bluesky">Share image ▾</button></div></div>
   </section>
   <p class="plpd-status" id="status" aria-live="polite">Loading pitchers…</p>
@@ -132,7 +131,7 @@ kbd { background: var(--track); border-radius: 4px; padding: 1px 6px; font: 500 
     <div class="plpd-pane note"><h3 class="plpd-mini__title">The Hitter Knows the Arsenal</h3>
       His reference is the pitcher's known pitches, not what he has seen today. Here that memory is the pitcher's most recent ≈500 pitches to this batter side. Each memory is kept if it would have looked like the current pitch at the same instant after release.</div>
     <div class="plpd-pane note"><h3 class="plpd-mini__title">Looking Alike Has a Tolerance</h3>
-      Three cues, each blurred by a Weber fraction: where the image sits (0.1° plus the fraction of the angle travelled), how it moves over the last 50 ms (fraction of image speed), and how fast it grows (fraction of growth rate). A fourth cue, the spin axis, is read off the blurred seam pattern to about ±40° and does not scale with the slider: at game spin rates the seams show the axis but not the spin rate or which way the ball turns, so a four-seamer's backspin and a curveball's topspin on the same tilt look alike. Speed gets no cue of its own, since image growth already carries it. <a href="https://perceptionaction.com/pitchtunnels/">Gray</a> puts batters' real tolerance for direction in depth far higher, at 50–80%. <b>Choosing the noise level:</b> compared with 869,398 tracked swings (Savant miss direction and swing timing, 2023–26), <b>20%</b> is the timing-focused setting: it best matches whether hitters are early or late. <b>12.5%</b> (the default) is the location-focused setting: with the spin-axis cue it ties 10% for the best match to where the bat misses, over or under and inside or outside, and it matches timing better than 10%. The two are close on location; 0% and 5% match swings clearly worse.</div>
+      Three cues, each blurred by a Weber fraction: where the image sits (0.125° plus 12.5% of the angle travelled), how it moves over the last 50 ms (12.5% of image speed), and how fast it grows, the speed read (20% of growth rate). A fourth cue, the spin axis, is read off the blurred seam pattern to about ±40°: at game spin rates the seams show the axis but not the spin rate or which way the ball turns, so a four-seamer's backspin and a curveball's topspin on the same tilt look alike. Speed gets no cue of its own, since image growth already carries it. <a href="https://perceptionaction.com/pitchtunnels/">Gray</a> puts batters' real tolerance for direction in depth far higher, at 50–80%. <b>Why these levels:</b> compared with 869,398 tracked swings (Savant miss direction and swing timing, 2023–26), the two kinds of blur fit different things. Blur on position and motion sets where the bat misses (over or under, inside or outside), which fits best at 10–12.5%. Blur on growth sets whether hitters are early or late, which fits best at 20% or more. Together, 12.5% and 20% are the best overall match; less blur (0–5%) matches swings clearly worse.</div>
     <div class="plpd-pane note"><h3 class="plpd-mini__title">Projection = What Matching Pitches Did Next</h3>
       Each surviving memory's remaining flight is grafted onto the ball's last processed position. The spread of those endings is the cloud on the zone; the share inside the zone is the strike chance; their mean arrival time is when the hitter expects the ball.</div>
     <div class="plpd-pane note"><h3 class="plpd-mini__title">Not Modeled</h3>
@@ -164,6 +163,10 @@ const LAT = 0.080, LAST = 0.230, COMMIT = 0.150, WIN = 0.050;
 // Spin axis read off the blurred seam pattern: sd in deg (spin-perception research, about +-40). The pattern
 // shows the axis but not which way the ball turns, so axes are folded to [0, 180).
 const AXIS_SD = 40;
+// Perceptual noise, as Weber fractions: 12.5% on where the image is and how it moves, 20% on how fast it grows
+// (the speed read). Against 869,398 Savant swings, motion noise fits where bats miss best at 10-12.5% and growth
+// noise fits swing timing best at 20%+; this pair has the best combined fit.
+const MOTION_W = 0.125, SPEED_W = 0.20;
 
 // ---------- physics: port of pitch_trajectory.py ----------
 function prep(p) {
@@ -202,7 +205,7 @@ function look(P, tau, F) {      // the cues at tau: position, image motion and g
 }
 
 // ---------- state ----------
-const S = {stand: 'R', mode: 'single', perceived: true, slow: 5, W: 0.125, playing: true, windows: true, windup: true,
+const S = {stand: 'R', mode: 'single', perceived: true, slow: 5, playing: true, windows: true, windup: true,
   s: 0, hold: 0, filter: 'any', cur: null, game: null, tally: {n: 0, ok: 0}};
 let side, F, pool, means, zoneBox, lastFrame = 0;
 // the zone on screen: this batter's own in one-pitch mode, the side's average for the whole arsenal
@@ -260,7 +263,7 @@ function belief(T, tau) {
     // noisier, so the read moves off the usage prior gradually instead of in one frame. The ramp eases in
     // and out (smoothstep) because a few remembered pitches differ so much that a linear ramp drops them at once.
     const L = look(T, tau, F), u = Math.min(1, tau / WIN), fill = u * u * (3 - 2 * u);
-    const sP = Math.hypot(0.1 * S.W / 0.10, S.W * L.trav), sM = Math.max(S.W * Math.hypot(L.mh, L.mv), 0.3), sG = Math.max(S.W * Math.abs(L.g), 0.02);
+    const sP = Math.hypot(0.1 * MOTION_W / 0.10, MOTION_W * L.trav), sM = Math.max(MOTION_W * Math.hypot(L.mh, L.mv), 0.3), sG = Math.max(SPEED_W * Math.abs(L.g), 0.02);
     for (let i = 0; i < n; i++) {
       if (pool[i] === T) continue;
       const l = look(pool[i], tau, F);
@@ -485,7 +488,7 @@ function drawBatter(beliefs) {
     if (truth) { if (s < T.flight) blob(ctx, x, y, r, 0.6, gaming ? WHITE : rgb(COLORS[T.type] || TEXT)); return; }
     const c = beliefColor(B, side.types.length);
     if (s > LAT && s - LAT < T.flight - LAST + 0.02) { const q = bxy(view(F, pos(T, B.tau))); ring(ctx, q[0], q[1], Math.max(view(F, pos(T, B.tau))[2] * PPD / 2, 2), css(c, 0.55), [2, 2], 1); }
-    if (s <= T.flight - LAST) blob(ctx, x, y, r, 0.1 * S.W / 0.10 * PPD, c);
+    if (s <= T.flight - LAST) blob(ctx, x, y, r, 0.1 * MOTION_W / 0.10 * PPD, c);
     else if (s <= T.flight - COMMIT) ring(ctx, x, y, r, css(c, 0.8), [3, 3], 1.5);
   });
   if (gaming) {
@@ -932,7 +935,7 @@ function endGame() { if (S.game) { S.slow = S.game.prevSlow; S.game = null; docu
 for (const ev of ['click', 'change']) document.querySelector('.controls').addEventListener(ev, e => { if (!PIT) e.stopPropagation(); }, true);
 function syncButtons() {
   const on = (id, v) => document.querySelectorAll(`#${id} button`).forEach(b => b.setAttribute('aria-pressed', b.dataset.v === String(v)));
-  on('stand', S.stand); document.querySelectorAll('#stand button').forEach(b => { b.disabled = !PIT.sides[b.dataset.v]; }); on('mode', S.mode); on('perc', S.perceived ? 1 : 0); on('slow', S.slow); on('weber', S.W);
+  on('stand', S.stand); document.querySelectorAll('#stand button').forEach(b => { b.disabled = !PIT.sides[b.dataset.v]; }); on('mode', S.mode); on('perc', S.perceived ? 1 : 0); on('slow', S.slow);
   document.getElementById('play').textContent = S.playing ? 'Pause' : 'Play';
   document.getElementById('windows').setAttribute('aria-pressed', S.windows);
   document.getElementById('windup').setAttribute('aria-pressed', S.windup);
@@ -945,7 +948,6 @@ seg('stand', v => { if (!PIT.sides[v]) return; endGame(); S.stand = v; setup(); 
 seg('mode', v => { endGame(); S.mode = v; S.s = start(); S.hold = 0; S.final = null; S.playing = true; syncURL(); });
 seg('perc', v => { S.perceived = v === '1'; });
 seg('slow', v => { S.slow = +v; });
-seg('weber', v => { S.W = +v; S.final = null; });
 // ---- the Pitcher box: xMiss's name entry. Typing ranks full-name starts, then last-name starts, then anything
 // containing it or an MLBAM id starting with it; arrows and Enter pick, Escape
 // closes, and leaving it empty puts the pitcher on stage back. Rows run alphabetically by last name, within each
