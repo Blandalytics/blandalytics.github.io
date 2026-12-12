@@ -136,7 +136,7 @@ kbd { background: var(--track); border-radius: 4px; padding: 1px 6px; font: 500 
     <div class="plpd-pane note"><h3 class="plpd-mini__title">Projection = What Matching Pitches Did Next</h3>
       Each surviving memory's remaining flight is grafted onto the ball's last processed position. The spread of those endings is the cloud on the zone; the share inside the zone is the strike chance; their mean arrival time is when the hitter expects the ball.</div>
     <div class="plpd-pane note"><h3 class="plpd-mini__title">Not Modeled</h3>
-      Eye height is fixed at 4.75 ft, the head is level and still, and the eye sits 3 ft off the plate's center line (Sutton-Brown's box position). Spin rate and count are ignored, and seams count only through the spin axis they show; seam orientation and gyro spin (a slider's "dot") are not in the data. The delivery is a generic motion fitted to the release point and arm angle, the same for every pitch type, so it gives timing but no tells. The noise levels were compared with swings, not fitted to them.</div>
+      Eye height is fixed at 4.75 ft, the head is level and still, and the eye sits 3 ft off the plate's center line (Sutton-Brown's box position). Spin rate and count are ignored, and seams count only through the spin axis they show; seam orientation and gyro spin (a slider's "dot") are not in the data. The figure is sized from the pitcher's listed height and released from his arm angle (per pitch type) and release point; the rest of the delivery is Shane Baz's timing, scaled and mirrored, so it gives timing but no tells. The noise levels were compared with swings, not fitted to them.</div>
   </div>
     </details>
   </section>
@@ -322,78 +322,137 @@ function label(ctx, s, x, y, c = SUB, size = 12, align = 'left', weight = 400) {
 }
 
 // ---------- pitcher figure ----------
-// A jointed body with fixed segment lengths (about 6 ft 1 in standing). The release pose is solved from the
-// data: the hand is at the release point and the shoulder sits one arm's length back down the Statcast arm
-// angle (0 = sidearm, 90 = over the top; the league median when a pitcher has none). The rest of the
-// delivery is generic keyframes around that pose, so the motion primes the release and clutters the view.
+// A jointed body sized from the pitcher's listed height (Drillis & Contini's segment fractions). The release
+// pose is built from his data: the ball is at the release point, and the throwing shoulder sits back from it
+// along his Savant arm angle (shoulder to ball in the catcher's view; 0 = sidearm, 90 = over the top), 0.372
+// of his height away in that view, the mean across 2026 pitchers (Savant's tracked shoulders, sd 0.016). The
+// trunk around that arm follows ball-release biomechanics: shoulder abducted 95 deg, arm 12 deg ahead of the
+// shoulder line, elbow bent 20 deg, trunk leaning 40 deg toward the plate. The rest of the delivery is
+// keyframes timed to Shane Baz's (6 ft 3 in, the league-mean arm angle; mirrored for lefties), scaled to the
+// pitcher's height, so the motion primes the release and clutters the view.
 const vadd = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]], vsub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
   vmul = (a, k) => [a[0] * k, a[1] * k, a[2] * k], vlen = a => Math.hypot(a[0], a[1], a[2]), vnorm = a => vmul(a, 1 / (vlen(a) || 1)),
   vdot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const ground = y => y >= 60 ? 0.83 : Math.max(0, 0.83 - (60 - y) / 12);      // mound: 10 in at the rubber, 1 in per ft down
-const BODY = {thigh: 1.5, shin: 1.62, trunk: 1.75, shoulders: 1.35, hips: 0.9, upper: 1.05, fore: 1.3, foreG: 1.15};
-const HANDS_APART = -0.62;                      // the ball stays hidden in the glove until the hands separate
-const LEAD = 1.5;                               // seconds of delivery shown before release
-const POSE_KEYS = ['P', 'C', 'a', 'b', 'fL', 'fB', 'kB', 'hT', 'hG', 'eG'];
-
-function deliveryKeys(G, armDeg) {
-  const hs = Math.sign(G[0]) || -1, th = armDeg / DEG, ph = Math.max(0, Math.min(40, armDeg * 0.5)) / DEG, half = BODY.shoulders / 2;
+const BAZ = {height: 6.25, arm: 37.4};          // Shane Baz: the template, and the figure for a pitcher without data
+const TEMPLATE_H = 6.08;                        // the height the keyframe offsets below were written for
+// Segment lengths as fractions of height (Drillis & Contini 1966). shin is knee to ankle, ankle the ankle's
+// height off the ground, fore the forearm plus wrist to the ball's center, foreG to the glove's center, hips the
+// hip joints plus the thighs' width.
+const SEG = {thigh: 0.245, shin: 0.246, ankle: 0.039, trunk: 0.288, shoulders: 0.259, hips: 0.15, upper: 0.186, fore: 0.211,
+  foreG: 0.19, neck: 0.13, head: 0.06};
+const bodyFor = H => Object.assign({H, k: H / TEMPLATE_H}, ...Object.keys(SEG).map(j => ({[j]: SEG[j] * H})));
+let BODY = bodyFor(BAZ.height);
+// Baz's delivery from the broadcast video (59.6 fps, frames relative to release): leg lift starts -1.46 s, knee
+// peaks -0.76 s, hands break -0.42 s, front foot lands -0.13 s.
+const LIFT = -1.46, KNEE_UP = -0.76, HANDS_APART = -0.42, PLANT = -0.13;
+const LEAD = 1.75;                              // seconds of delivery shown before release
+const POSE_KEYS = ['P', 'C', 'a', 'b', 'fL', 'fB', 'kB', 'hT', 'hG', 'eG', 'eT'];
+// Ball release in the trunk frame (a = toward the throwing side, t = up the spine, f = out of the chest):
+// abduction ABD from straight down, horizontal adduction HADD toward the chest, elbow bent ELB with the forearm
+// up the spine (external rotation near 90 at release). ARM.c is the shoulder-to-ball direction in that frame,
+// ARM.e the upper arm, ARM.reach shoulder to ball as a fraction of height.
+const REL = {abd: 95, hadd: 12, elb: 20, lean: 40, xz: 0.372, stride: 0.80};   // stride: rubber to front ankle, of height
+const ARM = (() => {
+  const r = d => d / DEG, cr = (p, q) => [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]];
+  const e1 = vadd(vmul([Math.sin(r(REL.abd)), -Math.cos(r(REL.abd)), 0], Math.cos(r(REL.hadd))), [0, 0, Math.sin(r(REL.hadd))]);
+  const n = vnorm(vsub([0, 1, 0], vmul(e1, e1[1]))), e2 = vadd(vmul(e1, Math.cos(r(REL.elb))), vmul(n, Math.sin(r(REL.elb))));
+  const v = vadd(vmul(e1, SEG.upper), vmul(e2, SEG.fore));
+  return {c: vnorm(v), e: e1, reach: vlen(v), cross: cr};
+})();
+// The trunk frame that puts ARM.c along u (worked for a lefty, +x to the throwing side): of the frames that do,
+// the one leaning REL.lean toward the plate with the chest closest to square.
+function trunkFrame(u) {
+  const cr = ARM.cross, c = ARM.c;
+  const k = vnorm(cr(c, [0, 1, 0])), B0 = [c, k, cr(c, k)];
+  const w = vnorm(cr(u, [0, 0, 1])), w2 = cr(u, w);
+  const frame = ph => { const W = [u, vadd(vmul(w, Math.cos(ph)), vmul(w2, Math.sin(ph))), vadd(vmul(w, -Math.sin(ph)), vmul(w2, Math.cos(ph)))];
+    return [0, 1, 2].map(j => vadd(vadd(vmul(W[0], B0[0][j]), vmul(W[1], B0[1][j])), vmul(W[2], B0[2][j]))); };
+  const cost = ph => { const [a, t, f] = frame(ph);
+    return Math.abs(Math.acos(Math.max(-1, Math.min(1, t[2]))) * DEG - REL.lean) + (f[1] < 0 && t[2] > 0 ? 0 : 999) + 0.01 * Math.abs(Math.atan2(f[0], -f[1]) * DEG); };
+  let best = 0;
+  for (let d = 0; d < 360; d += 1) if (cost(d / DEG) < cost(best)) best = d / DEG;
+  for (let d = -1; d <= 1; d += 0.05) if (cost(best + d / DEG) < cost(best)) best += d / DEG;
+  return frame(best);
+}
+const keyCache = new Map();
+function deliveryKeys(G, armDeg, H) {
+  const id = `${G.join()}|${armDeg}|${H}`; if (keyCache.has(id)) return keyCache.get(id);
+  if (keyCache.size > 400) keyCache.clear();
+  const keys = buildKeys(G, armDeg, bodyFor(H)); keyCache.set(id, keys); return keys;
+}
+function buildKeys(G, armDeg, B) {
+  const hs = Math.sign(G[0]) || -1, th = armDeg / DEG, half = B.shoulders / 2, s = B.k;
   const X = v => [hs * v[0], v[1], v[2]];       // offsets written with + toward the throwing side
-  const at = (x, y, h) => [x, y, ground(y) + h];
-  // release: throwing shoulder from the hand and arm angle, shoulders tilted with it, trunk flexed toward the plate.
-  // The shoulder sits 1.5 ft behind the hand, so the ball is out in front of the head as in a real release.
-  const sR = vsub(G, X([1.7 * Math.cos(th), -1.5, 1.7 * Math.sin(th)]));
-  const aR = vnorm(X([Math.cos(ph), -0.1, Math.sin(ph)])), cR = vsub(sR, vmul(aR, half));
-  const pR = vadd(cR, vmul(vnorm(X([Math.sin(ph) * 0.75, 1.0, -1.3])), BODY.trunk));
-  const x0 = pR[0] + hs * 0.15, gr = 0.83, fPlant = at(pR[0] - hs * 0.25, pR[1] - 1.2, 0.12), fRub = at(x0, 60.3, 0.12);
+  const K = v => X(vmul(v, s));                 // a template offset, scaled to this body
+  // a shoulder or hip line glove side -> throwing side, A deg from parallel to the plate: -90 = the glove side
+  // pointing at the plate, below -90 coiled past it, + = opened past parallel. Baz's shoulders (broadcast video):
+  // coiled 25-60 deg past side-on through the arm swing, still side-on at foot plant, parallel within ~0.05 s of
+  // release, then on to 36, 51 and 84 deg past parallel 0.15, 0.25 and 0.35 s after it. The hips lead them.
+  const yawV = (A, z = 0) => X([Math.cos(A / DEG), -Math.sin(A / DEG), z]);
+  const Y = y => 60.5 - s * (60.5 - y);         // a template distance from the rubber, scaled
+  const at = (x, y, h) => [x, y, ground(y) + h * s];
+  // release: the ball at G, the shoulder REL.xz * H from it in the catcher's view along the arm angle, and far
+  // enough behind it (toward the rubber) that the arm's reach fits. The trunk frame then places the chest and hips.
+  const R = ARM.reach * B.H, dxz = REL.xz * B.H, dy = Math.sqrt(Math.max(0, R * R - dxz * dxz));
+  const uL = [dxz * Math.cos(th) / R, -dy / R, dxz * Math.sin(th) / R], [aL, tL, fL0] = trunkFrame(uL);
+  const u = X(uL), aR = X(aL), tR = X(tL), fR = X(fL0);
+  const sR = vsub(G, vmul(u, R)), cR = vsub(sR, vmul(aR, half)), pR = vsub(cR, vmul(tR, B.trunk));
+  const eRel = vadd(vadd(vmul(aR, ARM.e[0]), vmul(tR, ARM.e[1])), vmul(fR, ARM.e[2]));   // upper arm at release
+  const x0 = pR[0] + hs * 0.15 * s, gr = 0.83, yPlant = 60.5 - REL.stride * B.H,
+    fPlant = [pR[0] - hs * 0.25 * s, yPlant, ground(yPlant) + B.ankle],   // front ankle: REL.stride * H from the rubber
+    fRub = at(x0, 60.3, 0.12);
   const kUp = X([0.5, -1, 0.3]), kDown = X([0.2, -0.5, -1]), kTuck = X([0.1, -1, -0.2]);   // back knee: forward, under, driving through
   // glove elbow: hanging below the arm early; once the glove tucks to the chest it points down and out to the glove side
-  const eHang = X([0.3, -0.4, -1]), eTuck = X([-0.6, 0.5, -1]);
-  const mk = (t, P, spine, a, b, fL, fB, kB, hands, eG = eHang) => {
-    const C = vadd(P, vmul(vnorm(spine), BODY.trunk)); a = vnorm(a);
+  const eHang = X([0.3, -0.4, -1]), eTuck = X([-0.6, 0.5, -1]), eT0 = X([0.8, 0.6, -0.7]);   // eT0: throwing elbow, out and back
+  const mk = (t, P, spine, a, b, fL, fB, kB, hands, eG = eHang, eT = eT0) => {
+    const C = vadd(P, vmul(vnorm(spine), B.trunk)); a = vnorm(a);
     const h = hands(C, vadd(C, vmul(a, half)), vsub(C, vmul(a, half)), P);
-    return {t, P, C, a, b: vnorm(b), fL, fB, kB, hT: h[0], hG: h[1], eG};
+    return {t, P, C, a, b: vnorm(b), fL, fB, kB, hT: h[0], hG: h[1], eG, eT};
   };
-  const set = C => [vadd(C, X([0.75, -0.1, -0.5])), vadd(C, X([0.75, -0.3, -0.55]))];
-  const pSet = [x0, 60.0, gr + 3.04], pMer = vadd(pR, [0, 0.3, 0.05]);
+  const set = C => [vadd(C, K([0.75, -0.1, -0.5])), vadd(C, K([0.75, -0.3, -0.55]))];
+  const pSet = [x0, Y(60.0), gr + 3.04 * s], pMer = vadd(pR, vmul([0, 0.3, 0.05], s));
   const keys = [
-    mk(-LEAD, pSet, [0, 0, 1], [0, 1, 0], [0, 1, 0], at(x0, 59.4, 0.12), fRub, kUp, set),
-    mk(-1.25, pSet, [0, 0, 1], [0, 1, 0], [0, 1, 0], at(x0, 59.4, 0.12), fRub, kUp, set),
-    mk(-0.92, [x0, 60.05, gr + 3.06], X([0.03, 0.06, 1]), X([-0.25, 1, 0]), [0, 1, 0], [x0 + hs * 0.55, 59.75, gr + 1.8], fRub, kUp,
-      C => [vadd(C, X([0.7, -0.1, -0.35])), vadd(C, X([0.7, -0.3, -0.4]))]),
-    mk(-0.5, at(x0 - hs * 0.05, 58.6, 2.75), [0, 0.25, 1], X([-0.1, 1, 0]), [0, 1, 0], at(x0, 56.9, 0.7), fRub, kUp,
-      C => [vadd(C, X([0.35, 1.2, -1.45])), vadd(C, X([0.3, -1.5, -0.35]))]),
-    mk(-0.17, vadd(pR, X([0.1, 0.95, 0.15])), X([0.1, 0.35, 1]), X([0.45, 1, 0.05]), X([0.7, 1, 0]), fPlant, at(x0, 60.1, 0.2), kUp,
-      (C, sT, sG) => [vadd(sT, X([0.35, 0.55, 1.35])), vadd(sG, X([0.1, -1.1, -0.5]))]),
-    mk(-0.05, pMer, vsub(vadd(cR, X([-0.1, 0.45, 0.15])), pMer), X([Math.cos(ph), 0.45, Math.sin(ph) * 0.6]), X([1, 0.2, 0]), fPlant,
-      at(pR[0] + hs * 0.3, pR[1] + 2.8, 0.25), kDown, (C, sT, sG) => [vadd(sT, X([0.75, 0.85, 0.75])), vadd(sG, X([0.1, -0.6, -0.6]))], eTuck),
-    {t: 0, P: pR, C: cR, a: aR, b: vnorm(X([1, -0.1, 0])), fL: fPlant, fB: at(pR[0] + hs * 0.5, pR[1] + 2.5, 0.45), kB: kDown, hT: G,
-      hG: vadd(vsub(cR, vmul(aR, half)), X([0.05, -0.45, -0.55])), eG: eTuck},
-    mk(0.13, vadd(pR, X([-0.15, -0.55, 0.08])), X([-0.3, -0.75, 1]), X([0.75, -0.65, -0.15]), X([0.9, -0.4, 0]), fPlant,
-      at(pR[0] + hs * 0.5, pR[1] + 2.0, 1.2), kDown, (C, sT, sG) => [vadd(fPlant, X([-0.35, -0.5, 1.7])), vadd(sG, X([-0.05, -0.3, -0.65]))], eTuck),
-    mk(0.3, vadd(pR, X([-0.2, -0.7, 0.2])), X([-0.2, -0.6, 1]), X([0.85, -0.5, -0.1]), X([0.95, -0.3, 0]), fPlant,
-      at(pR[0] + hs * 0.6, pR[1] + 0.8, 0.75), kTuck, (C, sT, sG) => [vadd(fPlant, X([-0.25, -0.35, 1.9])), vadd(sG, X([0.05, -0.5, -0.75]))], eTuck),
-    mk(0.45, vadd(pR, X([-0.05, -0.75, 0.3])), X([-0.08, -0.45, 1]), X([0.97, -0.25, -0.03]), X([1, -0.15, 0]), fPlant,
-      at(pR[0] + hs * 0.8, pR[1] - 0.15, 0.12), kUp, (C, sT, sG) => [vadd(sT, X([-0.15, -0.65, -1.2])), vadd(sG, X([0.15, -0.75, -0.95]))]),
-    mk(0.7, vadd(pR, X([0, -0.75, 0.4])), X([0, -0.35, 1]), X([1, -0.15, 0]), X([1, -0.1, 0]), fPlant,
-      at(pR[0] + hs * 0.8, pR[1] - 0.15, 0.12), kUp, (C, sT, sG) => [vadd(sT, X([-0.1, -0.7, -1.1])), vadd(sG, X([0.15, -0.8, -1.0]))]),
+    mk(-LEAD, pSet, [0, 0, 1], [0, 1, 0], [0, 1, 0], at(x0, Y(59.4), 0.12), fRub, kUp, set),
+    mk(LIFT, pSet, [0, 0, 1], [0, 1, 0], [0, 1, 0], at(x0, Y(59.4), 0.12), fRub, kUp, set),
+    mk(KNEE_UP, [x0, Y(60.05), gr + 3.06 * s], X([0.03, 0.06, 1]), X([-0.25, 1, 0]), [0, 1, 0], [x0 + hs * 0.55 * s, Y(59.75), gr + 1.8 * s], fRub, kUp,
+      C => [vadd(C, K([0.7, -0.1, -0.35])), vadd(C, K([0.7, -0.3, -0.4]))]),
+    mk(-0.3, at(x0 - hs * 0.05 * s, Y(58.6), 2.75), [0, 0.25, 1], yawV(-125), yawV(-95), at(x0, Y(56.9), 0.7), fRub, kUp,
+      (C, sT) => [vadd(sT, K([0.25, 1.05, -1.6])), vadd(C, K([0.3, -1.5, -0.35]))]),
+    mk(PLANT, vadd(pR, K([0.1, 0.95, 0.15])), X([0.1, 0.35, 1]), yawV(-95, 0.05), yawV(-55), fPlant, at(x0, Y(60.1), 0.2), kUp,
+      (C, sT, sG) => [vadd(sT, K([0.35, 1.7, 0.15])), vadd(sG, K([0.1, -1.1, -0.5]))]),
+    mk(-0.03, pMer, vsub(vadd(cR, K([-0.1, 0.45, 0.15])), pMer), vadd(aR, [0, 0.45, -0.4 * aR[2]]), X([1, 0.2, 0]), fPlant,
+      vadd(at(pR[0], pR[1], 0.25), K([0.3, 2.8, 0])), kDown, (C, sT, sG) => [vadd(sT, K([0.75, 0.85, 0.75])), vadd(sG, K([0.1, -0.6, -0.6]))], eTuck),
+    {t: 0, P: pR, C: cR, a: aR, b: vnorm(X([1, -0.1, 0])), fL: fPlant, fB: vadd(at(pR[0], pR[1] + 2.5 * s, 0.45), K([0.5, 0, 0])), kB: kDown, hT: G,
+      hG: vadd(vsub(cR, vmul(aR, half)), K([0.05, -0.45, -0.55])), eG: eTuck, eT: eRel},
+    mk(0.13, vadd(pR, K([-0.15, -0.55, 0.08])), X([-0.3, -0.75, 1]), yawV(40, -0.15), yawV(35), fPlant,
+      vadd(at(pR[0], pR[1] + 2.0 * s, 1.2), K([0.5, 0, 0])), kDown, (C, sT, sG) => [vadd(C, K([-0.55, -0.7, -1.75])), vadd(sG, K([-0.05, -0.3, -0.65]))], eTuck),
+    mk(0.3, vadd(pR, K([-0.2, -0.7, 0.2])), X([-0.2, -0.6, 1]), yawV(58, -0.1), yawV(50), fPlant,
+      vadd(at(pR[0], pR[1] + 0.8 * s, 0.75), K([0.6, 0, 0])), kTuck, (C, sT, sG) => [vadd(C, K([-0.85, -0.5, -1.7])), vadd(sG, K([0.05, -0.5, -0.75]))], eTuck),
+    mk(0.45, vadd(pR, K([-0.05, -0.75, 0.3])), X([-0.08, -0.45, 1]), yawV(80, -0.03), yawV(62), fPlant,
+      vadd(at(pR[0], pR[1] - 0.15 * s, 0.12), K([0.8, 0, 0])), kUp, (C, sT, sG) => [vadd(sT, K([-0.15, -0.65, -1.2])), vadd(sG, K([0.15, -0.75, -0.95]))]),
+    mk(0.7, vadd(pR, K([0, -0.75, 0.4])), X([0, -0.35, 1]), yawV(88), yawV(68), fPlant,
+      vadd(at(pR[0], pR[1] - 0.15 * s, 0.12), K([0.8, 0, 0])), kUp, (C, sT, sG) => [vadd(sT, K([-0.1, -0.7, -1.1])), vadd(sG, K([0.15, -0.8, -1.0]))]),
   ];
-  // follow-through: the hand keeps going toward the plate with the arm long, then sweeps down and across. A spline
-  // straight from release to the finish cuts in by the shoulder and folds the elbow, so the arc is pinned at
-  // nearly full reach from the throwing shoulder.
-  const arc = [[0.04, [1.0, -2.05, 0.35]], [0.08, [-0.1, -1.6, -1.6]]].map(([t, rel]) => {
-    const q = poseAt(keys, t); q.t = t; q.hT = vadd(vadd(q.C, vmul(q.a, half)), X(rel)); return q;
+  // The throwing hand's path, pinned relative to the throwing shoulder where a spline between the keys would cut
+  // through the body (the finish's hand targets sit off the chest, which leans out past the front foot). Arm swing (Baz's video): after the hands break the arm swings down past the hip and out
+  // long toward second base, so from the plate the torso hides the hand; only after the front foot lands does
+  // the elbow come up and the hand rise behind the head. Follow-through: the hand keeps going toward the plate
+  // with the arm long, then sweeps down and across.
+  const path = [[-0.2, [0.3, 1.9, -0.6]], [-0.08, [0.45, 1.0, 1.05], X([1, 0, -0.3])],
+    [0.04, [1.0, -2.05, 0.35]], [0.08, [-0.1, -1.6, -1.6]]].map(([t, rel, pole]) => {
+    const q = poseAt(keys, t, B); q.t = t; q.hT = vadd(vadd(q.C, vmul(q.a, half)), K(rel)); if (pole) q.eT = pole; return q;
   });
-  const i = keys.findIndex(k => k.t > 0);
-  keys.splice(i, 0, ...arc);
+  for (const q of path) keys.splice(keys.findIndex(k => k.t > q.t), 0, q);
   return keys;
 }
-function poseAt(keys, t) {                     // Catmull-Rom through the keyframes, so each pose is hit exactly
+function poseAt(keys, t, B = BODY) {                     // Catmull-Rom through the keyframes, so each pose is hit exactly
   const n = keys.length; t = Math.max(keys[0].t, Math.min(keys[n - 1].t, t));
   let i = 0; while (i < n - 2 && t > keys[i + 1].t) i++;
   const k0 = keys[Math.max(0, i - 1)], k1 = keys[i], k2 = keys[i + 1], k3 = keys[Math.min(n - 1, i + 2)], u = (t - k1.t) / (k2.t - k1.t), q = {};
   for (const f of POSE_KEYS) q[f] = [0, 1, 2].map(j => { const a = k0[f][j], b = k1[f][j], c = k2[f][j], d = k3[f][j];
     return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u); });
-  q.C = vadd(q.P, vmul(vnorm(vsub(q.C, q.P)), BODY.trunk)); q.a = vnorm(q.a); q.b = vnorm(q.b);
+  q.C = vadd(q.P, vmul(vnorm(vsub(q.C, q.P)), B.trunk)); q.a = vnorm(q.a); q.b = vnorm(q.b);
   return q;
 }
 function ik(root, target, l1, l2, pole) {      // two-segment limb: the joint, and the end (pulled in if out of reach)
@@ -405,28 +464,28 @@ function ik(root, target, l1, l2, pole) {      // two-segment limb: the joint, a
 function skeleton(q, hs) {
   const X = v => [hs * v[0], v[1], v[2]], half = BODY.shoulders / 2;
   const sT = vadd(q.C, vmul(q.a, half)), sG = vsub(q.C, vmul(q.a, half)), hL = vsub(q.P, vmul(q.b, BODY.hips / 2)), hB = vadd(q.P, vmul(q.b, BODY.hips / 2));
-  const [eT, hT] = ik(sT, q.hT, BODY.upper, BODY.fore, X([0.8, 0.6, -0.7])), [eG, hG] = ik(sG, q.hG, BODY.upper, BODY.foreG, q.eG);
+  const [eT, hT] = ik(sT, q.hT, BODY.upper, BODY.fore, q.eT), [eG, hG] = ik(sG, q.hG, BODY.upper, BODY.foreG, q.eG);
   const [kL, fL] = ik(hL, q.fL, BODY.thigh, BODY.shin, X([0.3, -1, 0.6])), [kB, fB] = ik(hB, q.fB, BODY.thigh, BODY.shin, q.kB);
-  const head = vadd(q.C, vmul(vnorm(vadd(vnorm(vsub(q.C, q.P)), [0, 0, 0.35])), 0.8));
+  const head = vadd(q.C, vmul(vnorm(vadd(vnorm(vsub(q.C, q.P)), [0, 0, 0.35])), BODY.neck));
   return {sT, sG, hL, hB, eT, hT, eG, hG, kL, fL, kB, fB, head, C: q.C, P: q.P};
 }
 const UNI = '#5d6590', UNI2 = '#525a84', TRIM = '#3d4268', SKIN = '#8f869c', GLOVE = '#4b3f48';
 function drawPitcher(ctx, proj, k) {            // proj(p) -> [x, y, px per ft]; parts are painted far to near
-  const parts = [], P = {}; for (const j in k) if (j !== 'ball') P[j] = proj(k[j]);
-  const limb = (a, b, w, col) => parts.push({z: (P[a][2] + P[b][2]) / 2, f: () => { ctx.strokeStyle = col; ctx.lineWidth = w * (P[a][2] + P[b][2]) / 2;
+  const parts = [], P = {}, sc = BODY.k; for (const j in k) if (j !== 'ball') P[j] = proj(k[j]);
+  const limb = (a, b, w, col) => parts.push({z: (P[a][2] + P[b][2]) / 2, f: () => { ctx.strokeStyle = col; ctx.lineWidth = w * sc * (P[a][2] + P[b][2]) / 2;
     ctx.beginPath(); ctx.moveTo(P[a][0], P[a][1]); ctx.lineTo(P[b][0], P[b][1]); ctx.stroke(); }});
-  const disc = (a, r, col, z = 0) => parts.push({z: P[a][2] + z, f: () => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(P[a][0], P[a][1], r * P[a][2], 0, 7); ctx.fill(); }});
+  const disc = (a, r, col, z = 0) => parts.push({z: P[a][2] + z, f: () => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(P[a][0], P[a][1], r * sc * P[a][2], 0, 7); ctx.fill(); }});
   for (const s of ['L', 'B']) {
     const col = s === 'L' ? UNI : UNI2; limb('h' + s, 'k' + s, 0.52, col); limb('k' + s, 'f' + s, 0.38, col);
-    const toe = proj(vadd(k['f' + s], [0, -0.55, -0.05])), f = P['f' + s];
-    parts.push({z: f[2], f: () => { ctx.strokeStyle = TRIM; ctx.lineWidth = 0.3 * f[2]; ctx.beginPath(); ctx.moveTo(f[0], f[1]); ctx.lineTo(toe[0], toe[1]); ctx.stroke(); }});
+    const toe = proj(vadd(k['f' + s], vmul([0, -0.55, -0.05], sc))), f = P['f' + s];
+    parts.push({z: f[2], f: () => { ctx.strokeStyle = TRIM; ctx.lineWidth = 0.3 * sc * f[2]; ctx.beginPath(); ctx.moveTo(f[0], f[1]); ctx.lineTo(toe[0], toe[1]); ctx.stroke(); }});
   }
-  parts.push({z: (P.sT[2] + P.sG[2] + P.hL[2] + P.hB[2]) / 4, f: () => { ctx.fillStyle = ctx.strokeStyle = UNI; ctx.lineWidth = 0.45 * P.C[2]; ctx.beginPath();
+  parts.push({z: (P.sT[2] + P.sG[2] + P.hL[2] + P.hB[2]) / 4, f: () => { ctx.fillStyle = ctx.strokeStyle = UNI; ctx.lineWidth = 0.45 * sc * P.C[2]; ctx.beginPath();
     for (const j of ['sG', 'sT', 'hB', 'hL']) ctx.lineTo(P[j][0], P[j][1]); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = TRIM; ctx.lineWidth = 0.14 * P.P[2]; ctx.beginPath(); ctx.moveTo(P.hL[0], P.hL[1]); ctx.lineTo(P.hB[0], P.hB[1]); ctx.stroke(); }});
+    ctx.strokeStyle = TRIM; ctx.lineWidth = 0.14 * sc * P.P[2]; ctx.beginPath(); ctx.moveTo(P.hL[0], P.hL[1]); ctx.lineTo(P.hB[0], P.hB[1]); ctx.stroke(); }});
   limb('C', 'head', 0.3, SKIN);
-  parts.push({z: P.head[2], f: () => { const [x, y, s] = P.head; ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(x, y, 0.36 * s, 0, 7); ctx.fill();
-    ctx.fillStyle = TRIM; ctx.beginPath(); ctx.arc(x, y - 0.06 * s, 0.37 * s, Math.PI, 2 * Math.PI); ctx.fill(); }});
+  parts.push({z: P.head[2], f: () => { const [x, y, s] = P.head; ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(x, y, 0.36 * sc * s, 0, 7); ctx.fill();
+    ctx.fillStyle = TRIM; ctx.beginPath(); ctx.arc(x, y - 0.06 * sc * s, 0.37 * sc * s, Math.PI, 2 * Math.PI); ctx.fill(); }});
   limb('sT', 'eT', 0.34, UNI); limb('eT', 'hT', 0.26, SKIN); disc('hT', 0.17, SKIN);
   limb('sG', 'eG', 0.34, UNI); limb('eG', 'hG', 0.26, SKIN); disc('hG', 0.34, GLOVE, 1e-6);
   if (k.ball && k.ball.a > 0.01) { const b = proj(k.ball.p);       // sorted with the body, so the trunk and arm can cover it
@@ -437,8 +496,10 @@ function drawPitcher(ctx, proj, k) {            // proj(p) -> [x, y, px per ft];
 }
 let FIG = null;                                 // this frame's skeleton, shared by both views
 function updateFigure() {
-  const G = S.mode === 'single' ? pos(S.cur, 0) : side.gaze, arm = PIT.arm_angle ?? INDEX.league_arm_angle ?? 40;
-  FIG = skeleton(poseAt(deliveryKeys(G, arm), S.s), Math.sign(G[0]) || -1);
+  const G = S.mode === 'single' ? pos(S.cur, 0) : side.gaze, H = PIT.height || BAZ.height;
+  const arm = (S.mode === 'single' ? PIT.arm_types?.[S.cur.type] : null) ?? PIT.arm_angle ?? BAZ.arm;
+  if (BODY.H !== H) BODY = bodyFor(H);
+  FIG = skeleton(poseAt(deliveryKeys(G, arm, H), S.s), Math.sign(G[0]) || -1);
   FIG.ball = windupBall(FIG, S.s);
 }
 // The ball in the hand before release. Both views look from the plate (-y). After the hands break the palm faces
@@ -493,7 +554,7 @@ function drawBatter(beliefs) {
     else if (s <= T.flight - COMMIT) ring(ctx, x, y, r, css(c, 0.8), [3, 3], 1.5);
   });
   if (gaming) {
-    label(ctx, S.s < -1.2 ? 'Pitcher is set…' : 'SPACE or click to swing', W / 2, 28, CYAN, 16, 'center', 600);
+    label(ctx, S.s < LIFT ? 'Pitcher is set…' : 'SPACE or click to swing', W / 2, 28, CYAN, 16, 'center', 600);
   } else if (S.perceived && S.mode === 'single' && S.s >= 0) {
     const T = S.cur, msg = s <= T.flight - LAST ? '' : s <= T.flight - COMMIT ? 'After Last Look: Seen, but too late to process' : s < T.flight ? 'Swing Committed' : '';
     if (msg) label(ctx, msg, W / 2, 28, AXIS, 14, 'center', 500);
