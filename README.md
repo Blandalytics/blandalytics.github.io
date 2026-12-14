@@ -1272,7 +1272,12 @@ way:
   the roster, not a fixed order.
 - **Default projections from the bucket.** `https://data.blandalytics.com/projections/hitters_auction_ev.csv`
   and `pitchers_auction_ev.csv`, not the app's Google Sheet, with `position_eligibility.csv` beside
-  them; `?data=<base>` reads all three from elsewhere.
+  them; `?data=<base>` reads all three from elsewhere. The page and draft mode fetch each file at
+  the version `projections/manifest.json` gives (`<name>?v=<hash>`, `auction-calculator/manifest.js`),
+  so a new upload shows on the next load instead of after the edge's ~2 h TTL. Whoever uploads
+  these files (or the risk files or `pl_lists.json`) runs `python tools/auction_calculator/manifest.py`
+  afterwards; it hashes what the bucket now serves and uploads the manifest. A file the manifest
+  doesn't list, or a base without one, is read at its bare URL.
 - **FanGraphs exports.** An uploaded file can be a FanGraphs projections export as it downloads
   (Steamer, ZiPS, ATC, THE BAT, Depth Charts, OOPSY; its CSV, or its JSON API's names). Where the
   file lacks the page's own name for a column, `SO` reads as K, `HLD` as HD, `PlayerName` as Name,

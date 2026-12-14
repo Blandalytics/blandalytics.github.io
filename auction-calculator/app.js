@@ -4,6 +4,7 @@
 
 import * as C from "./calc.js?v=24";
 import * as R from "./risk.js?v=3";
+import { fetchFile } from "./manifest.js?v=1";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -73,9 +74,9 @@ function status(msg, kind = "") {
 // ---- projections -----------------------------------------------------------------
 
 async function loadDefaults() {
-  // revalidated every load (a 304 when unchanged), so a new upload shows on the next one
+  // at the manifest's version (manifest.js), so a new upload shows on the next load
   const get = async (file, what) => {
-    const r = await fetch(DATA + file, { cache: "no-cache" });
+    const r = await fetchFile(DATA, file, "no-cache");
     if (!r.ok) throw new Error(`${what}: HTTP ${r.status}`);
     return C.readProjections(await r.text());
   };
@@ -100,7 +101,7 @@ async function loadRisk() {
   risk.state = "loading";
   try {
     const [h, p] = await Promise.all(["h", "p"].map(async (k) => {
-      const r = await fetch(RISK_DATA + RISK_FILES[k], { cache: "default" });
+      const r = await fetchFile(RISK_DATA, RISK_FILES[k], "default");
       if (!r.ok) throw new Error(`${RISK_FILES[k]}: HTTP ${r.status}`);
       const file = R.parseRiskFile(await r.arrayBuffer());
       if (file.side !== k || file.head.basis !== RISK_BASIS) throw new Error(`${RISK_FILES[k]} is for ${file.side}, basis ${file.head.basis}`);
@@ -121,7 +122,7 @@ async function loadPL() {
   if (pl.state !== "idle") return;
   pl.state = "loading";
   try {
-    const r = await fetch(DATA + PL_FILE, { cache: "no-cache" });
+    const r = await fetchFile(DATA, PL_FILE, "no-cache");
     if (!r.ok) throw new Error(`${PL_FILE}: HTTP ${r.status}`);
     pl.lists = await r.json();
     pl.state = "ready";
