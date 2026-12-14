@@ -106,6 +106,8 @@ input[type=text],input[type=number],input[type=search],select{font-size:1rem; li
 ::placeholder{color:var(--faint); opacity:1}
 /* a setting at 0 adds nothing: text-tertiary lifted a step to 4.9:1 on the input's fill (app.js markZeros) */
 input[type=number].zero{color:#9A9091}
+/* a threshold another setting leaves idle (SP and RP by role) */
+input[type=number]:disabled{background:var(--surface); color:var(--muted); border-style:dashed; cursor:default}
 select{appearance:none; -webkit-appearance:none; cursor:pointer; padding-right:30px;
   background:var(--raise) url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'><path d='M1 1l4 4 4-4' fill='none' stroke='%23C9C2C3' stroke-width='1.5'/></svg>") no-repeat right 12px center}
 input[type=file]{font-size:.9375rem; color:var(--muted); width:100%}
@@ -223,9 +225,9 @@ button:not(.tip,.link,.settoggle):active:not(:disabled){transform:scale(.96)}
       <button type="button" id="settoggle" class="settoggle" aria-label="Settings" aria-expanded="true" aria-controls="setbody" data-tip="Hide the settings"><span class="lbl">Settings</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div id="setbody">
       <h3>Team settings</h3>
-      <label class="block"><span class="lab"><b>League format</b><button type="button" class="tip" data-tip="Each site's default teams and lineup slots; change any of them for Custom">i</button></span><select id="preset">
+      <label class="block"><span class="lab"><b>League format</b><button type="button" class="tip" data-tip="Each site's default teams and lineup slots; change any of them for Custom. Ottoneu also sets its 18 reserves, $400 budget, $1 min bid, daily lineups, hitter eligibility and SP and RP by role, and scores FanGraphs Points (for its 4x4, 5x5 and SABR Points leagues, change the scoring below). Its innings and games caps aren't modeled">i</button></span><select id="preset">
         <option value="yahoo">Yahoo</option><option value="espn">ESPN</option><option value="cbs">CBS</option>
-        <option value="fantrax">Fantrax</option><option value="nfbc">NFBC</option><option value="custom">Custom</option></select></label>
+        <option value="fantrax">Fantrax</option><option value="nfbc">NFBC</option><option value="ottoneu">Ottoneu</option><option value="custom">Custom</option></select></label>
       <fieldset id="slots_ui"><legend>Hitter slots <span id="slot_total" class="hint"></span></legend>
         <div class="slots">
           <label><b>C</b><input id="slot_C" type="number" min="0" max="5" step="1" value="1" required></label>
@@ -253,6 +255,7 @@ button:not(.tip,.link,.settoggle):active:not(:disabled){transform:scale(.96)}
           <label data-tip="A pitcher's starts to qualify at SP (Yahoo: 3)"><b>SP GS</b><input id="elig_sp" type="number" min="1" max="40" step="1" value="3"></label>
           <label data-tip="A pitcher's relief appearances to qualify at RP (Yahoo: 5)"><b>RP G</b><input id="elig_rp" type="number" min="1" max="100" step="1" value="5"></label>
         </div>
+        <label class="check"><input id="elig_role" type="checkbox"><span>SP and RP by role</span><button type="button" class="tip" data-tip="Each pitcher at the slot of his projected role, not his eligibility: SP if half his projected games are starts, RP otherwise. For a league that counts a pitcher's stats only in the slot matching his role, as Ottoneu does: there a starter in an RP slot scores nothing on his start days">i</button></label>
       </fieldset>
       <div class="pair">
         <label><b>Bench spots</b><input id="bench" type="number" min="0" max="20" step="1" value="5" required></label>
@@ -369,6 +372,6 @@ button:not(.tip,.link,.settoggle):active:not(:disabled){transform:scale(.96)}
   </div>
 </main>
 <div id="tip" role="tooltip" hidden></div>
-<script type="module" src="app.js?v=39"></script>
+<script type="module" src="app.js?v=40"></script>
 </body>
 </html>

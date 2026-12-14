@@ -246,9 +246,16 @@ export function prepHitters(table, pool, includeFa, elig = null) {
   return t;
 }
 
-export function prepPitchers(table, pool, includeFa, elig = null) {
+// byRole: each pitcher at the slot of his projected role instead (SP if half his projected games are
+// starts, RP otherwise; his positions as they were if he has no projected games). For a site that
+// counts a pitcher's stats only in the slot matching his role, as Ottoneu does: there a starter with
+// RP eligibility scores nothing in an RP slot on his start days, so he is no reliever.
+export function prepPitchers(table, pool, includeFa, elig = null, byRole = false) {
   let t = filterLeague(table, pool, includeFa);
-  if (elig) t = withEligibility(t, elig.table, "p", elig.rules);
+  if (byRole && isNumeric(t, "GS") && isNumeric(t, "G")) {
+    const own = t.data["Y! Pos"] || new Array(t.n).fill(null);
+    addColumn(t, "Y! Pos", t.data.G.map((g, i) => (g > 0 ? (t.data.GS[i] / g >= 0.5 ? "SP" : "RP") : own[i])));
+  } else if (elig) t = withEligibility(t, elig.table, "p", elig.rules);
   const d = t.data;
   // a pitcher with no position from either (a FanGraphs export has none) is an SP if half his
   // projected games are starts, as the Pitcher List pools are split, and an RP otherwise
