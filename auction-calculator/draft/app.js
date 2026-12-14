@@ -2,10 +2,10 @@
 // console driven by the worker (worker.js -> py/web_api.py). The league and the payout come from the
 // calculator's saved settings (setup.js); the projections, the position eligibility file and the
 // risk files load as the calculator loads them (?data=<base>, ?riskdata=<base>).
-import * as C from "../calc.js?v=24";
+import * as C from "../calc.js?v=25";
 import * as R from "../risk.js?v=3";
 import { fetchFile } from "../manifest.js?v=1";
-import { STORE, buildTable, draftRisk, eligibilityFrom, riskSettingsFrom, sessionConfig, settingsFrom, unsupported } from "./setup.js?v=6";
+import { STORE, buildTable, draftRisk, eligibilityFrom, riskSettingsFrom, sessionConfig, settingsFrom, unsupported } from "./setup.js?v=7";
 
 const VERSION = "3";   // bump with every deploy: it busts the cache on the worker and the Python files
 const $ = (id) => document.getElementById(id);
@@ -69,11 +69,12 @@ function slotText(slots) {
 // where the positions come from, once the files have loaded
 function positionsText() {
   if (!data.loaded) return "";
-  if (!data.elig) return " · positions from the projections";
+  const role = ELIG.byRole ? " · SP and RP by projected role" : "";
+  if (!data.elig) return " · positions from the projections" + role;
   const season = data.elig.data.Season ? data.elig.data.Season.find(Number.isFinite) : null;
   const t = [ELIG.gs && `${ELIG.gs} GS`, ELIG.g && `${ELIG.g} G`].filter(Boolean).join(" or ");
-  const rules = [t, ELIG.sp && `SP ${ELIG.sp} GS`, ELIG.rp && `RP ${ELIG.rp} G`].filter(Boolean).join(", ");
-  return ` · positions from ${season ?? "last season's"} games${rules ? ` (${esc(rules)})` : ""}`;
+  const rules = [t, ...(ELIG.byRole ? [] : [ELIG.sp && `SP ${ELIG.sp} GS`, ELIG.rp && `RP ${ELIG.rp} G`])].filter(Boolean).join(", ");
+  return ` · positions from ${season ?? "last season's"} games${rules ? ` (${esc(rules)})` : ""}${role}`;
 }
 function leagueHtml() {
   const fmt = { roto: "roto", h2h: "head-to-head", allplay: "head-to-head all-play (played as head-to-head)" }[S.format] || S.format;
@@ -165,7 +166,7 @@ $("start").onclick = () => {
   setStatus("pricing the players (the calculator and the risk-aware $)…");
   setTimeout(() => {   // let the status paint first
     try {
-      const H = C.prepHitters(data.h, S.pool, S.includeFa, eligOf()), P = C.prepPitchers(data.p, S.pool, S.includeFa, eligOf());
+      const H = C.prepHitters(data.h, S.pool, S.includeFa, eligOf()), P = C.prepPitchers(data.p, S.pool, S.includeFa, eligOf(), ELIG.byRole);
       const rs = draftRisk(RS, ch);
       const { table, warnings } = buildTable(C, R, H, P, S, data.risk, rs);
       if (data.eligError) warnings.unshift(`The position eligibility file didn't load (${data.eligError}), so positions are the projections' own.`);

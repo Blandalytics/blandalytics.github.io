@@ -2,7 +2,7 @@
 // beside it. The model is calc.js; the default projections are two CSVs in the bucket, and the
 // positions come from a third, last season's games by position.
 
-import * as C from "./calc.js?v=24";
+import * as C from "./calc.js?v=25";
 import * as R from "./risk.js?v=3";
 import { fetchFile } from "./manifest.js?v=1";
 
@@ -33,7 +33,7 @@ const NUM_INPUTS = ["bench", "teams", "min_bid", "budget", "span", "curve", "wee
 // A blank one skips that test
 const ELIG_INPUTS = ["elig_gs", "elig_g", "elig_sp", "elig_rp"];
 // The checkboxes and selects saved with the settings
-const CHECKS = ["min_bench", "include_fa", "fill_pt", "specialists", "split_auto"];
+const CHECKS = ["min_bench", "include_fa", "fill_pt", "specialists", "split_auto", "elig_role"];
 const SELECTS = ["pool", "format", "lock", "twoway"];
 const slotsOf = (types, prefix) => Object.fromEntries(Object.keys(types).map((t) => [t, Number($(prefix + t).value)]));
 const total = (slots) => Object.values(slots).reduce((a, b) => a + b, 0);
@@ -282,12 +282,17 @@ function showFormat() {
   $("fill_share_field").hidden = !$("fill_pt").checked;
 }
 document.querySelectorAll('input[name="style"]').forEach((r) => r.addEventListener("change", () => {
+  setStyle(r.value);
+  changed();
+}));
+// The league type: its controls, and the script's split for it. The radios and a league format set it
+function setStyle(value) {
+  document.querySelector(`input[name="style"][value="${value}"]`).checked = true;
   showFormat();
   options = { h: [], p: [] };   // re-render the controls for the other style
   manualSplit = defaultSplit();  // as the script does: its split resets with the league type
   showSplit();
-  changed();
-}));
+}
 $("format").addEventListener("change", showFormat);
 $("fill_pt").addEventListener("change", showFormat);
 
@@ -316,10 +321,13 @@ function eligRules() {
   return { gs: v("elig_gs"), g: v("elig_g"), sp: v("elig_sp"), rp: v("elig_rp") };
 }
 const eligOf = () => (eligibility ? { table: eligibility, rules: eligRules() } : null);
-// The legend says whose games the positions come from
+const byRole = () => $("elig_role").checked;
+// The legend says whose games the positions come from; by role, the pitchers' thresholds are idle
 function showEligibility() {
   $("elig_hint").textContent = eligibility ? `from ${eligSeason() ?? "last season's"} games` : eligError ? "the projections' positions" : "";
+  for (const id of ["elig_sp", "elig_rp"]) $(id).disabled = byRole();
 }
+$("elig_role").addEventListener("change", showEligibility);
 
 // ---- settings ----------------------------------------------------------------------
 
@@ -454,36 +462,68 @@ $("pslots_ui").addEventListener("input", showSlotTotals);
 // Yahoo is from its help page; ESPN from its own 2026 description of its default league (C, 1B, 2B,
 // 3B, SS, 3 OF, UTIL and 7 P since 2023, which replaced CI, MI, 5 OF and 9 P); CBS and Fantrax
 // from third-party write-ups.
+// Ottoneu sets more (also), because its defaults are far from every other site's: 40-man rosters
+// (22 starters, 18 reserves), a $400 cap with $1 salaries, daily lineups, a hitter's eligibility at
+// 5 starts or 10 games at a position, and pitchers by role, since it counts a pitcher's stats only
+// in the slot that matches his role (which leaves his SP and RP eligibility idle). Its scoring is
+// FanGraphs Points, its most played format. From its rules as FanGraphs and Pitcher List quote them.
+// Its innings and games caps have no setting here.
+const FANGRAPHS_POINTS = {
+  h: [["AB", -1.0], ["H", 5.6], ["2B", 2.9], ["3B", 5.7], ["HR", 9.4], ["BB", 3.0], ["HBP", 3.0], ["SB", 1.9], ["CS", -2.8]],
+  p: [["IP", 7.4], ["K", 2.0], ["H", -2.6], ["BB", -3.0], ["HBP", -3.0], ["HR", -12.3], ["SV", 5.0], ["HD", 4.0]],
+};
 const PRESETS = {
   yahoo: { teams: 12, slots: { C: 1, "1B": 1, "2B": 1, "3B": 1, SS: 1, OF: 3, UT: 2 }, pslots: { SP: 2, RP: 2, P: 4 } },
   espn: { teams: 10, slots: { C: 1, "1B": 1, "2B": 1, "3B": 1, SS: 1, OF: 3, UT: 1 }, pslots: { P: 7 } },
   cbs: { teams: 12, slots: { C: 1, "1B": 1, "2B": 1, "3B": 1, SS: 1, OF: 3, UT: 1 }, pslots: { SP: 5, RP: 2 } },
   fantrax: { teams: 12, slots: { C: 2, "1B": 1, "2B": 1, "3B": 1, SS: 1, CI: 1, MI: 1, OF: 5, UT: 1 }, pslots: { P: 9 } },
   nfbc: { teams: 15, slots: { C: 2, "1B": 1, "2B": 1, "3B": 1, SS: 1, CI: 1, MI: 1, OF: 5, UT: 1 }, pslots: { P: 9 } },
+  ottoneu: { teams: 12, slots: { C: 1, "1B": 1, "2B": 1, "3B": 1, SS: 1, MI: 1, OF: 5, UT: 1 }, pslots: { SP: 5, RP: 5 },
+    also: { bench: 18, budget: 400, min_bid: 1, lock: "daily", elig_gs: 5, elig_g: 10, elig_role: true },
+    points: FANGRAPHS_POINTS },
 };
-// Every slot input and the value a format gives it
+// Every input a format sets and the value it gives it: the slots, and its other settings
 const presetInputs = (preset) => [
   ...Object.keys(C.SLOT_TYPES).map((t) => ["slot_" + t, preset.slots[t] ?? 0]),
   ...Object.keys(C.PITCHER_SLOT_TYPES).map((t) => ["pslot_" + t, preset.pslots[t] ?? 0]),
+  ...Object.entries(preset.also || {}),
 ];
+// An input's value as a format reads it (a checkbox's is whether it's checked), and setting it
+const holds = (id, v) => (typeof v === "boolean" ? $(id).checked === v : typeof v === "number" ? Number($(id).value) === v : $(id).value === v);
+const put = (id, v) => { if (typeof v === "boolean") $(id).checked = v; else $(id).value = v; };
+// The page's own default for an input (its HTML value), a checkbox or a select (its selected option)
+const pageDefault = (el) => (el.type === "checkbox" ? el.defaultChecked
+  : el.tagName === "SELECT" ? ([...el.options].find((o) => o.defaultSelected) || el.options[0]).value : el.defaultValue);
+const samePoints = (a, b) => ["h", "p"].every((k) => a[k].length === b[k].length && a[k].every(([c, v], i) => c === b[k][i][0] && v === b[k][i][1]));
 
+let shownPreset = "custom";   // the format the select showed before this change
 $("preset").addEventListener("change", () => {
-  const preset = PRESETS[$("preset").value];
+  const key = $("preset").value, preset = PRESETS[key], from = PRESETS[shownPreset];
+  shownPreset = key;
   if (!preset) return;   // Custom: keep what's there
+  // What the last format set beyond the slots, and no one has changed since, goes back to the
+  // page's default, so leaving Ottoneu doesn't leave its $400 and 18 reserves behind
+  for (const [id, v] of Object.entries(from?.also || {})) if (!(id in (preset.also || {})) && holds(id, v)) put(id, pageDefault($(id)));
+  if (from?.points && !preset.points && style() === "Points" && samePoints(points, from.points)) setStyle("Categories");
   $("teams").value = preset.teams;
-  for (const [id, v] of presetInputs(preset)) $(id).value = v;
+  for (const [id, v] of presetInputs(preset)) put(id, v);
+  if (preset.points) {
+    points = { h: preset.points.h.map((r) => r.slice()), p: preset.points.p.map((r) => r.slice()) };
+    setStyle("Points");
+  }
   showSlotTotals();
+  showEligibility();
   changed();
 });
 
-// The select follows the settings: a format whose teams and slots they match, or Custom
+// The select follows the settings: a format whose teams, slots and other settings they match
+// (not its scoring: an Ottoneu 4x4 league is still Ottoneu), or Custom
 function showPreset() {
-  const n = (id) => Number($(id).value);
   const match = Object.keys(PRESETS).find((k) => {
     const p = PRESETS[k];
-    return n("teams") === p.teams && presetInputs(p).every(([id, v]) => n(id) === v);
+    return Number($("teams").value) === p.teams && presetInputs(p).every(([id, v]) => holds(id, v));
   });
-  $("preset").value = match || "custom";
+  shownPreset = $("preset").value = match || "custom";
 }
 
 // ---- the settings panel ------------------------------------------------------------------
@@ -545,7 +585,7 @@ function update() {
   if (missing.length) return fail(`The projections are missing required columns: ${missing.join(", ")}`);
   const ranked = { h: rawRanked("h"), p: rawRanked("p") };
   const H = C.prepHitters(ranked.h.table, $("pool").value, $("include_fa").checked, eligOf());
-  const P = C.prepPitchers(ranked.p.table, $("pool").value, $("include_fa").checked, eligOf());
+  const P = C.prepPitchers(ranked.p.table, $("pool").value, $("include_fa").checked, eligOf(), byRole());
   syncOptions(H, P);   // first, so the scoring controls are there even while a setting is invalid
 
   const s = readSettings();
@@ -642,12 +682,13 @@ function eligTip(e, side) {
   return e.most ? `Short of every threshold in ${e.season ?? "last season's"} games, so where he played most${e.pos === "UT" ? ", UT for DH" : ""} (${gamesText(e)})`
     : `Eligible from ${e.season ?? "last season's"} games (${gamesText(e)})`;
 }
+const ROLE_TIP = "SP or RP by his projected role (SP if half his projected games are starts)";
 function posTip(p) {
   const tips = [];
-  if (eligibility) {
-    tips.push(eligTip(p.elig, p.type));
-    if (p.twoWay) { const t = eligTip(p.twoWay.elig, "p"); tips.push(`As a pitcher, ${t[0].toLowerCase()}${t.slice(1)}`); }
-  }
+  if (p.type === "p" && byRole()) tips.push(ROLE_TIP);
+  else if (eligibility) tips.push(eligTip(p.elig, p.type));
+  if (p.twoWay && byRole()) tips.push(`As a pitcher, ${ROLE_TIP[0].toLowerCase()}${ROLE_TIP.slice(1)}`);
+  else if (p.twoWay && eligibility) { const t = eligTip(p.twoWay.elig, "p"); tips.push(`As a pitcher, ${t[0].toLowerCase()}${t.slice(1)}`); }
   if (p.valuedAt) tips.push(`Priced at ${p.valuedAt}`);
   if (p.lockShare < 1) tips.push(`${p.lockTier[0].toUpperCase()}${p.lockTier.slice(1)}-tier SP under this lineup lock: keeps ${pct(p.lockShare)} of his value above replacement`);
   const t = p.twoWay;

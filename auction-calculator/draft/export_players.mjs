@@ -14,9 +14,9 @@
 // --cfg: also write the worker's Session cfg for these choices (setup.js sessionConfig), as the page sends it;
 // the choices' payout and playoff teams also go to risk.js, as on the page (setup.js draftRisk).
 import { readFileSync, writeFileSync } from "node:fs";
-import * as C from "../calc.js?v=24";
+import * as C from "../calc.js?v=25";
 import * as R from "../risk.js?v=3";
-import { buildTable, draftRisk, eligibilityFrom, riskSettingsFrom, sessionConfig, settingsFrom } from "./setup.js?v=6";
+import { buildTable, draftRisk, eligibilityFrom, riskSettingsFrom, sessionConfig, settingsFrom } from "./setup.js?v=7";
 
 const argv = process.argv.slice(2);
 const opt = (name, n = 1) => {
@@ -41,7 +41,7 @@ const choices = cfg ? JSON.parse(cfg[0]) : {};
 const rs = draftRisk(riskSettingsFrom(form), { ...choices, ...(payout ? { payout } : {}) });
 const elig = eligPath ? { table: read(eligPath), rules: eligibilityFrom(C, form) } : null;
 const H = C.prepHitters(read(hPath), s.pool, s.includeFa, elig);
-const P = C.prepPitchers(read(pPath), s.pool, s.includeFa, elig);
+const P = C.prepPitchers(read(pPath), s.pool, s.includeFa, elig, eligibilityFrom(C, form).byRole);
 const files = risk ? { h: R.parseRiskFile(readFileSync(risk[0])), p: R.parseRiskFile(readFileSync(risk[1])) } : null;
 const t0 = Date.now();
 const { table, warnings } = buildTable(C, R, H, P, s, files, rs);

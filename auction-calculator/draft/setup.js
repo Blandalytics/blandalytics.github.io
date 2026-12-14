@@ -59,7 +59,8 @@ export function settingsFrom(C, form) {
 /**
  * The calculator's position eligibility thresholds (calc.js withEligibility's rules) from its saved
  * form: Yahoo's by default; a blank box skips its test, as on the calculator. A value the
- * calculator's input would refuse (it stops pricing there) falls back to Yahoo's.
+ * calculator's input would refuse (it stops pricing there) falls back to Yahoo's. byRole: its "SP
+ * and RP by role" box (calc.js prepPitchers' byRole), which leaves sp and rp idle.
  */
 export function eligibilityFrom(C, form) {
   const MAX = { elig_gs: 162, elig_g: 162, elig_sp: 40, elig_rp: 100 };
@@ -70,7 +71,7 @@ export function eligibilityFrom(C, form) {
     return x !== undefined && x !== null && Number.isInteger(n) && n >= 1 && n <= MAX[id] ? n : d;
   };
   const Y = C.YAHOO_ELIGIBILITY;
-  return { gs: v("elig_gs", Y.gs), g: v("elig_g", Y.g), sp: v("elig_sp", Y.sp), rp: v("elig_rp", Y.rp) };
+  return { gs: v("elig_gs", Y.gs), g: v("elig_g", Y.g), sp: v("elig_sp", Y.sp), rp: v("elig_rp", Y.rp), byRole: !!form && form.elig_role === true };
 }
 
 /** The calculator's risk settings (risk.js applyRisk's rs) from its saved form */
