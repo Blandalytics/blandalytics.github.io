@@ -4,6 +4,7 @@
 // loads them (?data=<base>, ?riskdata=<base>).
 import * as C from "../calc.js?v=24";
 import * as R from "../risk.js?v=3";
+import { fetchFile } from "../manifest.js?v=1";
 import { STORE, buildTable, draftRisk, riskSettingsFrom, sessionConfig, settingsFrom, unsupported } from "./setup.js?v=5";
 
 const VERSION = "3";   // bump with every deploy: it busts the cache on the worker and the Python files
@@ -89,7 +90,7 @@ async function loadData() {
   const blocked = unsupported(S);
   try {
     const [h, p] = await Promise.all(["h", "p"].map(async (k) => {
-      const r = await fetch(DATA + FILES[k], { cache: "default" });
+      const r = await fetchFile(DATA, FILES[k], "default");
       if (!r.ok) throw new Error(`${FILES[k]}: HTTP ${r.status}`);
       return C.readProjections(await r.text());
     }));
@@ -97,7 +98,7 @@ async function loadData() {
   } catch (e) { data.error = e.message || String(e); }
   try {
     const bufs = await Promise.all(["h", "p"].map(async (k) => {
-      const r = await fetch(RISK_DATA + RISK_FILES[k], { cache: "default" });
+      const r = await fetchFile(RISK_DATA, RISK_FILES[k], "default");
       if (!r.ok) throw new Error(`${RISK_FILES[k]}: HTTP ${r.status}`);
       return r.arrayBuffer();
     }));
