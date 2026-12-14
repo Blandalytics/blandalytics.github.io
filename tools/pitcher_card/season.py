@@ -3,7 +3,7 @@ into a card dict that card.js draws with its season layout, for the Season Cards
 (pitcher-cards/season.html).
 
     python season.py --publish                    # this season's MLB cards, into the bucket
-    python season.py --level aaa --publish        # Triple-A's (afx: Single-A's)
+    python season.py --level aaa --publish        # Triple-A's (afx: Single-A's, lidom: LIDOM's)
     python season.py --year 2023 --publish        # a past season's, from the archive
     python season.py --out ../../pitcher-cards    # into a folder instead (cards/mlb/seasons/)
     python season.py --out DIR 694819 808967      # only these pitchers
@@ -11,9 +11,15 @@ into a card dict that card.js draws with its season layout, for the Season Cards
                                                   # the archive a past season is pooled from
     python season.py --cuts                       # the season cuts and colour bins
 
-A level is one of LEVELS: MLB, Triple-A (aaa) or Single-A (afx, whose Statcast is the Florida
-State League's alone), each a Stats API sport code as the game cards' are. A season is its
-regular-season games at that level (the level's schedule, gameType R). This season's game
+A level is one of LEVELS: MLB, Triple-A (aaa), Single-A (afx, whose Statcast is the Florida
+State League's alone) or the World Baseball Classic (int), each a Stats API sport code as the
+game cards' are, or the Dominican Winter League (lidom), one league of the game cards' winter
+leagues (win, which also has the Arizona Fall League): its cards are pooled from win's game
+cards in its schedule, and its lines are its league's alone. A season is its regular-season
+games at that level (the level's schedule, gameType R); LIDOM's, which runs from October into
+December, is the year it begins; the World Baseball Classic's is its tournament (pool play
+and the knockout rounds, gameTypes F, D, L and W), without its exhibitions, and its card is
+titled for the tournament rather than a season. This season's game
 cards are the Game Cards page's (cards/<level>/data/<date>.json); a past season's, built the
 same way but without comparison seasons, are kept apart in cards/<level>/archive/<date>.json
 so the Game Cards page doesn't list them (MLB's alone so far). Each day is fetched once into
@@ -58,7 +64,12 @@ bucket's cards/<level>/seasons/:
     <year>/<key>.json   a season card; <key> is the pitcher's id, or <id>-<team> for a stint
     <year>/index.json   the season's cards (name, team, pitches, grades, Stuff+ by type), its
                         last day and the games each team had played by then (the page
-                        prorates its pitch threshold by them), and the scale its Stuff+ is on
+                        prorates its pitch threshold by them), the scale its Stuff+ is on,
+                        and the line onto it from the game cards' (``scale``)
+    <year>/pitches/<id>.json   a pitcher's season game by game with every pitch (pitch_file):
+                        what his cards are pooled from, for a card over a date range
+    <year>/games.json   every pitcher's games, a row each (games_file): what the page's
+                        grades table sums over a date range
     index.json          the seasons built"""
 
 from __future__ import annotations
@@ -69,6 +80,7 @@ import datetime as dt
 import gzip
 import json
 import os
+import re
 import sys
 import time
 from collections import Counter, defaultdict
@@ -106,31 +118,56 @@ RUN = str(int(time.time()))  # past the CDN's copy of a day, which may be from b
 DEFAULT_CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cache", "season")
 # what a season card reads of a game card and its pitches (the rest is dropped on loading)
 GAME_KEYS = ("pitcher_id", "name", "hand", "team", "home", "game_pk", "date", "bio", "starter",
-             "skills", "fastball", "arm_angle", "level", "provisional")  # fmt: skip
+             "skills", "fastball", "arm_angle", "level", "provisional", "line")  # fmt: skip
 PITCH_KEYS = ("t", "hb", "ivb", "x", "z", "stand", "velo", "d", "plvStuff+", "PLV+", "xSLGcon")
 
 
 class Level(NamedTuple):
-    """A level the season cards are built for: its Stats API sport code (the game cards'
-    cards/<code>/), sportId, name, and the games each team plays in a full regular season
-    there (what the page prorates its pitch threshold by)."""
+    """A level the season cards are built for: its code (the season cards' cards/<code>/),
+    sportId, name, the games each team plays in a full regular season there (what the page
+    prorates its pitch threshold by), and the Stats API game types its season is (R, a
+    regular season; else a tournament's rounds). A level is a Stats API sport, whose code is
+    the game cards' for it, or one ``league`` (its leagueId) of a sport whose game cards are
+    under ``cards`` (cards/<cards>/)."""
 
     code: str
     sport: int
     name: str
     full_games: int
+    game_types: str = "R"
+    league: int | None = None
+    cards: str | None = None
+
+    @property
+    def tournament(self) -> bool:
+        return self.game_types != "R"
 
     @property
     def seasons(self) -> str:  # the season cards' keys in the bucket
         return f"cards/{self.code}/seasons"
 
     @property
+    def game_cards(self) -> str:  # the game cards' level code
+        return self.cards or self.code
+
+    @property
     def archive(self) -> str:  # past seasons' game cards, which only the season cards read
-        return f"cards/{self.code}/archive"
+        return f"cards/{self.game_cards}/archive"
+
+    @property
+    def leagues(self) -> dict:  # the Stats API query parameter for its league, if one
+        return {"leagueId": self.league} if self.league else {}
 
 
-LEVELS = {lv.code: lv for lv in (Level("mlb", 1, "MLB", 162), Level("aaa", 11, "Triple-A", 150),
-                                 Level("afx", 14, "Single-A", 132))}  # fmt: skip
+LEVELS = {lv.code: lv for lv in (
+    Level("mlb", 1, "MLB", 162),
+    Level("aaa", 11, "Triple-A", 150),
+    Level("afx", 14, "Single-A", 132),
+    # pool play and the knockout rounds; its full_games is a team's pool games
+    Level("int", 51, "World Baseball Classic", 4, "F,D,L,W"),
+    # the Dominican Winter League, one of the winter leagues' (sportId 17)
+    Level("lidom", 17, "LIDOM", 50, league=131, cards="win"),
+)}  # fmt: skip
 MLB = LEVELS["mlb"]
 
 
@@ -146,7 +183,8 @@ def schedule(s: requests.Session, year: int, level: Level) -> dict[int, Game]:
     """The level's regular-season games by gamePk. A game listed on two dates (postponed,
     or suspended and resumed) is kept on the one it was finished on."""
     fields = "dates,date,games,gamePk,status,codedGameState,teams,home,away,team,id"
-    q = {"sportId": level.sport, "season": year, "gameType": "R", "fields": fields}
+    q = {"sportId": level.sport, "season": year, "gameType": level.game_types, "fields": fields,
+         **level.leagues}  # fmt: skip
     r = s.get(f"{STATSAPI}/schedule", params=q, timeout=60)
     r.raise_for_status()
     games: dict[int, Game] = {}
@@ -168,11 +206,18 @@ def team_games(games: dict[int, Game], through: str) -> float:
 
 
 def current_season(s: requests.Session, level: Level) -> int:
-    """This year's season once the level's regular season has begun, else last year's."""
+    """This year's season once the level's regular season has begun, else last year's (a
+    league's own dates: its sport's are its leagues' earliest)."""
     today = dt.date.today()
-    q = {"sportId": level.sport}
-    se = s.get(f"{STATSAPI}/seasons/{today.year}", params=q, timeout=30).json()
-    start = (se.get("seasons") or [{}])[0].get("regularSeasonStartDate")
+    if level.league:
+        q = {"season": today.year, "fields": "leagues,seasonDateInfo,regularSeasonStartDate"}
+        r = s.get(f"{STATSAPI}/league/{level.league}", params=q, timeout=30).json()
+        info = (r.get("leagues") or [{}])[0].get("seasonDateInfo") or {}
+    else:
+        q = {"sportId": level.sport}
+        se = s.get(f"{STATSAPI}/seasons/{today.year}", params=q, timeout=30).json()
+        info = (se.get("seasons") or [{}])[0]
+    start = info.get("regularSeasonStartDate")
     return today.year if start and start <= today.isoformat() else today.year - 1
 
 
@@ -184,9 +229,9 @@ def sources(s: requests.Session, games: dict[int, Game], level: Level) -> list[S
     Game Cards page's for the days it has (named by their card count, so a day that gains
     cards is fetched again), else the archive's."""
     days = s.get(f"{BUCKET}/index.json", params={"v": dt.datetime.now().timestamp()}, timeout=60)
-    carded = days.json().get("levels", {}).get(level.code, {}).get("days", {})
+    carded = days.json().get("levels", {}).get(level.game_cards, {}).get("days", {})
     dates = sorted({g.date for g in games.values() if g.final})
-    code = level.code
+    code = level.game_cards
     if any(d in carded for d in dates):
         lo, hi = dates[0], dates[-1]
         return [(d, f"{BUCKET}/{code}/data/{d}.json", f"{d}-{n}") for d, n in sorted(carded.items())
@@ -498,28 +543,51 @@ def location_plots(pitches: list[dict], order: list[str]) -> dict:
 # ---- the season card ----------------------------------------------------------------
 class Person(NamedTuple):
     birth: str | None
-    lines: dict  # his regular-season pitching line at a level: by team id, the season's at None
+    lines: dict  # his season's pitching line at a level: by team id, the season's at None
 
 
-def person(s: requests.Session, pid: int, year: int, sport: int) -> Person:
-    """A pitcher's birth date and his regular-season pitching lines at a level (``sport``,
-    its sportId): one per team he pitched for, and the season's (for a traded pitcher the
-    total, else his one line)."""
-    stats = f"stats(group=[pitching],type=[season],season={year},gameType=[R],sportId={sport})"
+def _innings(outs: int) -> str:
+    return f"{outs // 3}.{outs % 3}"
+
+
+def combined(stats: list[dict]) -> dict:
+    """One line from a team's lines in several game types, which is how the Stats API gives
+    a tournament's (the World Baseball Classic's pool play, quarterfinal, ...): their counts
+    summed, and ERA and WHIP from the sums."""
+    if len(stats) == 1:
+        return stats[0]
+    keys = ("outs", "earnedRuns", "hits", "baseOnBalls", "strikeOuts", "battersFaced")
+    out = {k: sum(st.get(k) or 0 for st in stats) for k in keys}
+    ip = out["outs"] / 3
+    out["inningsPitched"] = _innings(out["outs"])
+    out["era"] = f"{9 * out['earnedRuns'] / ip:.2f}" if ip else None
+    out["whip"] = f"{(out['hits'] + out['baseOnBalls']) / ip:.2f}" if ip else None
+    return out
+
+
+def person(s: requests.Session, pid: int, year: int, level: Level) -> Person:
+    """A pitcher's birth date and his season's pitching lines at a level (its game types,
+    and its league's alone): one per team he pitched for, and the season's (for a traded
+    pitcher the total, else his one line)."""
+    league = f",leagueId={level.league}" if level.league else ""
+    stats = (f"stats(group=[pitching],type=[season],season={year},gameType=[{level.game_types}],"
+             f"sportId={level.sport}{league})")  # fmt: skip
     q = {"hydrate": stats}
     r = s.get(f"{STATSAPI}/people/{pid}", params=q, timeout=30)
     r.raise_for_status()
     p = r.json()["people"][0]
-    splits = [x for st in p.get("stats", []) for x in st.get("splits", [])]
-    lines = {(x.get("team") or {}).get("id"): x["stat"] for x in splits}
+    by = defaultdict(list)
+    for x in (x for st in p.get("stats", []) for x in st.get("splits", [])):
+        by[(x.get("team") or {}).get("id")].append(x["stat"])
+    lines = {team: combined(stats) for team, stats in by.items()}
     if None not in lines and len(lines) == 1:
         lines[None] = next(iter(lines.values()))
     return Person(p.get("birthDate"), lines)
 
 
-def people(s: requests.Session, pids: list[int], year: int, sport: int) -> dict[int, Person]:
+def people(s: requests.Session, pids: list[int], year: int, level: Level) -> dict[int, Person]:
     with concurrent.futures.ThreadPoolExecutor(8) as pool:
-        found = pool.map(lambda pid: person(s, pid, year, sport), pids)
+        found = pool.map(lambda pid: person(s, pid, year, level), pids)
         return dict(zip(pids, found, strict=True))
 
 
@@ -566,6 +634,15 @@ def chart_limit(pitches: list[dict]) -> int:
     return 29 if biggest is None else max(29, int(biggest / 6 + 2) * 6 - 1)
 
 
+def card_level(last: dict, level: Level) -> dict | None:
+    """The game cards' level, by this level's name below MLB (card.js names a PNG by it): the
+    World Baseball Classic's game cards have the Stats API's International Baseball, its
+    season cards World Baseball Classic."""
+    if level == MLB:
+        return last.get("level")
+    return {**(last.get("level") or {}), "name": level.name}
+
+
 def build(games: list[dict], year: int, line: dict | None, age: int | None, teams: list[str],
           scale: Scale, level: Level, org: str | None = None,
           stint: bool = False) -> dict:  # fmt: skip
@@ -592,7 +669,8 @@ def build(games: list[dict], year: int, line: dict | None, age: int | None, team
         "teams": teams,
         "org": org,
         "stint": stint,
-        "title": f"{year} {level.name} Season",  # 2026 MLB Season, 2026 Triple-A Season
+        # 2026 MLB Season, 2026 Triple-A Season; 2026 World Baseball Classic
+        "title": f"{year} {level.name}" + ("" if level.tournament else " Season"),
         "bio": f"{last['hand']}HP | {named}" + ("" if age is None else f" | Age: {age}"),
         "line": ", ".join(segments),
         "summary": segments,
@@ -613,7 +691,7 @@ def build(games: list[dict], year: int, line: dict | None, age: int | None, team
         },
         "missing_data": any(p.get("plvStuff+") is None for p in pitches),
         "comparisons": [],
-        "level": last.get("level"),
+        "level": card_level(last, level),
         "graded_vs": "mlb",
         "provisional": sorted({k for g in games for k in g.get("provisional") or []}),
     }
@@ -653,10 +731,9 @@ def pitcher_cards(job: Job) -> list[tuple[str, dict]]:
     return out
 
 
-def build_all(s: requests.Session, by: dict[int, list[dict]], sched: dict[int, Game], year: int,
-              level: Level):  # fmt: skip
+def build_all(by: dict[int, list[dict]], sched: dict[int, Game], year: int, level: Level,
+              info: dict[int, Person], scale: Scale, org: dict[int, str]):  # fmt: skip
     """Every pitcher's cards, built across the machine's cores."""
-    info, scale, org = people(s, list(by), year, level.sport), season_scale(s), orgs(s, year, level)
     jobs = [(pid, games, info[pid], {g["game_pk"]: sched[g["game_pk"]] for g in games}, year,
              scale, level, org) for pid, games in by.items()]  # fmt: skip
     with concurrent.futures.ProcessPoolExecutor() as pool:
@@ -676,7 +753,7 @@ def orgs(s: requests.Session, year: int, level: Level) -> dict[int, str]:
         return r.json().get("teams", [])
 
     mlb = {t["id"]: TEAM_ABBR.get(t["abbreviation"], t["abbreviation"]) for t in teams(MLB.sport)}
-    minors = [t for t in teams(level.sport) if t.get("parentOrgId") in mlb]
+    minors = [t for t in teams(level.sport) if t.get("parentOrgId") in mlb]  # none in winter
     return {t["id"]: mlb[t["parentOrgId"]] for t in minors}
 
 
@@ -716,6 +793,112 @@ def store(out: str | None):
     return LocalStore(out) if out else R2Store()
 
 
+# each pitch column's decimals in a pitch file: finer than a KDE or a mean could feel
+PITCH_DIGITS = {"hb": 2, "ivb": 2, "x": 3, "z": 3, "velo": 1, "plvStuff+": 1, "PLV+": 1,
+                "xSLGcon": 3}  # fmt: skip
+FASTBALL_KEYS = ("Ext", "HAVAA", "IVB_acc", "HB_acc")
+
+
+def _cell(k: str, v):
+    return _num(v, PITCH_DIGITS[k]) if k in PITCH_DIGITS else v
+
+
+def pitch_file(pid: int, games: list[dict], sched: dict[int, Game], year: int, level: Level,
+               birth: str | None, org: dict[int, str]) -> dict:  # fmt: skip
+    """A pitcher's regular season at a level game by game, with every pitch: what a season
+    card is pooled from, so a card over any of its dates (the page's date range) can be
+    pooled in the browser as ``build`` pools the season's. Each game has its team (by id, as
+    ``stints`` splits a traded pitcher's season, and below MLB its organization), whether he
+    started, its skill means and the pitches they graded (``graded``, their weights), its
+    arm angle, its primary fastball's extension, HAVAA and break (which ``fastball`` weights
+    by that type's pitches), what is provisional, and its pitches as rows of ``keys``."""
+    last = games[-1]
+    out = []
+    for g in games:
+        game = sched[g["game_pk"]]
+        tid = game.home if g["home"] else game.away
+        fb = g.get("fastball")
+        out.append({
+            "date": g["date"], "game_pk": g["game_pk"], "team": g["team"], "team_id": tid,
+            "org": org.get(tid), "home": g["home"], "starter": bool(g.get("starter")),
+            "skills": {k: _num(v, 3) for k, v in (g.get("skills") or {}).items()},
+            "graded": graded(g), "arm_angle": _num(g.get("arm_angle"), 2),
+            "fastball": fb and {"code": fb["code"],
+                                "values": {k: _num(fb["values"].get(k), 3) for k in FASTBALL_KEYS}},
+            "provisional": g.get("provisional") or [],
+            "pitches": [[_cell(k, p.get(k)) for k in PITCH_KEYS] for p in g["pitches"]],
+        })  # fmt: skip
+    return {
+        "version": 1, "season": year, "level": level.code, "pitcher_id": pid,
+        "name": last["name"], "hand": last["hand"], "birth": birth,
+        "keys": list(PITCH_KEYS), "games": out,
+    }  # fmt: skip
+
+
+def write_pitches(st, level: Level, year: int, sched: dict[int, Game], by: dict[int, list[dict]],
+                  info: dict[int, Person], org: dict[int, str]) -> None:  # fmt: skip
+    """Each pitcher's pitch file, <year>/pitches/<id>.json beside the season's cards."""
+
+    def put(item):
+        pid, games = item
+        data = pitch_file(pid, games, sched, year, level, info[pid].birth, org)
+        st.put(f"{level.seasons}/{year}/pitches/{pid}.json", _json(data), "application/json",
+               CARD_CACHE)  # fmt: skip
+
+    with concurrent.futures.ThreadPoolExecutor(16) as pool:
+        list(pool.map(put, by.items()))
+
+
+def outs(line: str | None) -> int | None:
+    """The outs a game card's line ('5.2 IP, 3 ER, ...') says he got: 17."""
+    m = re.match(r"(\d+)\.([012]) IP,", line or "")
+    return 3 * int(m[1]) + int(m[2]) if m else None
+
+
+GAME_ROW = ("pitcher_id", "date", "team", "team_id", "org", "starter", "outs", "stuff", "stuff_n",
+            "loc", "loc_n", "plv", "plv_n", "types")  # fmt: skip
+
+
+def games_file(by: dict[int, list[dict]], sched: dict[int, Game], year: int, level: Level,
+               org: dict[int, str]) -> dict:  # fmt: skip
+    """Every pitcher's games at a level, a row of GAME_ROW each, his in the order his cards pool
+    them (so a traded pitcher's teams come in the same order): what the page's
+    grades table sums over a date range as ``entry`` reads a card. Each has his team (by id,
+    as ``stints`` splits a traded pitcher's season, and below MLB its organization), whether
+    he started, his outs (from the game card's line), each skill mean and the pitches it
+    graded (``graded``), and by pitch type [code, pitches, the sum of their game-scale
+    Stuff+, how many had one]. With the final games each day and the level's teams, so the
+    page can prorate its pitch threshold over the range as ``team_games`` does a season."""
+    rows, who = [], {}
+    for pid, games in by.items():
+        who[str(pid)] = [games[-1]["name"], games[-1]["hand"]]
+        for g in games:
+            game = sched[g["game_pk"]]
+            tid = game.home if g["home"] else game.away
+            sk, w = g.get("skills") or {}, graded(g)
+            types: dict[str, list] = {}
+            for p in g["pitches"]:
+                t = types.setdefault(p["t"], [0, 0.0, 0])
+                t[0] += 1
+                if p.get("plvStuff+") is not None:
+                    t[1] += p["plvStuff+"]
+                    t[2] += 1
+            rows.append([
+                pid, g["date"], g["team"], tid, org.get(tid), int(bool(g.get("starter"))),
+                outs(g.get("line")), _num(sk.get("stuff"), 3), w["stuff"], _num(sk.get("loc"), 3),
+                w["loc"], _num(sk.get("plv"), 3), w["plv"],
+                [[c, n, int(total) if total.is_integer() else _num(total, 1), k]
+                 for c, (n, total, k) in types.items()],
+            ])  # fmt: skip
+    played = Counter(g.date for g in sched.values() if g.final)
+    teams = {t for g in sched.values() for t in (g.home, g.away)}
+    return {
+        "version": 1, "season": year, "level": level.code, "keys": list(GAME_ROW),
+        "pitchers": who, "rows": rows, "days": dict(sorted(played.items())),
+        "teams": len(teams), "full_games": level.full_games,
+    }  # fmt: skip
+
+
 def _index(st, key: str) -> dict:
     raw = st.get(key)
     return json.loads(raw) if raw else {}
@@ -753,9 +936,18 @@ def publish(st, s: requests.Session, level: Level, year: int, sched: dict[int, G
     if not (wanted or force) and all(old.get(k) == meta[k] for k in ("through", "days", "games")):
         print(f"{year}: up to date (through {through})", file=sys.stderr)
         return
+    org = orgs(s, year, level)
+    # every pitcher's games, even when only some cards are built: the page's range table
+    st.put(f"{level.seasons}/{year}/games.json", _json(games_file(by, sched, year, level, org)),
+           "application/json", INDEX_CACHE)  # fmt: skip
     if wanted:
         by = {pid: by[pid] for pid in wanted if pid in by}
-    built = build_all(s, by, sched, year, level)
+    info, scale = people(s, list(by), year, level), season_scale(s)
+    built = build_all(by, sched, year, level, info, scale, org)
+    # the line from the game scale's Stuff+ and PLV+ to the season's, for the page's
+    # date-range cards (each [a, b]: season value = a + b x a mean of the pitches')
+    meta["scale"] = {k: [round(a, 6), round(b, 6)] for k, (a, b) in scale.items()}
+    write_pitches(st, level, year, sched, by, info, org)
     write(st, level, year, built, meta, merge=bool(wanted))
     print(f"{year} {level.name}: {len(built)} cards for {len(by)} pitchers through {through}",
           file=sys.stderr)  # fmt: skip
@@ -764,7 +956,7 @@ def publish(st, s: requests.Session, level: Level, year: int, sched: dict[int, G
 def archive(st, folder: str, level: Level) -> None:
     """A past season's game cards at a level, built by build_site.py --out ``folder``, into
     the archive the season cards are pooled from."""
-    src = os.path.join(folder, "cards", level.code, "data")
+    src = os.path.join(folder, "cards", level.game_cards, "data")
     names = sorted(n for n in os.listdir(src) if n.endswith(".json"))
     for name in names:
         with open(os.path.join(src, name), "rb") as fh:
@@ -827,7 +1019,8 @@ def type_values(by: dict[int, list[dict]], scale: Scale) -> dict[tuple[str, str]
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("pitchers", nargs="*", type=int, help="MLBAM ids (default: every pitcher)")
-    ap.add_argument("--level", choices=LEVELS, default="mlb", help="mlb, aaa or afx (default: mlb)")
+    ap.add_argument("--level", choices=LEVELS, default="mlb",
+                    help="mlb, aaa, afx, int or lidom (default: mlb)")  # fmt: skip
     ap.add_argument("--year", type=int, help="the season (default: this one, or last until then)")
     ap.add_argument("--publish", action="store_true", help="write the cards to the bucket")
     ap.add_argument("--out", help="write the cards to this folder instead")
@@ -846,7 +1039,8 @@ def main(argv=None) -> int:
     year = a.year or current_season(s, level)
     sched = schedule(s, year, level)
     paths = day_files(s, sched, os.path.join(a.cache, level.code, str(year)), level)
-    print(f"{len(paths)} days of {year} {level.name} regular-season game cards", file=sys.stderr)
+    kind = "tournament" if level.tournament else "regular-season"
+    print(f"{len(paths)} days of {year} {level.name} {kind} game cards", file=sys.stderr)
     if not paths:  # a level with no game cards that season (only MLB's are archived)
         return 0
     if a.cuts:

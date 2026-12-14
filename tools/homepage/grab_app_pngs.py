@@ -54,6 +54,14 @@ APPS = [
      "!document.getElementById('png').hidden && document.querySelector('.main-svg, canvas') && document.title.includes('Gavin Williams')", "png_download"),
     ("swing-profiles", "https://blandalytics.com/swing-profiles/",
      "document.getElementById('fig') && document.getElementById('fig').width > 0 && document.getElementById('out') && !document.getElementById('out').hidden", "share_png_download"),
+    # Yordan Alvarez's 2026 swings vs RHP fastballs (the page's default view)
+    ("swing-locations", "https://blandalytics.com/swing-locations/#2026/b/670541/R/FB",
+     "!document.getElementById('png').disabled && document.getElementById('playerQ').value.includes('Alvarez')"
+     " && document.fonts.status === 'loaded'", "png_download"),
+    # Pete Crow-Armstrong, 2026, the page's default view
+    ("pull-air-pred", "https://blandalytics.com/pull-air-pred/#2026/691718/A",
+     "!document.getElementById('png').disabled && document.getElementById('playerQ').value.includes('Crow-Armstrong')"
+     " && document.fonts.status === 'loaded'", "png_download"),
     ("batted-balls", "https://blandalytics.com/batted-balls/",
      "document.getElementById('fig') && document.getElementById('fig').width > 0 && document.getElementById('out') && !document.getElementById('out').hidden", "share_png_download"),
     # Nolan McLean, 2026, the concentration view
@@ -71,6 +79,13 @@ APPS = [
     # Pete Crow-Armstrong's 2026 value through the season, his halves and months labeled
     ("player-rater", "https://blandalytics.com/player-rater/#2026&c=691718h",
      "!document.getElementById('share').disabled && document.getElementById('meta').textContent.includes('2026')", "share_download"),
+    # Jacob deGrom's 2026 miss ellipses, his whole mix
+    ("xmiss", "https://blandalytics.com/xmiss/#mlb/2026/594798/mix",
+     "!document.getElementById('png').disabled && document.getElementById('pitcherQ').value.includes('deGrom')"
+     " && document.fonts.status === 'loaded'", "png_download"),
+    # Contract vs. Projection at its defaults: Tarik Skubal - NYM, 9 years, $450M, a 30-year-old starter at 5.6 fWAR
+    ("contract-eval", "https://blandalytics.com/contract-eval/",
+     "document.getElementById('k-odds').textContent && document.fonts.status === 'loaded'", "share_download"),
     # Shai Gilgeous-Alexander's 2025-26 season (#season/playerId/season)
     ("nba-shot-charts", "https://blandalytics.com/nba-shot-charts/#2025-26/1628983/season",
      "!document.getElementById('share_png').hidden && document.getElementById('player').value.includes('Gilgeous')", "share_png_download"),
@@ -191,6 +206,12 @@ PAGES = [
      "document.querySelector('#comps tbody tr') && document.getElementById('target_card').textContent.includes('Skubal')"
      " && document.fonts.status === 'loaded'",
      "[document.getElementById('target_card'), document.getElementById('forecast_card')]", 600),
+    # the page's default pitch, a Robbie Ray sinker to a left-handed hitter, in the tunnel view
+    # behind the plate, frozen as it reaches the plate, among the remembered pitches that matched it
+    ("tunneling-viz", "https://blandalytics.com/tunneling-viz/?pitcher=592662&pitch=823210-18-4",
+     "typeof S === 'object' && S.cur && S.cur.id === '823210-18-4' && document.fonts.status === 'loaded'"
+     " && ((S.playing = false), (S.s = S.cur.flight), true)",
+     "[document.getElementById('tun')]", 1440),
 ]
 
 

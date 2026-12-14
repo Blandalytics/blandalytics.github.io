@@ -4,6 +4,7 @@
 // risk files load as the calculator loads them (?data=<base>, ?riskdata=<base>).
 import * as C from "../calc.js?v=24";
 import * as R from "../risk.js?v=3";
+import { fetchFile } from "../manifest.js?v=1";
 import { STORE, buildTable, draftRisk, eligibilityFrom, riskSettingsFrom, sessionConfig, settingsFrom, unsupported } from "./setup.js?v=6";
 
 const VERSION = "3";   // bump with every deploy: it busts the cache on the worker and the Python files
@@ -103,15 +104,15 @@ for (const id of ["payout", "mode", "mock"]) $(id).addEventListener("change", sh
 
 async function loadData() {
   const blocked = unsupported(S);
-  // revalidated every load (a 304 when unchanged), as on the calculator, so a new upload shows on the next one
+  // fetched as the calculator fetches it: the manifest's version, else revalidated every load
   const elig = (async () => {
-    const r = await fetch(DATA + ELIG_FILE, { cache: "no-cache" });
+    const r = await fetchFile(DATA, ELIG_FILE, "no-cache");
     if (!r.ok) throw new Error(`${ELIG_FILE}: HTTP ${r.status}`);
     return C.readProjections(await r.text());
   })().then((e) => { data.elig = e; }, (e) => { data.eligError = e.message || String(e); });
   try {
     const [h, p] = await Promise.all(["h", "p"].map(async (k) => {
-      const r = await fetch(DATA + FILES[k], { cache: "no-cache" });
+      const r = await fetchFile(DATA, FILES[k], "no-cache");
       if (!r.ok) throw new Error(`${FILES[k]}: HTTP ${r.status}`);
       return C.readProjections(await r.text());
     }));
@@ -119,7 +120,7 @@ async function loadData() {
   } catch (e) { data.error = e.message || String(e); }
   try {
     const bufs = await Promise.all(["h", "p"].map(async (k) => {
-      const r = await fetch(RISK_DATA + RISK_FILES[k], { cache: "no-cache" });
+      const r = await fetchFile(RISK_DATA, RISK_FILES[k], "default");
       if (!r.ok) throw new Error(`${RISK_FILES[k]}: HTTP ${r.status}`);
       return r.arrayBuffer();
     }));
@@ -459,7 +460,7 @@ function renderRosters(rows) {
     const bySlot = {};
     for (const r of t.players) (bySlot[r.slot] = bySlot[r.slot] || []).push(r.name + (r.price !== null && r.price !== undefined ? ` $${r.price}` : ""));
     const txt = Object.keys(bySlot).length ? Object.entries(bySlot).map(([s, n]) => `<b>${esc(s)}</b> ${n.map(esc).join(", ")}`).join(" &nbsp;|&nbsp; ") : "(empty)";
-    html += `<p class="note" style="color:var(--ink)"><b style="color:${t.you ? "var(--good)" : "var(--muted)"}">${t.you ? "you" : "team " + t.team}</b>${t.budget !== null ? ` <span class="dim">($${t.budget} left)</span>` : ""} ${txt}</p>`;
+    html += `<p class="note" style="color:var(--ink)"><b style="color:${t.you ? "var(--accent)" : "var(--muted)"}">${t.you ? "you" : "team " + t.team}</b>${t.budget !== null ? ` <span class="dim">($${t.budget} left)</span>` : ""} ${txt}</p>`;
   }
   $("panel").innerHTML = html;
 }

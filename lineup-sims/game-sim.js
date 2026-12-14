@@ -30,7 +30,7 @@
 // the pitcher's hand included).
 // sim.js is the Lineup Sim's engine: when its ?v= changes there (app.js), change it here too, or the
 // two pages load two copies of it
-import { CATS, hookChance, rng } from "./sim.js?v=8";
+import { CATS, hookChance, rng } from "./sim.js?v=9";
 import { leadBucket } from "./park.js?v=3";
 
 const C = Object.fromEntries(CATS.map((c, i) => [c, i]));

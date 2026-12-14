@@ -4,6 +4,7 @@
 
 import * as C from "./calc.js?v=24";
 import * as R from "./risk.js?v=3";
+import { fetchFile } from "./manifest.js?v=1";
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -73,9 +74,9 @@ function status(msg, kind = "") {
 // ---- projections -----------------------------------------------------------------
 
 async function loadDefaults() {
-  // revalidated every load (a 304 when unchanged), so a new upload shows on the next one
+  // at the manifest's version (manifest.js), so a new upload shows on the next load
   const get = async (file, what) => {
-    const r = await fetch(DATA + file, { cache: "no-cache" });
+    const r = await fetchFile(DATA, file, "no-cache");
     if (!r.ok) throw new Error(`${what}: HTTP ${r.status}`);
     return C.readProjections(await r.text());
   };
@@ -100,7 +101,7 @@ async function loadRisk() {
   risk.state = "loading";
   try {
     const [h, p] = await Promise.all(["h", "p"].map(async (k) => {
-      const r = await fetch(RISK_DATA + RISK_FILES[k], { cache: "default" });
+      const r = await fetchFile(RISK_DATA, RISK_FILES[k], "default");
       if (!r.ok) throw new Error(`${RISK_FILES[k]}: HTTP ${r.status}`);
       const file = R.parseRiskFile(await r.arrayBuffer());
       if (file.side !== k || file.head.basis !== RISK_BASIS) throw new Error(`${RISK_FILES[k]} is for ${file.side}, basis ${file.head.basis}`);
@@ -121,7 +122,7 @@ async function loadPL() {
   if (pl.state !== "idle") return;
   pl.state = "loading";
   try {
-    const r = await fetch(DATA + PL_FILE, { cache: "no-cache" });
+    const r = await fetchFile(DATA, PL_FILE, "no-cache");
     if (!r.ok) throw new Error(`${PL_FILE}: HTTP ${r.status}`);
     pl.lists = await r.json();
     pl.state = "ready";
@@ -781,20 +782,15 @@ function columns() {
 // ---- stat shading -------------------------------------------------------------------------
 
 // A scored stat's cells are shaded by what it adds to the player's dollars, on the column's own
-// scale: nothing at or below its drafted players' median, the Auction $ green at their top 5%
-// and above. The text keeps 4.5:1 on every shade: the ink while it can, then the page's dark
-// ground, and pure white or black in the band where neither reaches it
-const HEAT = { base: [21, 27, 35], top: [123, 216, 143] };   // --surface, --good
-const INKS = [[227, 233, 241], [13, 17, 23]], EDGES = [[255, 255, 255], [0, 0, 0]];   // --ink, --ground
-const lum = (c) => c.map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
-  .reduce((a, v, i) => a + v * [0.2126, 0.7152, 0.0722][i], 0);
-const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+// scale: nothing at or below its drafted players' median, full at their top 5% and above. The
+// shade runs from the card (--surface) to #236192, the blue the design system's accent comes
+// from and its fill for light text: --ink keeps at least 5:1 on every shade.
+const HEAT = { base: [43, 24, 27], top: [35, 97, 146] };   // --surface, --heat-top
 function heatStyle(v, lo, hi) {
   if (!(hi > lo) || !Number.isFinite(v) || v <= lo) return "";
   const t = Math.min(1, (v - lo) / (hi - lo));
   const bg = HEAT.base.map((b, i) => Math.round(b + (HEAT.top[i] - b) * t));
-  const ink = INKS.find((c) => ratio(c, bg) >= 4.5) || EDGES.reduce((a, c) => (ratio(c, bg) > ratio(a, bg) ? c : a));
-  return `background:rgb(${bg.join(",")});color:rgb(${ink.join(",")})`;
+  return `background:rgb(${bg.join(",")});color:var(--ink)`;
 }
 function heatOf(type, cat) {
   const $of = (p) => (stat$Of(p, type) ? stat$Of(p, type)[cat] : NaN);
@@ -823,6 +819,7 @@ function matchesPos(p, pos) {
 }
 
 function render() {
+  markZeros();
   $("impact").disabled = view() !== "stats" || !result.players.some((p) => p.full);
   const cols = columns();
   const col = cols.find((c) => c.key === sort.key) || (sort = { key: "value", dir: -1 }, VALUE_COL);
@@ -1016,6 +1013,15 @@ addEventListener("scroll", hideTip, true);
 // a screen reader reads the small print as the button's name
 document.querySelectorAll("button.tip").forEach((b) => b.setAttribute("aria-label", b.dataset.tip));
 
+// A setting at 0 adds nothing (no slots, no bench, no noise), so its number is muted. The
+// presets, the restore and the auto split set values without an input event, so render() marks
+// them too.
+function markZeros() {
+  for (const el of $("settings").querySelectorAll("input[type=number]"))
+    el.classList.toggle("zero", el.value.trim() !== "" && Number(el.value) === 0);
+}
+for (const type of ["input", "change"]) $("settings").addEventListener(type, () => requestAnimationFrame(markZeros));
+
 restore();
 showSplit();
 showFormat();
@@ -1024,4 +1030,5 @@ showPL();
 showSlotTotals();
 showPreset();
 renderSources();
+markZeros();
 loadDefaults();

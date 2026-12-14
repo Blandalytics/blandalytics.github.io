@@ -206,24 +206,32 @@ the window again, and remembers it.
 
 [blandalytics.com/pitcher-cards/season.html](https://blandalytics.com/pitcher-cards/season.html)
 — the same card for a pitcher's whole regular season, for every MLB pitcher since 2020 (the
-first season the models' plus scale covers), and for every Triple-A and Single-A pitcher from
-2026 (Single-A's Statcast is the Florida State League's alone, so its cards are FSL pitchers').
+first season the models' plus scale covers), for every Triple-A and Single-A pitcher from
+2026 (Single-A's Statcast is the Florida State League's alone, so its cards are FSL pitchers'),
+for every pitcher in the 2026 World Baseball Classic (WBC: its pool play and knockout
+rounds, not its exhibitions; the card is titled "2026 World Baseball Classic", and a pitcher
+is named by his country, "JPN"), and for every pitcher in the Dominican Winter League's
+regular season from 2026 (LIDOM, pooled from the Winter Leagues game cards; a season is the
+year it begins, October to December, and its card is titled "2026 LIDOM Season").
 Pick a level, a season and a pitcher; the Pitcher list and the grades table beside the card
 hold the pitchers with at least **Min pitches**, which starts at 1,000 for a full MLB season
 and 500 for a full one below it (where pitchers throw far fewer pitches), a full season being
 that level's (162 games in MLB, 150 in Triple-A, 132 in Single-A), prorated by the games each
 team had played (about 370 in 2020's 60-game MLB season, 494 in Triple-A's 2026, and less early
-in a season under way).
+in a season under way). The World Baseball Classic's starts at 50 over a team's four pool games
+(its pitchers top out near 130 pitches), LIDOM's at 200 over its 50 games (about the minors'
+rate a game).
 **Split traded pitchers by team** swaps a traded pitcher's whole season at the level for a
 card for each team he pitched for, its line the one for that team. Below MLB the grades are on
 the MLB scale, as the game cards' are, and the page says PLV and Location are provisional
 there, as Game Cards does. Switching level keeps the season, and the pitcher if he is listed at
-the new level too. The table is the Game Cards page's: pitches, innings, the season letters and Stuff+
+the new level too, and the date range, except to or from the WBC or LIDOM (whose dates, in
+March and in the winter, no other level shares). The table is the Game Cards page's: pitches, innings, the season letters and Stuff+
 by pitch type (a type's only where he threw it at least 1% as often as Min pitches asks: 10
 times at 1,000), sorted by Stuff (by the means behind the letters, best first); a name opens its
 card, and the two split the window as there. `season.html#<season>/<key>` links a card (`<key>`
-the pitcher's id, or `<id>-<team>` for a team's part of his season; `?level=aaa` or `afx` for
-a minor-league one, `?min=` and `?split=1` set the filters, and a linked card is shown whatever
+the pitcher's id, or `<id>-<team>` for a team's part of his season; `?level=aaa`, `afx`, `int`
+or `lidom` for another level's, `?min=` and `?split=1` set the filters, and a linked card is shown whatever
 its pitch count).
 
 A season card has no comparison season. The summary line is in segments sized to their text,
@@ -261,16 +269,39 @@ on (`plus_scale`). They are coloured on `card.js`'s `SEASON_TYPE_BINS`: each typ
 `TYPE_BINS`. The Skills letters are already graded against seasons.
 
 The cards are pooled from the game cards by
-[`tools/pitcher_card/season.py`](tools/pitcher_card/season.py) (`--level mlb`, `aaa` or `afx`),
-the regular season being the level's schedule's (`gameType` R), and written to the bucket
-under the level's game cards:
+[`tools/pitcher_card/season.py`](tools/pitcher_card/season.py) (`--level mlb`, `aaa`, `afx`,
+`int` or `lidom`), the regular season being the level's schedule's (`gameType` R; the World
+Baseball Classic's tournament is `gameType` F, D, L and W, whose season lines the Stats API
+splits by round and `season.py` sums; LIDOM's is its league's, `leagueId` 131, in the winter
+leagues' schedule and lines, its cards the Winter Leagues game cards in it), and written to
+the bucket under the level's game cards (LIDOM's under `cards/lidom/`):
 
 - `https://data.blandalytics.com/cards/<level>/seasons/index.json` — the seasons built;
 - `.../seasons/<season>/index.json` — the season's cards (name, team, pitches, innings, the
   grade means and Stuff+ by type: what the list and the table show), its last day, the
   games each team had played by then (`team_games`, which the threshold is prorated by) and
-  the scale its Stuff+ is on (`plus_scale`);
-- `.../seasons/<season>/<key>.json` — a card (about 25 KB).
+  the scale its Stuff+ is on (`plus_scale`), with the line from the game cards' Stuff+ and PLV+
+  to it (`scale`, `[a, b]` per column);
+- `.../seasons/<season>/<key>.json` — a card (about 25 KB);
+- `.../seasons/<season>/pitches/<id>.json` — a pitcher's season game by game with every pitch
+  (rows of `keys`), each game's team, skill means and their weights, arm angle and fastball:
+  what a card is pooled from, so a card over a date range can be pooled in the browser. A
+  stint's is its pitcher's, split by `team_id`;
+- `.../seasons/<season>/games.json` — every pitcher's games, a row each (team, starter, outs,
+  each skill mean and its weight, and by pitch type its pitches and game-scale Stuff+ sum),
+  with the final games each day: what the page's grades table sums over a date range.
+
+The page's From and To dates (`?from=` / `?to=`) draw a card over part of a season:
+[`pitcher-cards/season-range.js`](pitcher-cards/season-range.js) pools the pitch file's games in
+the range as `season.py`'s `build()` pools the season's (a full-season range reproduces the
+published card), with the range's line from the Stats API (`byDateRange`). Its KDE regions
+(`SeasonRange.regions`, a port of `season.py`'s and `shapes.py`'s) are worked out in
+[`pitcher-cards/kde-worker.js`](pitcher-cards/kde-worker.js), the card showing its pitches
+until they come; on the same pitches they match Python's. Its letters use the season cuts. With a range set, the
+Pitcher list, the grades table and the pitch threshold follow it too: `SeasonRange.board`
+sums `games.json` over the range into the season index's fields (over the whole season it
+reproduces the index), the threshold prorated by the games each team played in the range. A season
+without pitch files (no `scale` in its index) has the dates disabled.
 
 This season's are pooled from the Game Cards page's day files by the workflow's last job, at
 each level each morning that they have moved (about six minutes for MLB's whole season); one
@@ -329,7 +360,7 @@ The pipeline lives in [`tools/pitcher_card/`](tools/pitcher_card/):
 | `shapes.py` | the comparison season's movement regions (seaborn's 90%-mass KDE contours) as SVG paths |
 | `grades.py` | pitch-type maps, letter grades and both game-score formulas |
 | `grade_cuts.py` | fits the Stuff / Locations / PLV letter cuts (`card.js`'s `GRADE_CUTS`) to a target grade distribution |
-| `season.py` | the season cards and their index at each level (MLB, Triple-A, Single-A), pooled from the game cards; a past season's game cards into the archive; the season letter cuts and colour bins |
+| `season.py` | the season cards and their index at each level (MLB, Triple-A, Single-A, World Baseball Classic, LIDOM), pooled from the game cards; a past season's game cards into the archive; the season letter cuts and colour bins |
 | `build_data.py` | assembles all of that into one card dict (numbers; `card.js` formats them) |
 | `render.py` | a standalone page around one card dict, drawn by `card.js` |
 | `build_site.py` | builds a date range into the bucket (or a folder with `--out`) and maintains the manifests; `--reindex` rebuilds the index alone; `--prune-pages` retires the old per-card pages |
@@ -435,8 +466,8 @@ pooled (about 40 minutes a season; MLB's alone, the only level archived). Set `p
 (`2026`, or `2020-2026`) to pool those seasons' cards again from the game cards already built,
 at every level with game cards that season (after a change to `season.py`). The last job also
 pools this season's at each level, as every run does when its game cards have moved (`force`
-pools them regardless). Locally, `season.py --out DIR` (with `--level aaa` or `afx` for the
-minors) writes the season cards to a folder (`--out pitcher-cards`, then
+pools them regardless). Locally, `season.py --out DIR` (with `--level aaa`, `afx`, `int` or
+`lidom` for another level) writes the season cards to a folder (`--out pitcher-cards`, then
 `season.html?cards=cards/`).
 
 After a `force` rebuild, set `prune_pages` to retire the old per-card pages: `report` lists
@@ -1241,7 +1272,12 @@ way:
   the roster, not a fixed order.
 - **Default projections from the bucket.** `https://data.blandalytics.com/projections/hitters_auction_ev.csv`
   and `pitchers_auction_ev.csv`, not the app's Google Sheet, with `position_eligibility.csv` beside
-  them; `?data=<base>` reads all three from elsewhere.
+  them; `?data=<base>` reads all three from elsewhere. The page and draft mode fetch each file at
+  the version `projections/manifest.json` gives (`<name>?v=<hash>`, `auction-calculator/manifest.js`),
+  so a new upload shows on the next load instead of after the edge's ~2 h TTL. Whoever uploads
+  these files (or the risk files or `pl_lists.json`) runs `python tools/auction_calculator/manifest.py`
+  afterwards; it hashes what the bucket now serves and uploads the manifest. A file the manifest
+  doesn't list, or a base without one, is read at its bare URL.
 - **FanGraphs exports.** An uploaded file can be a FanGraphs projections export as it downloads
   (Steamer, ZiPS, ATC, THE BAT, Depth Charts, OOPSY; its CSV, or its JSON API's names). Where the
   file lacks the page's own name for a column, `SO` reads as K, `HLD` as HD, `PlayerName` as Name,

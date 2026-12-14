@@ -7,8 +7,8 @@
 // game is played in a ballpark, with the park-factors project's factors (data/<season>-parks.json).
 // sim.js is the Lineup Sim's engine: when its ?v= changes there (app.js), change it here too, or the
 // two pages load two copies of it
-import { CATS, bullpenOf, cumulative, facing, hitterOf, pitcherOf, prepare } from "./sim.js?v=8";
-import { BAT, HIST_BINS, HIST_NP_WIDTH, PIT, prepareSteal, simulateGames } from "./game-sim.js?v=5";
+import { CATS, bullpenOf, cumulative, facing, hitterOf, pitcherOf, prepare } from "./sim.js?v=9";
+import { BAT, HIST_BINS, HIST_NP_WIDTH, PIT, prepareSteal, simulateGames } from "./game-sim.js?v=6";
 import { BULLPEN_LEAD, PARK_N, homeField, parkAdjust as adjustForPark } from "./park.js?v=3";
 import { boxscoreUrl, bullpenDay, checkSchedule, completedGames, latestGame, lineupKind, parseGame, pkOf, scheduleUrl, seasonUrl } from "./game-load.js?v=8";
 import { teamColors } from "./team-colors.js?v=2";
@@ -59,11 +59,11 @@ function wobaOf(counts) {
 // ---------- data ----------
 function buildEntries() {
   const nameOf = new Map();
-  for (const [id, name, team, counts, pa, cells, bats] of data.players) {
+  for (const [id, name, team, counts, pa, cells, bats, prev] of data.players) {
     nameOf.set(id, name);
     const side = { L: "bats L", R: "bats R", S: "switch" }[bats];
-    entries.set(`p${id}`, { id: `p${id}`, kind: "player", name, team, counts, pa, cells, bats,
-      sub: [team, side, `${pa} PA`].filter(Boolean).join(" · "), search: fold(name) });
+    entries.set(`p${id}`, { id: `p${id}`, kind: "player", name, team, counts, pa, cells, bats, prev,
+      sub: [team, side, `${pa} PA`].filter(Boolean).join(" - "), search: fold(name) });
   }
   const spotsOf = (abbr, label, short, spots) => spots.forEach((s, i) => {
     const pa = countOf(s.counts);
@@ -71,7 +71,7 @@ function buildEntries() {
       : s.top.map(([pid, n]) => `${lastName(nameOf.get(pid) ?? String(pid))} ${Math.round((100 * n) / pa)}%`).join(", ");
     // in the box score: the spot's two main hitters
     const lead = abbr === "MLB" ? `MLB ${ordinal(i + 1)} spot` : s.top.slice(0, 2).map(([pid]) => lastName(nameOf.get(pid) ?? String(pid))).join(" / ");
-    entries.set(`s${abbr}-${i + 1}`, { id: `s${abbr}-${i + 1}`, kind: "spot", name: `${label} · ${ordinal(i + 1)} spot`, spot: `${ordinal(i + 1)} spot`, lead,
+    entries.set(`s${abbr}-${i + 1}`, { id: `s${abbr}-${i + 1}`, kind: "spot", name: `${label} - ${ordinal(i + 1)} spot`, spot: `${ordinal(i + 1)} spot`, lead,
       team: abbr, counts: s.counts, cells: s.cells, pa, sub: who, search: fold(`${label} ${short} ${abbr} ${i + 1} spot`) });
   });
   spotsOf("MLB", "MLB", "mlb league average", data.mlb.spots);
@@ -448,7 +448,8 @@ const penCells = (s) => data.pitching.teams[s.team] ?? data.pitching.relief_cell
 const penName = (s) => (data.pitching.teams[s.team] ? `${teamOf(s.team).short} bullpen` : "MLB bullpen");
 
 // a hitter or spot as facing() takes it (sim.js), Small samples for players
-const specOf = (e) => hitterOf(e.counts, e.cells, { mode: $("platoon").value, league, regress: e.kind === "player" ? Number($("regress").value) : 0, bats: e.bats });
+const specOf = (e) => hitterOf(e.counts, e.cells, { mode: $("platoon").value, league, regress: e.kind === "player" ? Number($("regress").value) : 0, bats: e.bats,
+  prev: e.prev, fill: e.kind === "player" ? data.prev_season?.fill ?? 0 : 0 });
 
 // a team's pitching as game-sim.js takes it: each stage with the other team's nine against it
 function pitchingOf(s, other) {
@@ -552,9 +553,9 @@ function renderSide(s) {
   sel.value = s.plan;
   // his 2026 line, then who follows him
   const e = s.sp, n = countOf(e.counts);
-  const who = e.generic ? `Every 2026 ${handOf(e)} pooled` : `${e.team} · ${handOf(e)} · ${e.gs} GS`;
+  const who = e.generic ? `Every 2026 ${handOf(e)} pooled` : `${e.team} - ${handOf(e)} - ${e.gs} GS`;
   const after = s.plan === "game" ? `the ${penName(s)} in extra innings` : `the ${penName(s)}`;
-  $(`${k}_note`).textContent = `${who} · K ${pct(e.counts[C.K] / n)} · BB ${pct(e.counts[C.BB] / n)} · ${fmtRate(wobaOf(e.counts))} wOBA against`
+  $(`${k}_note`).textContent = `${who} - K ${pct(e.counts[C.K] / n)} - BB ${pct(e.counts[C.BB] / n)} - ${fmtRate(wobaOf(e.counts))} wOBA against`
     + `\nThen ${after}`;
   if (stealData) {
     fillCatchers(s);
@@ -655,10 +656,10 @@ function findStarters(s) {
     return [["2026 pitchers", list.slice(0, 25)]];
   };
 }
-const smallOf = (e) => (e.kind === "player" ? `${e.team} · ${e.pa} PA · ${fmtRate(wobaOf(e.counts))}`
-  : e.kind === "spot" ? `${e.pa.toLocaleString()} PA · ${fmtRate(wobaOf(e.counts))}`
+const smallOf = (e) => (e.kind === "player" ? `${e.team} - ${e.pa} PA - ${fmtRate(wobaOf(e.counts))}`
+  : e.kind === "spot" ? `${e.pa.toLocaleString()} PA - ${fmtRate(wobaOf(e.counts))}`
   : e.generic ? `Every 2026 ${handOf(e)}`
-  : `${e.team} · ${e.gs ? `${e.gs} GS, ${fmtIP(startOutsOf(e))} IP avg` : `${e.pa} BF`} · ${fmtRate(wobaOf(e.counts))}`);
+  : `${e.team} - ${e.gs ? `${e.gs} GS, ${fmtIP(startOutsOf(e))} IP avg` : `${e.pa} BF`} - ${fmtRate(wobaOf(e.counts))}`);
 
 // A search box with a list of suggestions (as app.js's): find(query) gives [heading, entries]
 // sections, choose(entry) takes one, current() is what the box shows when it isn't being typed in.
@@ -737,7 +738,7 @@ let job = null, jobs = 0, worker = null, last = null;
 let useWorker = typeof Worker !== "undefined";
 
 function startWorker() {
-  const w = new Worker(new URL("./game-worker.js?v=5", import.meta.url), { type: "module" });
+  const w = new Worker(new URL("./game-worker.js?v=6", import.meta.url), { type: "module" });
   w.postMessage({ type: "init", tables: { running: data.running, advance: data.advance }, steal: stealData });
   w.onmessage = ({ data: msg }) => {
     if (job && msg.id === job.id) finish(job, msg.res, msg.ms);
@@ -1121,7 +1122,7 @@ function sgHover(ev) {
   t.innerHTML = "<b></b><small></small>";
   t.querySelector("b").textContent = `${k.ab(0)} ${k.runs(a)}, ${k.ab(1)} ${k.runs(h)}`;
   t.querySelector("small").textContent = (!n ? "no games ended here" : n / k.games < 0.0005 ? `${n} of ${k.games.toLocaleString()} games` : `${pct(n / k.games)} of games`)
-    + (final ? (tie ? " · the final score (called tied)" : " · the final score") : "");
+    + (final ? (tie ? " - the final score (called tied)" : " - the final score") : "");
   t.style.left = `${k.m.l + (h + 0.5) * k.c}px`;
   t.style.top = `${k.m.t + (k.M - a) * k.c}px`;
   t.hidden = false;
@@ -1195,7 +1196,7 @@ function showHist(td) {
   // the subtitle: the simulated games' average, and a loaded game's real value (its bar's amber, in bold)
   const val = (x) => (cell.stat === "OUTS" ? fmtIP(Math.round(x)) : f1(x));
   tip.innerHTML = `<b></b><small></small>${histSVG(cell, maxW - 26)}<small>Share of games; under ${100 * HIST_MIN}% left out</small>`;
-  tip.querySelector("b").textContent = `${cell.who} · ${STAT_NAME[cell.stat] ?? cell.stat}`;
+  tip.querySelector("b").textContent = `${cell.who} - ${STAT_NAME[cell.stat] ?? cell.stat}`;
   const sub = tip.querySelector("small");
   sub.textContent = `Avg: ${val(cell.mean)}`;
   if (Number.isInteger(cell.seen)) {
@@ -1235,7 +1236,7 @@ function renderBox() {
       // the catcher's running game: steals and runners caught against him, per game
       const [sb, cs] = res.caught[t], p = document.createElement("p");
       p.className = "note catch-line";
-      p.textContent = `Catcher: ${catcherName(s)} · ${f1(per(sb))} SB and ${f1(per(cs))} CS against a game`
+      p.textContent = `Catcher: ${catcherName(s)} - ${f1(per(sb))} SB and ${f1(per(cs))} CS against a game`
         + (sb + cs ? ` (${pct(cs / (sb + cs))} caught)` : "");
       sec.append(p);
     }
@@ -1331,7 +1332,7 @@ function pitchingTable(arr, s, won, lost, t) {
   const sp = arr.slice(0, nP), pen = arr.slice(nP, 2 * nP);
   const how = { hook: "until the modeled hook", game: "nine innings", bullpen: "opener" }[s.plan] ?? `average start, ${fmtIP(s.from)} IP`;
   const seen = last.observed?.[t];
-  row(s.sp.name, `Starter · ${how}`, sp, "", null, true, (k) => cut(H.pit[t], Pi[k]), s.sp.name, seen?.sp);
+  row(s.sp.name, `Starter - ${how}`, sp, "", null, true, (k) => cut(H.pit[t], Pi[k]), s.sp.name, seen?.sp);
   row(penName(s), `In ${pct(pen[Pi.G] / G)} of games`, pen, "", null, false, (k) => cut(H.pit[t], nP + Pi[k]), penName(s), seen?.pen);
   const total = sp.map((x, i) => x + pen[i]);
   row("Totals", "", total, "total", [won, lost, total[Pi.SV]], true, (k) => cut(H.pitTot[t], Pi[k]), `${teamName(s.team)} pitchers`, seen?.pitTot);
@@ -1401,7 +1402,7 @@ async function boot() {
   const lineupFile = loadLineupData().catch(() => null);
   const parkFile = loadParkData().catch(() => null);
   try {
-    const r = await fetch(new URL(`data/${SEASON}.json?v=5`, import.meta.url));
+    const r = await fetch(new URL(`data/${SEASON}.json?v=6`, import.meta.url));
     if (!r.ok) throw new Error(`data ${r.status}`);
     data = await r.json();
   } catch (e) {

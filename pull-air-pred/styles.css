@@ -1,0 +1,98 @@
+/* pull-air-pred page layout on top of PLPD (shared/plpd.css): the Swing Locations frame (chart beside
+   its tiles on the card's own ground, #292C42) and the xMiss leaderboard */
+[hidden]{display:none !important}
+*{box-sizing:border-box}
+.page{max-width:1280px; margin:0 auto; padding:32px var(--layout-page-content-gutter) 64px; display:flex; flex-direction:column; gap:var(--space-600)}
+.controls{display:flex; flex-direction:column; gap:var(--space-400)}
+.row{display:flex; flex-wrap:wrap; align-items:flex-end; gap:var(--space-400)}
+.fields .grow{flex:1 1 280px}
+.fields .plpd-autocomplete{width:100%}
+#season{min-width:110px; font-variant-numeric:tabular-nums}
+/* the Hitter box's suggestions: season.html's list, ten rows tall before it scrolls */
+.suggest-list{--rows:10; max-height:calc(var(--rows) * 34px + 14px); overflow-y:auto; overscroll-behavior:contain;
+  scrollbar-width:thin; scrollbar-color:var(--navy-500) transparent}
+.suggest-list li span{white-space:nowrap}
+.suggest-list li small{min-width:0; overflow:hidden; text-overflow:ellipsis}
+.suggest-list li.active{background:var(--dropdown-dd-item-hover-bg)}
+.views-row{justify-content:flex-start; align-items:flex-start; gap:var(--space-400) var(--space-800)}
+
+/* chart and tiles side by side; stacked on narrow screens */
+.results{display:grid; grid-template-columns:minmax(0, 640px) minmax(0, 1fr); gap:var(--space-600); align-items:start}
+@media (max-width:1000px){.results{grid-template-columns:minmax(0, 1fr)}}
+.figure{margin:0; border-radius:var(--radius-xl); overflow:hidden; background:#292C42; box-shadow:var(--shadow-pl-data-table-wrap-shadow); aspect-ratio:1/1; max-width:720px; width:100%; justify-self:center}
+.figure canvas{display:block; width:100%; height:100%}
+.side{display:flex; flex-direction:column; gap:var(--space-400); min-width:0}
+.vals{display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px}
+.val{display:flex; flex-direction:column; gap:2px; padding:10px 12px; border-radius:var(--radius-md); background:var(--surfaces-surface-2); border:1px solid var(--surface-border-card); min-width:0}
+.val span{font-family:var(--font-display); font-size:12px; color:var(--text-text-meta)}
+.val b{font-family:var(--font-display); font-size:20px; font-weight:700; color:var(--base-white); font-variant-numeric:tabular-nums; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.val i{font-style:normal; font-size:12px; color:var(--text-text-nav)}
+.val.park b{white-space:normal; font-size:17px; line-height:1.25}
+.small{font-size:13px; color:var(--text-text-nav)}
+
+/* the leaderboard: xMiss's -- sortable, sticky head and names, a row opens that hitter above */
+.board{display:flex; flex-direction:column; gap:var(--space-300)}
+.board-head{display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px var(--space-400)}
+.board-head .plpd-pane__title{margin:0}
+#boardTable td.none{text-align:left; color:var(--text-text-nav); cursor:default}
+input.num{box-sizing:border-box; height:40px; width:110px; padding:0 12px; border:1px solid var(--borders-border-tab);
+  border-radius:var(--radius-lg); background:var(--surfaces-surface-3); box-shadow:var(--shadow-pl-filter-search-input-inset);
+  font-family:var(--font-text); font-size:14px; font-weight:500; line-height:1.2; color:var(--text-text-cell); font-variant-numeric:tabular-nums}
+input.num::placeholder{color:var(--text-text-cell)}
+input.num:hover{background-color:#262940}
+input.num:focus-visible{outline:2px solid var(--brand-brand-cyan); outline-offset:2px}
+.board-wrap{max-height:min(60vh, 560px)}
+#boardTable{width:100%}
+#boardTable th,#boardTable td{padding:6px 10px; text-align:center; white-space:nowrap}
+#boardTable thead th{position:sticky; top:0; z-index:2; font-size:13px}
+#boardTable th button{all:unset; cursor:pointer}
+#boardTable th button:focus-visible{outline:2px solid var(--brand-brand-cyan); outline-offset:2px}
+#boardTable thead th:hover{color:var(--data-table-pl-data-table-cell-text)}
+#boardTable td{font-size:14px; font-variant-numeric:tabular-nums; background:var(--data-table-pl-data-table-scroll-base-bg)}
+#boardTable td.rk{color:var(--text-text-nav); width:1%}
+#boardTable .who{position:sticky; left:0; z-index:1; text-align:left}
+#boardTable thead .who{z-index:3}
+#boardTable td.who{max-width:260px; overflow:hidden; text-overflow:ellipsis}
+#boardTable td.who a{color:var(--brand-brand-cyan); text-decoration:none; font-family:var(--font-display); font-weight:600}
+#boardTable td.who a:hover,#boardTable td.who a:focus-visible{text-decoration:underline}
+#boardTable td.who .meta{margin-left:8px; color:var(--text-text-nav); font-size:13px}
+#boardTable td.x{font-family:var(--font-display); font-weight:700}
+#boardTable td.tm{color:var(--text-text-nav)}
+#boardTable .first{border-left:1px solid var(--data-table-pl-data-table-header-border)}
+#boardTable tbody tr{cursor:pointer}
+#boardTable tbody tr:hover td{background:var(--data-table-pl-data-table-row-hover-bg)}
+#boardTable tbody tr.on td{background:var(--data-table-pl-data-table-row-open-bg)}
+#boardTable tbody tr:last-child td{border-bottom:0}
+
+.how .plpd-prose p{margin:0 0 10px}
+.how .plpd-prose p:last-child{margin-bottom:0}
+/* How it works: collapsed until opened; the title is the toggle, with a chevron that turns */
+.how summary{display:flex; align-items:center; gap:10px; cursor:pointer; list-style:none; width:max-content}
+.how summary::-webkit-details-marker{display:none}
+.how summary::before{content:""; width:8px; height:8px; border-right:2px solid var(--brand-brand-cyan);
+  border-bottom:2px solid var(--brand-brand-cyan); transform:rotate(-45deg); transition:transform .15s}
+.how details[open] summary::before{transform:rotate(45deg)}
+.how summary:focus-visible{outline:2px solid var(--brand-brand-cyan); outline-offset:4px; border-radius:4px}
+.how .plpd-pane__title{margin:0}
+.how details[open] summary{margin-bottom:10px}
+.valid-wrap{margin:4px 0 14px}
+.valid{width:100%}
+.valid caption{caption-side:top; text-align:left; padding:10px 12px 8px; font-size:13px; color:var(--text-text-nav)}
+.valid th,.valid td{padding:7px 10px; font-size:13px; text-align:right; white-space:nowrap}
+.valid th:first-child,.valid td:first-child{text-align:left}
+.valid tr.hl td{font-weight:600; color:var(--base-white)}
+
+@media (max-width:600px){
+  .page{padding-top:20px; gap:var(--space-400)}
+  .row{gap:12px}
+  .fields .plpd-filter-field{flex:1 1 40%}
+  .fields .grow{flex-basis:100%}
+  #season{width:100%}
+  #png{flex:1 1 40%; align-self:flex-end}
+  .board-wrap{max-height:65vh}
+  #boardTable th,#boardTable td{padding:6px 8px}
+  #boardTable td.who{max-width:150px}
+  #boardTable td.who .meta{display:none}
+}
+h1,h2,h3{text-wrap:balance}
+p{text-wrap:pretty}
