@@ -206,7 +206,7 @@ p,li,.note,.prov{text-wrap:pretty}
 
 <script src="/shared/share-image.js?v=2"></script>
 <script src="card.js?v=32"></script>
-<script src="season-range.js?v=6"></script>
+<script src="season-range.js?v=7"></script>
 <script>
 (function () {
   var $ = function (id) { return document.getElementById(id); };
@@ -223,8 +223,11 @@ p,li,.note,.prov{text-wrap:pretty}
   var params = new URLSearchParams(location.search);
   var CARDS = new URL(params.get('cards') || 'https://data.blandalytics.com/cards/', location.href).href;
   var MLB = 'mlb';
-  var LEVELS = [['mlb', 'MLB'], ['aaa', 'Triple-A'], ['afx', 'Single-A'], ['int', 'WBC']];
+  var LEVELS = [['mlb', 'MLB'], ['aaa', 'Triple-A'], ['afx', 'Single-A'], ['int', 'WBC'], ['lidom', 'LIDOM']];
   var TOURNAMENTS = {int: true};      // a level whose season is a tournament, not a regular season
+  // a level whose dates no other level's season shares: the World Baseball Classic's March,
+  // the Dominican Winter League's October to December
+  var OWN_DATES = {int: true, lidom: true};
   var level = MLB;
   var levelIx = {};                   // each level's seasons index, for the levels with season cards
   function seasonsUrl(code) { return new URL(code + '/seasons/index.json', CARDS).href; }
@@ -232,9 +235,10 @@ p,li,.note,.prov{text-wrap:pretty}
   function atLevel() { return level === MLB ? '' : levelName(level) + ' '; }  // 'Triple-A ', or nothing for MLB
   var LOGO = 'PitcherList_Stats_watermark_with_logo.webp';
   // the pitch threshold over a full season at each level, prorated by the games played: half
-  // MLB's below it, where pitchers throw far fewer pitches, and 50 over the World Baseball
-  // Classic's pool games (its pitchers top out near 130)
-  var FULL_MIN = {mlb: 1000, aaa: 500, afx: 500, int: 50};
+  // MLB's below it, where pitchers throw far fewer pitches, 50 over the World Baseball
+  // Classic's pool games (its pitchers top out near 130), and 200 over the Dominican Winter
+  // League's 50 games (about the minors' rate a game; a third of its pitchers clear it)
+  var FULL_MIN = {mlb: 1000, aaa: 500, afx: 500, int: 50, lidom: 200};
   var seasons = {};                   // the seasons index's seasons
   var season = null;                  // the chosen season's index
   var seasonCache = {}, cardCache = {};
@@ -477,7 +481,7 @@ p,li,.note,.prov{text-wrap:pretty}
     if (!window.Worker) return;
     if (kdeWorker && kdeFor !== id) { kdeWorker.terminate(); kdeWorker = null; }
     if (!kdeWorker) {
-      try { kdeWorker = new Worker('kde-worker.js?v=5'); } catch (err) { return; }
+      try { kdeWorker = new Worker('kde-worker.js?v=6'); } catch (err) { return; }
       kdeWorker.onmessage = function (ev) {
         var d = ev.data;
         kdeFor = null; busy.hidden = true;
@@ -668,10 +672,10 @@ p,li,.note,.prov{text-wrap:pretty}
   });
   // another level opens on the same season if it has one (else its latest), at its own
   // threshold, and keeps the pitcher on stage if he is listed there too, and the range (to
-  // set the same dates side by side at MLB and Triple-A) unless it goes to or from a
-  // tournament, whose dates (the World Baseball Classic's March) no other level shares
+  // set the same dates side by side at MLB and Triple-A) unless it goes to or from a level
+  // whose dates no other shares (OWN_DATES)
   levelSel.addEventListener('change', function () {
-    if (TOURNAMENTS[levelSel.value] || TOURNAMENTS[level]) fromIn.value = toIn.value = '';
+    if (OWN_DATES[levelSel.value] || OWN_DATES[level]) fromIn.value = toIn.value = '';
     openLevel(levelSel.value, false);
   });
   var minTimer = null;

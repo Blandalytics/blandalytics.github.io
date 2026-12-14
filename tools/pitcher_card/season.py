@@ -3,7 +3,7 @@ into a card dict that card.js draws with its season layout, for the Season Cards
 (pitcher-cards/season.html).
 
     python season.py --publish                    # this season's MLB cards, into the bucket
-    python season.py --level aaa --publish        # Triple-A's (afx: Single-A's)
+    python season.py --level aaa --publish        # Triple-A's (afx: Single-A's, lidom: LIDOM's)
     python season.py --year 2023 --publish        # a past season's, from the archive
     python season.py --out ../../pitcher-cards    # into a folder instead (cards/mlb/seasons/)
     python season.py --out DIR 694819 808967      # only these pitchers
@@ -13,10 +13,13 @@ into a card dict that card.js draws with its season layout, for the Season Cards
 
 A level is one of LEVELS: MLB, Triple-A (aaa), Single-A (afx, whose Statcast is the Florida
 State League's alone) or the World Baseball Classic (int), each a Stats API sport code as the
-game cards' are. A season is its regular-season games at that level (the level's schedule,
-gameType R); the World Baseball Classic's is its tournament (pool play and the knockout rounds,
-gameTypes F, D, L and W), without its exhibitions, and its card is titled for the tournament
-rather than a season. This season's game
+game cards' are, or the Dominican Winter League (lidom), one league of the game cards' winter
+leagues (win, which also has the Arizona Fall League): its cards are pooled from win's game
+cards in its schedule, and its lines are its league's alone. A season is its regular-season
+games at that level (the level's schedule, gameType R); LIDOM's, which runs from October into
+December, is the year it begins; the World Baseball Classic's is its tournament (pool play
+and the knockout rounds, gameTypes F, D, L and W), without its exhibitions, and its card is
+titled for the tournament rather than a season. This season's game
 cards are the Game Cards page's (cards/<level>/data/<date>.json); a past season's, built the
 same way but without comparison seasons, are kept apart in cards/<level>/archive/<date>.json
 so the Game Cards page doesn't list them (MLB's alone so far). Each day is fetched once into
@@ -120,16 +123,20 @@ PITCH_KEYS = ("t", "hb", "ivb", "x", "z", "stand", "velo", "d", "plvStuff+", "PL
 
 
 class Level(NamedTuple):
-    """A level the season cards are built for: its Stats API sport code (the game cards'
-    cards/<code>/), sportId, name, the games each team plays in a full regular season there
-    (what the page prorates its pitch threshold by), and the Stats API game types its season
-    is (R, a regular season; else a tournament's rounds)."""
+    """A level the season cards are built for: its code (the season cards' cards/<code>/),
+    sportId, name, the games each team plays in a full regular season there (what the page
+    prorates its pitch threshold by), and the Stats API game types its season is (R, a
+    regular season; else a tournament's rounds). A level is a Stats API sport, whose code is
+    the game cards' for it, or one ``league`` (its leagueId) of a sport whose game cards are
+    under ``cards`` (cards/<cards>/)."""
 
     code: str
     sport: int
     name: str
     full_games: int
     game_types: str = "R"
+    league: int | None = None
+    cards: str | None = None
 
     @property
     def tournament(self) -> bool:
@@ -140,8 +147,16 @@ class Level(NamedTuple):
         return f"cards/{self.code}/seasons"
 
     @property
+    def game_cards(self) -> str:  # the game cards' level code
+        return self.cards or self.code
+
+    @property
     def archive(self) -> str:  # past seasons' game cards, which only the season cards read
-        return f"cards/{self.code}/archive"
+        return f"cards/{self.game_cards}/archive"
+
+    @property
+    def leagues(self) -> dict:  # the Stats API query parameter for its league, if one
+        return {"leagueId": self.league} if self.league else {}
 
 
 LEVELS = {lv.code: lv for lv in (
@@ -150,6 +165,8 @@ LEVELS = {lv.code: lv for lv in (
     Level("afx", 14, "Single-A", 132),
     # pool play and the knockout rounds; its full_games is a team's pool games
     Level("int", 51, "World Baseball Classic", 4, "F,D,L,W"),
+    # the Dominican Winter League, one of the winter leagues' (sportId 17)
+    Level("lidom", 17, "LIDOM", 50, league=131, cards="win"),
 )}  # fmt: skip
 MLB = LEVELS["mlb"]
 
@@ -166,7 +183,8 @@ def schedule(s: requests.Session, year: int, level: Level) -> dict[int, Game]:
     """The level's regular-season games by gamePk. A game listed on two dates (postponed,
     or suspended and resumed) is kept on the one it was finished on."""
     fields = "dates,date,games,gamePk,status,codedGameState,teams,home,away,team,id"
-    q = {"sportId": level.sport, "season": year, "gameType": level.game_types, "fields": fields}
+    q = {"sportId": level.sport, "season": year, "gameType": level.game_types, "fields": fields,
+         **level.leagues}  # fmt: skip
     r = s.get(f"{STATSAPI}/schedule", params=q, timeout=60)
     r.raise_for_status()
     games: dict[int, Game] = {}
@@ -188,11 +206,18 @@ def team_games(games: dict[int, Game], through: str) -> float:
 
 
 def current_season(s: requests.Session, level: Level) -> int:
-    """This year's season once the level's regular season has begun, else last year's."""
+    """This year's season once the level's regular season has begun, else last year's (a
+    league's own dates: its sport's are its leagues' earliest)."""
     today = dt.date.today()
-    q = {"sportId": level.sport}
-    se = s.get(f"{STATSAPI}/seasons/{today.year}", params=q, timeout=30).json()
-    start = (se.get("seasons") or [{}])[0].get("regularSeasonStartDate")
+    if level.league:
+        q = {"season": today.year, "fields": "leagues,seasonDateInfo,regularSeasonStartDate"}
+        r = s.get(f"{STATSAPI}/league/{level.league}", params=q, timeout=30).json()
+        info = (r.get("leagues") or [{}])[0].get("seasonDateInfo") or {}
+    else:
+        q = {"sportId": level.sport}
+        se = s.get(f"{STATSAPI}/seasons/{today.year}", params=q, timeout=30).json()
+        info = (se.get("seasons") or [{}])[0]
+    start = info.get("regularSeasonStartDate")
     return today.year if start and start <= today.isoformat() else today.year - 1
 
 
@@ -204,9 +229,9 @@ def sources(s: requests.Session, games: dict[int, Game], level: Level) -> list[S
     Game Cards page's for the days it has (named by their card count, so a day that gains
     cards is fetched again), else the archive's."""
     days = s.get(f"{BUCKET}/index.json", params={"v": dt.datetime.now().timestamp()}, timeout=60)
-    carded = days.json().get("levels", {}).get(level.code, {}).get("days", {})
+    carded = days.json().get("levels", {}).get(level.game_cards, {}).get("days", {})
     dates = sorted({g.date for g in games.values() if g.final})
-    code = level.code
+    code = level.game_cards
     if any(d in carded for d in dates):
         lo, hi = dates[0], dates[-1]
         return [(d, f"{BUCKET}/{code}/data/{d}.json", f"{d}-{n}") for d, n in sorted(carded.items())
@@ -541,11 +566,12 @@ def combined(stats: list[dict]) -> dict:
 
 
 def person(s: requests.Session, pid: int, year: int, level: Level) -> Person:
-    """A pitcher's birth date and his season's pitching lines at a level (its game types):
-    one per team he pitched for, and the season's (for a traded pitcher the total, else his
-    one line)."""
+    """A pitcher's birth date and his season's pitching lines at a level (its game types,
+    and its league's alone): one per team he pitched for, and the season's (for a traded
+    pitcher the total, else his one line)."""
+    league = f",leagueId={level.league}" if level.league else ""
     stats = (f"stats(group=[pitching],type=[season],season={year},gameType=[{level.game_types}],"
-             f"sportId={level.sport})")  # fmt: skip
+             f"sportId={level.sport}{league})")  # fmt: skip
     q = {"hydrate": stats}
     r = s.get(f"{STATSAPI}/people/{pid}", params=q, timeout=30)
     r.raise_for_status()
@@ -727,7 +753,7 @@ def orgs(s: requests.Session, year: int, level: Level) -> dict[int, str]:
         return r.json().get("teams", [])
 
     mlb = {t["id"]: TEAM_ABBR.get(t["abbreviation"], t["abbreviation"]) for t in teams(MLB.sport)}
-    minors = [t for t in teams(level.sport) if t.get("parentOrgId") in mlb]
+    minors = [t for t in teams(level.sport) if t.get("parentOrgId") in mlb]  # none in winter
     return {t["id"]: mlb[t["parentOrgId"]] for t in minors}
 
 
@@ -930,7 +956,7 @@ def publish(st, s: requests.Session, level: Level, year: int, sched: dict[int, G
 def archive(st, folder: str, level: Level) -> None:
     """A past season's game cards at a level, built by build_site.py --out ``folder``, into
     the archive the season cards are pooled from."""
-    src = os.path.join(folder, "cards", level.code, "data")
+    src = os.path.join(folder, "cards", level.game_cards, "data")
     names = sorted(n for n in os.listdir(src) if n.endswith(".json"))
     for name in names:
         with open(os.path.join(src, name), "rb") as fh:
@@ -994,7 +1020,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("pitchers", nargs="*", type=int, help="MLBAM ids (default: every pitcher)")
     ap.add_argument("--level", choices=LEVELS, default="mlb",
-                    help="mlb, aaa, afx or int (default: mlb)")  # fmt: skip
+                    help="mlb, aaa, afx, int or lidom (default: mlb)")  # fmt: skip
     ap.add_argument("--year", type=int, help="the season (default: this one, or last until then)")
     ap.add_argument("--publish", action="store_true", help="write the cards to the bucket")
     ap.add_argument("--out", help="write the cards to this folder instead")

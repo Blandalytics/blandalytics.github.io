@@ -22,10 +22,11 @@
 
   const STATSAPI = "https://statsapi.mlb.com/api/v1";
   const FASTBALLS = ["FF", "SI", "FC"];
-  // season.py's LEVELS: sportId, name, and the game types its season is (a tournament's rounds)
+  // season.py's LEVELS: sportId, name, the game types its season is (a tournament's rounds),
+  // and the leagueId of a level that is one league of its sport (LIDOM, of the winter leagues)
   const LEVELS = {
     mlb: [1, "MLB", "R"], aaa: [11, "Triple-A", "R"], afx: [14, "Single-A", "R"],
-    int: [51, "World Baseball Classic", "F,D,L,W"],
+    int: [51, "World Baseball Classic", "F,D,L,W"], lidom: [17, "LIDOM", "R", 131],
   };
   // grades.DESC_MAP: a pitch's call to its outcome family
   const DESC = {
@@ -89,9 +90,9 @@
 
   // ---- the summary line's stats ----
   function statsUrl(file, from, to) {
-    const [sport, , types] = LEVELS[file.level] || LEVELS.mlb;
+    const [sport, , types, league] = LEVELS[file.level] || LEVELS.mlb;
     const start = from || `${file.season}-01-01`, end = to || `${file.season}-12-31`;
-    const h = `stats(group=[pitching],type=[byDateRange],startDate=${start},endDate=${end},gameType=[${types}],sportId=${sport})`;
+    const h = `stats(group=[pitching],type=[byDateRange],startDate=${start},endDate=${end},gameType=[${types}],sportId=${sport}${league ? `,leagueId=${league}` : ""})`;
     return `${STATSAPI}/people/${file.pitcher_id}?hydrate=${encodeURIComponent(h)}`;
   }
   // season.py's person().lines: by team id, and the range's total at null (a traded
