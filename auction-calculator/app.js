@@ -855,7 +855,10 @@ function matchesPos(p, pos) {
   if (!pos) return true;
   if (pos === "h" || pos === "p") return p.type === pos || (pos === "p" && !!p.twoWay);
   const parts = p.pos.split(/[,/ ]+/);
-  if (pos === "OF") return parts.some((x) => ["OF", "LF", "CF", "RF"].includes(x));
+  // a slot that takes several positions takes anyone at one of them, as its lineup slot does: CI
+  // (1B, 3B), MI (2B, SS), OF (LF, CF, RF too). UT stays the hitters listed there (DH only)
+  const types = C.SLOT_TYPES[pos];
+  if (types) return parts.some((x) => types.includes(x));
   return parts.includes(pos);
 }
 

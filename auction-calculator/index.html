@@ -350,7 +350,8 @@ button:not(.tip,.link,.settoggle):active:not(:disabled){transform:scale(.96)}
         <label class="grow"><b>Player</b><input id="search" type="search" placeholder="Search by name or team"></label>
         <label><b>Position</b><select id="pos">
           <option value="">All players</option><option value="h">Hitters</option><option value="p">Pitchers</option>
-          <option>C</option><option>1B</option><option>2B</option><option>3B</option><option>SS</option><option>OF</option><option>UT</option>
+          <option>C</option><option>1B</option><option>2B</option><option>3B</option><option>SS</option>
+          <option value="CI">CI (1B, 3B)</option><option value="MI">MI (2B, SS)</option><option>OF</option><option>UT</option>
           <option>SP</option><option>RP</option></select></label>
         <fieldset class="view"><legend>View</legend>
           <div class="seg">
@@ -372,6 +373,6 @@ button:not(.tip,.link,.settoggle):active:not(:disabled){transform:scale(.96)}
   </div>
 </main>
 <div id="tip" role="tooltip" hidden></div>
-<script type="module" src="app.js?v=40"></script>
+<script type="module" src="app.js?v=41"></script>
 </body>
 </html>
