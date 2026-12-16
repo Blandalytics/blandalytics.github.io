@@ -1803,3 +1803,29 @@ python tools/nba_shot_charts/build_data.py --out /tmp/nba     # write the files,
 To try the page on local files, serve the repo on port 8000 and add
 `?data=/tools/nba_shot_charts/cache/web/` with the files under `cache/web/nba/`. After any change
 to the JavaScript, bump the `?v=` on `app.js` in `index.html` and on the module imports.
+
+## Curriculum planner (unlisted)
+
+[blandalytics.com/prek-planner/](https://blandalytics.com/prek-planner/) is not linked from the
+homepage, menu or footer and carries `noindex`. It is a month-by-month scope-and-sequence planner
+for two students: each box holds items flagged for one student or both, shown together, side by
+side, or one student at a time, and it exports a one-page US Letter PDF.
+
+The page keeps no data and the repo holds none: the plan lives in a Google Sheet, reached through
+an Apps Script web app that the sheet's owner deploys from the sheet. Visitors type a passcode,
+which the script checks on every call.
+
+| file | role |
+|---|---|
+| `prek-planner/index.html` | the page: the grid, the editors, the PDF, and the calls to the script |
+| `prek-planner/apps-script/Code.gs` | the script to paste into the sheet (Extensions > Apps Script): reads the tab and its merges, and writes one box or the whole grid |
+
+Sheet layout: title in A1, months across row 2 from C2, then two rows per subject (the subject in
+column A, the first student's name in column B, the second student's below it). Each line in a
+cell is one item. A cell merged over both rows is shared; otherwise each row lists that student's
+items. Box edits rewrite only that pair of cells; adding, renaming or reordering subjects or months
+rewrites the grid's values and merges, leaving formatting where it is.
+
+The script's URL is not in the page (`SCRIPT_URL` is empty): a device connects from the setup
+screen, or from a link made with "Copy link for others" (`#connect=<url>`), and keeps the URL,
+the passcode and the last copy of the plan in `localStorage`.
