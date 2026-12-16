@@ -9,9 +9,11 @@
 //
 // table: { version, settings: { teams, slots, pitcherSlots, bench, budget, minBid, format, weeks,
 //          hitterCats, pitcherCats, phi }, perSGP, fillTargets: { h: { role: target }, p: {...} },
+//          fillTime: { h, p } (calc.js: "il", the fill is proj's PA_IL / IP_IL; "season", up to the target),
 //          players: [{ type, name, mlbamid, team, pos, value, sgpar, drafted, valuedAt, proj }] }
 // proj holds the projection's counts that the draft's categories are built from (the same names
-// as the risk file's stats; a pitcher's HD is written as HLD and TBF as BF).
+// as the risk file's stats; a pitcher's HD is written as HLD and TBF as BF), and his time on the
+// injured list (PA_IL, IP_IL; 0 where the file has none).
 //
 // With the risk-aware $ (result.risk from risk.js applyRisk, on a run with debug: true) each player
 // also carries risk: { value (the risk-aware $), ce, bid (CE at the calculator's prices), eff
@@ -21,8 +23,8 @@
 // risk.js dollarsOf takes it), settings }. The engine recomputes CE with its own M, S, H (py/ce.py).
 
 export const PROJ_COLS = {
-  h: ["PA", "AB", "H", "2B", "3B", "HR", "R", "RBI", "SB", "CS", "BB", "HBP", "SF", "K", "G"],
-  p: ["IP", "BF", "G", "GS", "W", "L", "QS", "SV", "HLD", "BS", "K", "ER", "H", "BB", "HBP", "HR"],
+  h: ["PA", "AB", "H", "2B", "3B", "HR", "R", "RBI", "SB", "CS", "BB", "HBP", "SF", "K", "G", "PA_IL"],
+  p: ["IP", "BF", "G", "GS", "W", "L", "QS", "SV", "HLD", "BS", "K", "ER", "H", "BB", "HBP", "HR", "IP_IL"],
 };
 const ALIAS = { BF: "TBF", HLD: "HD" };   // the auction CSVs' names for the risk file's stats
 
@@ -84,6 +86,7 @@ export function draftTable(result, H, P, s) {
     },
     perSGP: result.perSGP,
     fillTargets: { h: targets(result.fillTargets && result.fillTargets.h), p: targets(result.fillTargets && result.fillTargets.p) },
+    fillTime: result.fillTime,
     risk,
     players,
   };

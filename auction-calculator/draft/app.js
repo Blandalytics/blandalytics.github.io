@@ -2,12 +2,12 @@
 // console driven by the worker (worker.js -> py/web_api.py). The league and the payout come from the
 // calculator's saved settings (setup.js); the projections, the position eligibility file and the
 // risk files load as the calculator loads them (?data=<base>, ?riskdata=<base>).
-import * as C from "../calc.js?v=25";
-import * as R from "../risk.js?v=3";
+import * as C from "../calc.js?v=26";
+import * as R from "../risk.js?v=4";
 import { fetchFile } from "../manifest.js?v=1";
-import { STORE, buildTable, draftRisk, eligibilityFrom, riskSettingsFrom, sessionConfig, settingsFrom, unsupported } from "./setup.js?v=7";
+import { STORE, buildTable, draftRisk, eligibilityFrom, riskSettingsFrom, sessionConfig, settingsFrom, unsupported } from "./setup.js?v=8";
 
-const VERSION = "3";   // bump with every deploy: it busts the cache on the worker and the Python files
+const VERSION = "4";   // bump with every deploy: it busts the cache on the worker and the Python files
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 const isNum = (v) => typeof v === "number" && Number.isFinite(v);

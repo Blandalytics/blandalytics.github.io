@@ -2,8 +2,8 @@
 // beside it. The model is calc.js; the default projections are two CSVs in the bucket, and the
 // positions come from a third, last season's games by position.
 
-import * as C from "./calc.js?v=25";
-import * as R from "./risk.js?v=3";
+import * as C from "./calc.js?v=26";
+import * as R from "./risk.js?v=4";
 import { fetchFile } from "./manifest.js?v=1";
 
 const $ = (id) => document.getElementById(id);
@@ -615,6 +615,11 @@ function update() {
     warnings.push("Projections without a Team column can't be filtered to AL/NL-Only; that side is priced over every player.");
   }
   if (!result.converged) warnings.push("The values didn't settle in 20 passes; these use the mean of the last two.");
+  // A file without injured-list time is filled the only way it can be, up to a full season
+  const noIL = s.fillPT ? ["h", "p"].filter((k) => result.fillTime[k] === "season") : [];
+  if (noIL.length) {
+    warnings.push(`The ${noIL.map((k) => (k === "h" ? "hitters" : "pitchers")).join(" and ")} file${noIL.length > 1 ? "s have" : " has"} no injured-list time (${noIL.map((k) => C.IL_COLS[k]).join(", ")}), so Fill missing playing time fills those players up to a full season, part-timers included.`);
+  }
   if (eligError) warnings.push(`The position eligibility file didn't load (${eligError}), so positions are the projections' own.`);
   if (plOn()) {
     if (pl.state === "idle" || pl.state === "loading") { warnings.push("Loading the Pitcher List ranks…"); loadPL(); }
@@ -668,7 +673,7 @@ function showLock() {
 }
 
 // A row's stats and stat dollars on one side: its own, or a two-way player's pitching. With
-// Roster impact on, the stats are his line with the time he doesn't play filled at replacement
+// Roster impact on, the stats are his line with the time he misses filled at replacement
 const impact = () => $("impact").checked && !$("impact").disabled && view() === "stats";
 const lineOf = (r) => (impact() && r.full ? r.full : r.stats);
 const statsOf = (p, side) => (p.type === side ? lineOf(p) : side === "p" && p.twoWay ? lineOf(p.twoWay) : null);
@@ -778,10 +783,14 @@ function breakdownColumns() {
       (p) => (b(p) ? b(p).baseline : NaN)),
     part("b:pos", "Position", "His position's premium over his side's deepest position", (p) => (b(p) ? b(p).position : NaN)),
   ];
-  const share = result.settings.fillShare ?? 1;
-  if (any("fill")) base.push(part("b:fill", "Playing time", "His playing time against his role's full season (its 90th percentile among drafted players; 60 IP at most for a reliever), at replacement: past it, the extra; short of it, "
-    + (share < 1 ? `the ${Math.round(100 * (1 - share))}% of the time he misses that his team doesn't fill (Share filled)` : "nothing, since his team fills the time at replacement")
-    + ". A catcher's is his shorter season, the time he misses filled at catchers' rates",
+  const share = result.settings.fillShare ?? 1, time = result.fillTime;
+  const season = "up to that season";
+  const what = time.h === time.p ? (time.h === "il" ? "his time on the injured list" : season)
+    : `his time on the injured list for ${time.h === "il" ? "hitters" : "pitchers"}, ${season} for ${time.h === "il" ? "pitchers" : "hitters"}`;
+  if (any("fill")) base.push(part("b:fill", "Playing time", (filled
+    ? `His playing time, with what his team fills for him (${share < 1 ? `${Math.round(100 * share)}% of ` : ""}${what}), against his role's full season (its 90th percentile among drafted players; 60 IP at most for a reliever), at replacement: past it, the extra; short of it, what it costs`
+    : "His playing time against his role's full season, at replacement")
+    + ". A catcher's is against the other hitters' season, the time he misses filled at catchers' rates",
   (p) => (b(p) ? b(p).fill : NaN)));
   if (any("specialist")) base.push(part("b:spec", "Specialist", "Roto: a category far above replacement buys standings points on a curve, not a line", (p) => (b(p) ? b(p).specialist : NaN)));
   if (any("lock")) base.push(part("b:lock", "Lineup lock", "What a binding lineup lock takes from an SP: he keeps his tier's share of his value above replacement", (p) => (b(p) ? b(p).lock : NaN)));

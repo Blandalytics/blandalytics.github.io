@@ -8,6 +8,7 @@ time of each decision type at the first stop.
 import json
 import math
 import os
+import struct
 import sys
 import time
 
@@ -71,7 +72,7 @@ def pool_fill_and_draws():
             continue
         k = j[int(POOL.mlbam[i])]
         for d in range(50):
-            gap = max(0.0, POOL.fill_target[i] - x["PA"][k, d])
+            gap = x["PA_IL"][k, d] if POOL.fill_il[i] else max(0.0, POOL.fill_target[i] - x["PA"][k, d])
             assert abs(POOL.draws[i, d, c_r] - (x["R"][k, d] + gap * POOL.fill_rate[i, c_r])) < 1e-9
             assert abs(POOL.draws[i, d, c_ab] - (x["AB"][k, d] + gap * POOL.fill_rate[i, c_ab])) < 1e-9
         checked += 1
@@ -83,6 +84,36 @@ def pool_fill_and_draws():
     assert (POOL.draws[POOL.side == "h"][:, :, pit] == 0).all() and (POOL.draws[POOL.side == "p"][:, :, hit] == 0).all()
     # the fill targets are calc.js's
     assert abs(POOL.fill_target[POOL.side == "h"].max() - T["fillTargets"]["h"]["H"]) < 1e-9
+
+
+def with_stat(buf, name, value):
+    """The risk file with one more stat, `value` (a whole number) in every draw."""
+    (h,) = struct.unpack("<I", buf[4:8])
+    head = json.loads(buf[8 : 8 + h].decode("utf-8"))
+    head["stats"] = [k for k in head["stats"] if k != name] + [name]
+    p, n = head["players"], head["draws"]
+    body = buf[8 + h :][: 4 * p + 2 * (len(head["stats"]) - 1) * p * n]
+    text = json.dumps(head).encode("utf-8")
+    return buf[:4] + struct.pack("<I", len(text)) + text + body + np.full(p * n, value, "<u2").tobytes()
+
+
+@test
+def fill_by_injured_list_time():
+    """With injured-list time the fill is that time alone, each draw's own, pitchers' back from outs."""
+    t = json.loads(TABLE)
+    t["fillTime"] = {"h": "il", "p": "il"}
+    for p in t["players"]:
+        p["proj"]["PA_IL" if p["type"] == "h" else "IP_IL"] = 30.0
+    bare = json.loads(TABLE)
+    bare["fillTime"] = {"h": "il", "p": "il"}
+    for p in bare["players"]:
+        p["proj"].pop("PA_IL", None), p["proj"].pop("IP_IL", None)
+    a = Pool(t, LG, {"h": with_stat(RH, "PA_IL", 45), "p": with_stat(RP, "IP_IL_outs", 36)})
+    b = Pool(bare, LG, {"h": with_stat(RH, "PA_IL", 0), "p": with_stat(RP, "IP_IL_outs", 0)})
+    draw = np.where(a.side == "h", 45.0, 12.0)
+    assert np.allclose(a.proj_filled - b.proj_filled, 30.0 * a.fill_rate)
+    assert np.allclose(a.draws - b.draws, (draw[:, None] * a.fill_rate)[:, None, :])
+    assert np.allclose(b.proj_filled, b.proj), "no injured-list time, nothing filled"
 
 
 # ---- scoring ------------------------------------------------------------------------------------

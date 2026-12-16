@@ -14,9 +14,9 @@
 // --cfg: also write the worker's Session cfg for these choices (setup.js sessionConfig), as the page sends it;
 // the choices' payout and playoff teams also go to risk.js, as on the page (setup.js draftRisk).
 import { readFileSync, writeFileSync } from "node:fs";
-import * as C from "../calc.js?v=25";
-import * as R from "../risk.js?v=3";
-import { buildTable, draftRisk, eligibilityFrom, riskSettingsFrom, sessionConfig, settingsFrom } from "./setup.js?v=7";
+import * as C from "../calc.js?v=26";
+import * as R from "../risk.js?v=4";
+import { buildTable, draftRisk, eligibilityFrom, riskSettingsFrom, sessionConfig, settingsFrom } from "./setup.js?v=8";
 
 const argv = process.argv.slice(2);
 const opt = (name, n = 1) => {

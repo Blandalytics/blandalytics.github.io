@@ -8,8 +8,10 @@ files (projections repository, src/valuation/risk_draws.py) give 50 stratified r
 player's season counts.  A player without draws gets his projection as his only outcome.
 
 Per player and draw the pool holds the league's *components* (league.COMPONENTS) with the
-playing-time fill applied as calc.js applies it: what a player does not play, up to his role's target
-(calc.js fillTargets), is filled with the role's replacement production per PA or IP.  The
+playing-time fill applied as calc.js applies it: the time a player misses on the injured list (the
+draw's own PA_IL or IP_IL) is filled with the role's replacement production per PA or IP.  Where the
+projections have no injured-list time (the table's fillTime is "season"), what he does not play up to
+his role's target (calc.js fillTargets) is filled instead.  The
 replacement production is the PA- or IP-weighted mean of the projections of the players ranked a
 tier (teams) either side of the role's drafted cutoff by $ value (calc.js fillSpecOf ranks by its
 bare SGP; DESIGN.md section 5).
@@ -24,10 +26,12 @@ from league import COMPONENTS
 
 MAGIC = b"RSK1"
 STAT_ALIAS = {"HD": "HLD", "TBF": "BF"}
+IL_STAT = {"h": "PA_IL", "p": "IP_IL"}  # the time missed on the injured list, in PA and IP
 
 
 def decode(buf):
-    """(header, mlbam, {stat: [players, draws] float}) of a risk file; IP back in innings.
+    """(header, mlbam, {stat: [players, draws] float}) of a risk file; IP back in innings, and a stat
+    counted in outs (IP_IL_outs) in innings under its name without the _outs (IP_IL).
     A numpy-only port of src.valuation.risk_draws.decode."""
     buf = bytes(buf)
     if buf[:4] != MAGIC:
@@ -39,6 +43,7 @@ def decode(buf):
     mlbam = np.frombuffer(buf, "<i4", p, o).astype(np.int64)
     arr = np.frombuffer(buf, "<u2", s * p * n, o + 4 * p).reshape(s, p, n).astype(float)
     x = {k: arr[i] / 3 if (k == "IP" and head.get("ip_in_outs")) else arr[i] for i, k in enumerate(head["stats"])}
+    x = {(k[:-5] if k.endswith("_outs") else k): (v / 3 if k.endswith("_outs") else v) for k, v in x.items()}
     return head, mlbam, x
 
 
@@ -130,7 +135,12 @@ class Pool:
         none = (0.0, np.zeros(len(comps)))
         self.fill_target = np.array([fill[p["type"]].get(p["role"], none)[0] for p in kept], float)
         self.fill_rate = np.array([fill[p["type"]].get(p["role"], none)[1] for p in kept], float)  # [n, comps]
-        self.proj_filled = self.proj + np.maximum(0.0, self.fill_target - self.proj_pt)[:, None] * self.fill_rate
+        # the time the fill replaces: his injured-list time, or all of it short of his role's target
+        rule = table.get("fillTime") or {}
+        self.fill_il = np.array([rule.get(p["type"]) == "il" for p in kept])
+        self.proj_il = np.array([max(0.0, p["proj"].get(IL_STAT[p["type"]], 0.0)) for p in kept], float)
+        self.proj_missed = np.where(self.fill_il, self.proj_il, np.maximum(0.0, self.fill_target - self.proj_pt))
+        self.proj_filled = self.proj + self.proj_missed[:, None] * self.fill_rate
 
         # the outcome draws: [n, draws, comps], filled; a player without draws repeats his projection
         heads, by_side = {}, {}
@@ -143,6 +153,7 @@ class Pool:
         self.n_draws = D
         draws = np.repeat(self.proj[:, None, :], D, axis=1)
         pt = np.repeat(self.proj_pt[:, None], D, axis=1)
+        il = np.repeat(self.proj_il[:, None], D, axis=1)
         self.has_draws = np.zeros(n, bool)
         for side, (ix, x) in by_side.items():
             stats = {STAT_ALIAS.get(k, k): v for k, v in x.items()}
@@ -157,8 +168,11 @@ class Pool:
                 if COMPONENTS[comp][0] == side:
                     draws[ii, :, c] = COMPONENTS[comp][1](sub)
             pt[ii] = sub["PA" if side == "h" else "IP"]
+            if IL_STAT[side] in sub:  # (a risk file without it: each draw misses what he is projected to)
+                il[ii] = sub[IL_STAT[side]]
             self.has_draws[ii] = True
-        self.draws = draws + np.maximum(0.0, self.fill_target[:, None] - pt)[:, :, None] * self.fill_rate[:, None, :]
+        self.missed = np.where(self.fill_il[:, None], il, np.maximum(0.0, self.fill_target[:, None] - pt))
+        self.draws = draws + self.missed[:, :, None] * self.fill_rate[:, None, :]
         self.draw_pt = pt
         self.headers = heads
 
