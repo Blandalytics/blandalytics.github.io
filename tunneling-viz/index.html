@@ -225,7 +225,7 @@ function setup(pitchId) {
   const sel = document.getElementById('ptype');
   sel.innerHTML = '<option value="any">Any (by usage)</option>' + side.types.map(t => `<option value="${t}">${NAMES[t] || t}</option>`).join('');
   S.filter = 'any';
-  fitTunnel();
+  fitTunnel(); fitEye();
   buildBars();
   pickPitch(pitchId);
 }
@@ -344,8 +344,8 @@ const SEG = {thigh: 0.245, shin: 0.246, ankle: 0.039, trunk: 0.288, shoulders: 0
 const bodyFor = H => Object.assign({H, k: H / TEMPLATE_H}, ...Object.keys(SEG).map(j => ({[j]: SEG[j] * H})));
 let BODY = bodyFor(BAZ.height);
 // Baz's delivery from the broadcast video (59.6 fps, frames relative to release): leg lift starts -1.46 s, knee
-// peaks -0.76 s, hands break -0.42 s, front foot lands -0.13 s.
-const LIFT = -1.46, KNEE_UP = -0.76, HANDS_APART = -0.42, PLANT = -0.13;
+// peaks -0.76 s, hands break -0.50 s, front foot lands -0.13 s.
+const LIFT = -1.46, KNEE_UP = -0.76, HANDS_APART = -0.5, PLANT = -0.13;
 const LEAD = 1.75;                              // seconds of delivery shown before release
 const POSE_KEYS = ['P', 'C', 'a', 'b', 'fL', 'fB', 'kB', 'hT', 'hG', 'eG', 'eT'];
 // Ball release in the trunk frame (a = toward the throwing side, t = up the spine, f = out of the chest):
@@ -404,7 +404,7 @@ function buildKeys(G, armDeg, B) {
     fRub = at(x0, 60.3, 0.12);
   const kUp = X([0.5, -1, 0.3]), kDown = X([0.2, -0.5, -1]), kTuck = X([0.1, -1, -0.2]);   // back knee: forward, under, driving through
   // glove elbow: hanging below the arm early; once the glove tucks to the chest it points down and out to the glove side
-  const eHang = X([0.1, -0.1, -1]), eTuck = X([-0.6, 0.5, -1]), eT0 = X([0.8, 0.6, -0.7]);   // eT0: throwing elbow, out and back
+  const eHang = X([0.1, -0.1, -1]), eTuck = X([-0.6, 0.5, -1]), eT0 = X([0.8, 0.6, -0.7]), eBack = X([0.45, 0.8, -0.2]);   // throwing elbow: out and back, and behind the back in the arm swing
   const mk = (t, P, spine, a, b, fL, fB, kB, hands, eG = eHang, eT = eT0) => {
     const C = vadd(P, vmul(vnorm(spine), B.trunk)); a = vnorm(a);
     const h = hands(C, vadd(C, vmul(a, half)), vsub(C, vmul(a, half)), P);
@@ -418,9 +418,9 @@ function buildKeys(G, armDeg, B) {
     mk(KNEE_UP, [x0, Y(60.05), gr + 3.06 * s], X([0.03, 0.06, 1]), X([-0.25, 1, 0]), [0, 1, 0], [x0 + hs * 0.55 * s, Y(59.75), gr + 1.8 * s], fRub, kUp,
       C => [vadd(C, K([0.7, -0.1, -0.35])), vadd(C, K([0.7, -0.3, -0.4]))]),
     mk(-0.3, at(x0 - hs * 0.05 * s, Y(58.6), 2.75), [0, 0.25, 1], yawV(-125), yawV(-95), at(x0, Y(56.9), 0.7), fRub, kUp,
-      (C, sT) => [vadd(sT, K([0.25, 1.05, -1.6])), vadd(C, K([0.45, -2.1, -0.15]))]),
+      (C, sT, sG) => [vadd(sT, K([0.25, 1.05, -1.6])), vadd(sG, K([1.4, -1.7, 0.1]))], eHang, eBack),
     mk(PLANT, vadd(pR, K([0.1, 0.95, 0.15])), X([0.1, 0.35, 1]), yawV(-95, 0.05), yawV(-55), fPlant, at(x0, Y(60.1), 0.2), kUp,
-      (C, sT, sG) => [vadd(sT, K([0.35, 1.7, 0.15])), vadd(sG, K([0.1, -1.1, -0.5]))]),
+      (C, sT, sG) => [vadd(sT, K([0.35, 1.7, 0.15])), vadd(sG, K([0.75, -1.6, -0.1]))]),
     mk(-0.03, pMer, vsub(vadd(cR, K([-0.1, 0.45, 0.15])), pMer), vadd(aR, [0, 0.45, -0.4 * aR[2]]), X([1, 0.2, 0]), fPlant,
       vadd(at(pR[0], pR[1], 0.25), K([0.3, 2.8, 0])), kDown, (C, sT, sG) => [vadd(sT, K([0.75, 0.85, 0.75])), vadd(sG, K([0.1, -0.6, -0.6]))], eTuck),
     {t: 0, P: pR, C: cR, a: aR, b: vnorm(X([1, -0.1, 0])), fL: fPlant, fB: vadd(at(pR[0], pR[1] + 2.5 * s, 0.45), K([0.5, 0, 0])), kB: kDown, hT: G,
@@ -439,13 +439,18 @@ function buildKeys(G, armDeg, B) {
   // long toward second base, so from the plate the torso hides the hand; only after the front foot lands does
   // the elbow come up and the hand rise behind the head. Follow-through: the hand keeps going toward the plate
   // with the arm long, then sweeps down and across.
-  const path = [[-0.2, [0.3, 1.9, -0.6]], [-0.08, [0.45, 1.0, 1.05], X([1, 0, -0.3])],
-    [0.04, [1.0, -2.05, 0.35]], [0.08, [-0.1, -1.6, -1.6]]].map(([t, rel, pole]) => {
-    const q = poseAt(keys, t, B); q.t = t; q.hT = vadd(vadd(q.C, vmul(q.a, half)), K(rel)); if (pole) q.eT = pole; return q;
+  // The glove arm (Baz's video), relative to the glove shoulder: from the hands' break it goes out long at shoulder
+  // height, toward the plate and the side his chest faces, holds there until the front foot lands, then pulls in
+  // with the elbow down on the glove side.
+  const path = [[-0.4, [1.0, -0.2, -1.55], null, [1.25, -1.65, -0.05]], [-0.2, [0.3, 1.9, -0.6], eBack, [1.1, -1.85, 0.15]],
+    [-0.08, [0.45, 1.0, 1.05], X([1, 0, -0.3]), [0.4, -1.2, -0.4]],
+    [0.04, [1.0, -2.05, 0.35]], [0.08, [-0.1, -1.6, -1.6]]].map(([t, rel, pole, glove]) => {
+    const q = poseAt(keys, t, B); q.t = t; q.hT = vadd(vadd(q.C, vmul(q.a, half)), K(rel)); if (pole) q.eT = pole;
+    if (glove) q.hG = vadd(vsub(q.C, vmul(q.a, half)), K(glove)); return q;
   });
-  // the hands stay together in front of the chest until they break; the glove then goes out toward the plate
+  // the hands stay together in front of the chest until they break
   const brk = poseAt(keys, HANDS_APART - 0.02, B); brk.t = HANDS_APART - 0.02;
-  brk.hT = vadd(brk.C, K([0.85, -0.35, -0.4])); brk.hG = vadd(brk.C, K([0.9, -0.55, -0.45])); path.push(brk);
+  brk.hT = vadd(brk.C, K([0.95, -0.45, -0.4])); brk.hG = vadd(brk.C, K([1.0, -0.7, -0.4])); path.unshift(brk);
   for (const q of path) keys.splice(keys.findIndex(k => k.t > q.t), 0, q);
   return keys;
 }
@@ -467,8 +472,11 @@ function poseAt(keys, t, B = BODY) {
   q.C = vadd(q.P, vmul(vnorm(vsub(q.C, q.P)), B.trunk)); q.a = vnorm(q.a); q.b = vnorm(q.b);
   return q;
 }
-function ik(root, target, l1, l2, pole) {      // two-segment limb: the joint, and the end (pulled in if out of reach)
-  const d = vsub(target, root), dist = Math.min(vlen(d), l1 + l2 - 0.02), dir = vnorm(d);
+// A two-segment limb: the joint, and the end. A target near or past full reach is pulled in gradually, because the
+// joint snaps when a limb locks straight and lets go all at once. The release pose (98.5% of reach) is left exact.
+function ik(root, target, l1, l2, pole) {
+  const d = vsub(target, root), dir = vnorm(d), L = l1 + l2, soft = 0.986 * L, room = 0.013 * L; let dist = vlen(d);
+  if (dist > soft) dist = soft + room * (1 - Math.exp((soft - dist) / room));
   const x = (l1 * l1 - l2 * l2 + dist * dist) / (2 * dist), h = Math.sqrt(Math.max(0, l1 * l1 - x * x));
   const perp = vnorm(vsub(pole, vmul(dir, vdot(pole, dir))));
   return [vadd(vadd(root, vmul(dir, x)), vmul(perp, h)), vadd(root, vmul(dir, dist))];
@@ -485,12 +493,13 @@ function skeleton(q, hs) {
   const w = vmul(vnorm(ARM.cross(up, [0, 1, 0])), 0.15 * k), rim = vadd(q.C, vmul(t, 0.22 * k)), drop = vmul(vadd(vmul(t, -0.3), vmul(n, 0.12)), face * k);
   const neckline = face > 0 ? [vadd(vsub(q.C, w), vmul(up, 0.4 * k)), vadd(vadd(q.C, w), vmul(up, 0.4 * k))] : null;
   if (neckline) for (let i = 0; i <= 12; i++) { const f = Math.PI * i / 12; neckline.push(vadd(vadd(rim, vmul(w, Math.cos(f))), vmul(drop, Math.sin(f)))); }
-  return {sT, sG, hL, hB, eT, hT, eG, hG, kL, fL, kB, fB, head, C: q.C, P: q.P, neckline};
+  return {sT, sG, hL, hB, eT, hT, eG, hG, kL, fL, kB, fB, head, C: q.C, P: q.P, neckline, side: q.a[1]};
 }
 const UNI = '#5d6590', UNI2 = '#525a84', TRIM = '#3d4268', SKIN = '#8f869c', GLOVE = '#4b3f48';
+const SLEEVE = '#7680ae';                       // lighter than the jersey, so an arm in front of it reads as an arm
 // proj(p) -> [x, y, px per ft]; parts are painted far to near. Some orders are fixed, because depth alone flips
 // them mid-motion: the neck goes into the jersey, with the U-neck's skin on the chest and the head over both; the
-// back thigh goes into the jersey and the shoe under the shin; the glove arm, and the throwing arm after release,
+// back thigh goes into the jersey and behind the front one, and the shoe under the shin; the glove arm, and the throwing arm after release,
 // stay in front of the jersey, each forearm over its sleeve; and the glove covers its own forearm and, while the
 // hands are together, the throwing hand.
 function drawPitcher(ctx, proj, k) {
@@ -500,16 +509,18 @@ function drawPitcher(ctx, proj, k) {
     ctx.beginPath(); ctx.moveTo(P[a][0], P[a][1]); ctx.lineTo(P[b][0], P[b][1]); ctx.stroke(); }});
   const disc = (a, r, col, z = 0) => parts.push({z: P[a][2] + z, f: () => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(P[a][0], P[a][1], r * sc * P[a][2], 0, 7); ctx.fill(); }});
   for (const s of ['L', 'B']) {
-    const col = s === 'L' ? UNI : UNI2; limb('h' + s, 'k' + s, 0.52, col, s === 'B' ? Math.min(mid('hB', 'kB'), zTrunk - EPS) : undefined); limb('k' + s, 'f' + s, 0.38, col);
+    const col = s === 'L' ? UNI : UNI2; limb('h' + s, 'k' + s, 0.52, col, s === 'B' ? Math.min(mid('hB', 'kB'), zTrunk - EPS, mid('hL', 'kL') - EPS) : undefined); limb('k' + s, 'f' + s, 0.38, col);
     const toe = proj(vadd(k['f' + s], vmul([0, -0.55, -0.05], sc))), f = P['f' + s];
     parts.push({z: Math.min(f[2], mid('k' + s, 'f' + s) - EPS), f: () => { ctx.strokeStyle = TRIM; ctx.lineWidth = 0.3 * sc * f[2]; ctx.beginPath(); ctx.moveTo(f[0], f[1]); ctx.lineTo(toe[0], toe[1]); ctx.stroke(); }});
   }
   parts.push({z: zTrunk, f: () => { ctx.fillStyle = ctx.strokeStyle = UNI; ctx.lineWidth = 0.45 * sc * P.C[2]; ctx.beginPath();
     for (const j of ['sG', 'sT', 'hB', 'hL']) ctx.lineTo(P[j][0], P[j][1]); ctx.closePath(); ctx.fill(); ctx.stroke(); }});
+  // a sleeve fades to the jersey's color as its shoulder turns to the far side, where the body would hide it
+  const sleeve = near => { const u = Math.max(0, Math.min(1, (near + 0.75) / 0.5)); return css(mix(rgb(UNI), rgb(SLEEVE), u * u * (3 - 2 * u))); };
   const zSlv = Math.max(mid('sT', 'eT'), k.thrown ? zTrunk + EPS : 0), zArm = Math.max(mid('eT', 'hT'), k.thrown ? zSlv + EPS : 0);
-  limb('sT', 'eT', 0.34, UNI, zSlv); limb('eT', 'hT', 0.26, SKIN, zArm); disc('hT', 0.17, SKIN, k.thrown ? Math.max(P.hT[2], zArm) + EPS - P.hT[2] : 0);
+  limb('sT', 'eT', 0.34, sleeve(-k.side), zSlv); limb('eT', 'hT', 0.26, SKIN, zArm); disc('hT', 0.17, SKIN, k.thrown ? Math.max(P.hT[2], zArm) + EPS - P.hT[2] : 0);
   const zUp = Math.max(mid('sG', 'eG'), zTrunk + EPS), zFore = Math.max(mid('eG', 'hG'), zUp + EPS);
-  limb('sG', 'eG', 0.34, UNI, zUp); limb('eG', 'hG', 0.26, SKIN, zFore);
+  limb('sG', 'eG', 0.34, sleeve(k.side), zUp); limb('eG', 'hG', 0.26, SKIN, zFore);
   limb('C', 'head', 0.3, SKIN, zTrunk - EPS);    // into the jersey, so it stops at the shoulder line
   if (k.neckline) { const u = k.neckline.map(proj);
     parts.push({z: zTrunk + EPS / 2, f: () => { ctx.fillStyle = SKIN; ctx.beginPath(); for (const q of u) ctx.lineTo(q[0], q[1]); ctx.closePath(); ctx.fill(); }}); }
@@ -545,7 +556,14 @@ const start = () => S.windup ? -LEAD : 0;       // where a pitch's playback begi
 // ---------- batter's-eye view ----------
 const bat = document.getElementById('bat'), bctx = bat.getContext('2d');
 const PPD = 44;                                   // pixels per degree of visual angle
-function bxy(v) { const cx = S.stand === 'L' ? 440 : 200; return [cx + v[0] * PPD, 150 - v[1] * PPD]; }
+// Where the gaze point sits in the view. It drops for a low release, so the standing pitcher's head still fits.
+let eyeY = 150;
+function fitEye() {
+  const H = PIT.height || BAZ.height; BODY = bodyFor(H); eyeY = 150;
+  const f = skeleton(poseAt(deliveryKeys(side.gaze, PIT.arm_angle ?? BAZ.arm, H), LIFT), Math.sign(side.gaze[0]) || -1);
+  eyeY = Math.max(150, 150 + 12 - bpt(vadd(f.head, [0, 0, 0.43 * BODY.k]))[1]);
+}
+function bxy(v) { const cx = S.stand === 'L' ? 440 : 200; return [cx + v[0] * PPD, eyeY - v[1] * PPD]; }
 const bpt = p => bxy(view(F, p));
 function drawBatter(beliefs) {
   fit(bat, 640, 460);
