@@ -15,8 +15,8 @@
 //                     team replaces a player only by a free agent it projects higher). r is r_pos read
 //                     at the replacement: the share of the season played at λ (R4's section 7)
 //   effective value   EffValue = μ + (1 − λ)·Δ − IL cost (spec 6.2 as an increment over the
-//                     calculator's own value μ: the draws' mean V is above μ by the convexity of the
-//                     playing-time fill, not by risk, so E[V] = μ is not assumed)
+//                     calculator's own value μ: the draws' mean line isn't his projection, a 60th
+//                     percentile, and the categories bend, so E[V] = μ is not assumed)
 //   effective var.    Var_eff = (λ·σ)² + (1 − λ)²·(Var[max(m, r)] + (1 − k²)·Var[V]·P(m ≥ r)) (spec
 //                     6.3 with the part of the season m does not see kept in the kept draws; σ from the
 //                     draws; no covariance with the rest of the roster: P8 = 0)
@@ -46,8 +46,9 @@ export const SPREAD = { H: [1, 1, 1, 1, 1], C: [1, 1, 1, 1, 1], SP: [1, 1, 1, 1,
  * demotion), "role" (a pitcher's saves or starts lost without lost time), "skill" (the rest). The
  * values are the specification's assumptions (hitters 0.20-0.30, pitchers 0.10-0.15). The
  * specification's λ = 0 for an injury bust is not used for "time": the playing-time fill already
- * replaces the lost time at replacement level in μ and in each draw, so a "time" draw below r is
- * below it by his production in the time he plays, which shows as slowly as a skill bust.
+ * replaces the time lost on the injured list at replacement level in μ and in each draw, so an
+ * injured draw below r is below it by his production in the time he plays, which shows as slowly as
+ * a skill bust. (A demotion's lost time isn't filled; the draws' causes don't tell the two apart.)
  */
 export const LAMBDA = { h: { time: 0.25, role: 0.25, skill: 0.25 }, p: { time: 0.125, role: 0.125, skill: 0.125 } };
 
@@ -208,7 +209,9 @@ export function drawMoments(v, r) {
  * A risk file (projections repository, src/valuation/risk_draws.py), little-endian: "RSK1", the
  * header's length (uint32), a UTF-8 JSON header (side, basis, season, draws N, players P, stats,
  * ip_in_outs, order "stat, player, draw"), MLBAMID int32 × P, counts uint16 × stats × P × N. Returns
- * { head, side, ids, players, draws, stats: { name: Float64Array, player-major (p·N + n) } }, IP in innings.
+ * { head, side, ids, players, draws, stats: { name: Float64Array, player-major (p·N + n) } }, IP in
+ * innings, and a stat counted in outs (IP_IL_outs, the innings lost on the injured list) in innings
+ * under its name without the _outs (IP_IL).
  */
 export function parseRiskFile(input) {
   const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
@@ -226,9 +229,9 @@ export function parseRiskFile(input) {
   o += 4 * P;
   const stats = {};
   head.stats.forEach((name, k) => {
-    const out = new Float64Array(P * N), at = o + 2 * k * P * N, div = name === "IP" && head.ip_in_outs ? 3 : 1;
+    const out = new Float64Array(P * N), at = o + 2 * k * P * N, outs = name.endsWith("_outs"), div = outs || (name === "IP" && head.ip_in_outs) ? 3 : 1;
     for (let j = 0; j < P * N; j++) out[j] = dv.getUint16(at + 2 * j, true) / div;
-    stats[name] = out;
+    stats[outs ? name.slice(0, -5) : name] = out;
   });
   return { head, side: head.side, ids, players: P, draws: N, stats };
 }
@@ -316,13 +319,14 @@ function categoriesOf(s, side) {
 /**
  * SGP above replacement of stat lines (a calc.js table Tl), each priced as player row rowOf[j] of the
  * side is priced in the last pass d (calc.js valueSideWith): own production (rate stats against the
- * pool's rate) plus the playing-time fill at his role's replacement production, weighted by G, less
+ * pool's rate) plus the playing-time fill at his role's replacement production (the line's
+ * own injured-list time times the share filled, calc.js filledTime; none unless ctx.il), weighted by G, less
  * the level of the slot he is valued at, with the specialist correction, capped at 0 for a player no
  * slot takes, at a binding lineup lock's share. Lines with rowOf −1 are skipped (NaN).
  */
 export function lineValues(C, d, side, specs, Tl, rowOf, ctx) {
   const K = specs.length, n = Tl.n;
-  const vol = Tl.data[side === "h" ? "PA" : "IP"];
+  const il = ctx.il ? Tl.data[C.IL_COLS[side]] : null;
   const levels = d.byPos.levels, idx = new Map(levels.map((l, k) => [l.slot, k]));
   let deep = 0;
   levels.forEach((l, k) => { if (l.level > levels[deep].level) deep = k; });
@@ -331,15 +335,14 @@ export function lineValues(C, d, side, specs, Tl, rowOf, ctx) {
   for (let j = 0; j < n; j++) {
     const i = rowOf[j];
     if (i < 0) continue;
-    const f = d.targets ? d.targets[ctx.roles[i]] : null;
-    const v = Number.isNaN(vol[j]) ? 0 : vol[j];
+    const f = d.fillSpec ? d.fillSpec[ctx.roles[i]] : null;
     let score = 0;
     for (let k = 0; k < K; k++) {
       const sp = specs[k];
       const own = sp.kind === "count" ? sp.sign * sp.raw[j] : sp.sign * (sp.num[j] - d.rates[k] * sp.den[j]);
       let xk = own;
       if (f) {
-        const u = f.perUnit[k], missing = (f.share ?? 1) * Math.max(0, f.target - v);
+        const u = f.perUnit[k], missing = C.filledTime(il, j, f.share);
         xk = own + missing * sp.sign * (sp.kind === "count" ? u.count : u.num - d.rates[k] * u.den);
       }
       x[k] = xk;
@@ -623,11 +626,14 @@ export function applyRisk(C, result, H, P, s, files, rs = {}) {
     if (cats.some((c) => c.cat === "wOBA")) lines = withWoba(lines, file, T, rowOfPlayer);
     const missing = cats.filter(({ cat }) => !(cat in lines.data)).map((c) => c.cat);
     if (missing.length) { warnings.push(`The draws have no ${missing.join(", ")}: the ${side === "h" ? "hitters" : "pitchers"} keep their calculator values`); continue; }
+    // the draws are filled as his projection is: by injured-list time where his file has it
+    const il = C.hasIL(T, side);
+    if (il && d.fillSpec && !(C.IL_COLS[side] in lines.data)) { warnings.push(`The draws have no injured-list time: the ${side === "h" ? "hitters" : "pitchers"} keep their calculator values`); continue; }
     const specs = cats.map(({ cat, pts }) => C.categorySpec(lines, side, cat, pts));
     const rowOf = new Int32Array(lines.n).fill(-1);
     for (let m = 0; m < file.players; m++) if (rowOfPlayer[m] >= 0) for (let n = 0; n < N; n++) rowOf[m * N + n] = rowOfPlayer[m];
     const roles = C.rolesOf(T, side);
-    const V = lineValues(C, d, side, specs, lines, rowOf, { ...ctx, roles });
+    const V = lineValues(C, d, side, specs, lines, rowOf, { ...ctx, roles, il });
 
     const pt = file.stats[side === "h" ? "PA" : "IP"], sv = file.stats.SV, gs = file.stats.GS;
     const lam = lambdaTable[side];

@@ -538,13 +538,6 @@ export function normCdf(z) {
   return z >= 0 ? (1 + erf) / 2 : (1 - erf) / 2;
 }
 
-function quantile(values, q) {
-  const v = values.filter(Number.isFinite).sort((a, b) => a - b);
-  if (!v.length) return NaN;
-  const at = (v.length - 1) * q, lo = Math.floor(at), hi = Math.ceil(at);
-  return v[lo] + (v[hi] - v[lo]) * (at - lo);
-}
-
 /** A column's spread from its 10th and 90th percentiles (cat_p10, cat_p90), as an SD */
 function percentileSd(T, col) {
   const lo = T.data[col + "_p10"], hi = T.data[col + "_p90"];
@@ -800,12 +793,10 @@ export function rolesOf(T, side) {
  * specs, points, format, weeks, phi, ptCV, fillPT, specialists }. Returns the side's SGP
  * weights and every player's SGP, SGP above replacement and what goes into it.
  *
- * Playing time: what each player doesn't play is filled with replacement production for his
- * role, then replacement levels are found again with everyone filled. That production is
- * set once, from the side valued without any fill: the per-PA (per-IP) output of the players
- * a tier (N) either side of each role's cutoff, ranked by their own projections, i.e. what
- * the waiver wire has. A full season is the role's 90th percentile among drafted players.
- * (Set from the filled values instead, the cutoff fills with part-timers whose rates no
+ * Playing time: the time each player misses on the injured list (filledTime) is filled with replacement production for his role, then replacement
+ * levels are found again with everyone filled. That production is set once, from the side valued
+ * without any fill: the per-PA (per-IP) output of the players a tier (N) either side of each
+ * role's cutoff, ranked by their own projections, i.e. what the waiver wire has. (Set from the filled values instead, the cutoff fills with part-timers whose rates no
  * free agent supplies over a season, and the pool and the fill chase each other.)
  */
 function valueSide(c) {
@@ -820,17 +811,26 @@ function valueSide(c) {
   return { ...out, lock: lockSpec, converged: out.converged && bare.converged };
 }
 
-// The most playing time the fill brings a role to, whatever its drafted players' 90th percentile:
-// a reliever's season is 60 IP at most, a closer's workload, so a reliever projected for 50 IP is
-// filled with 10, not up to the 80-odd IP a few multi-inning arms set
-export const FILL_CAPS = { RP: 60 };
+// The playing time a projection has him miss on the injured list, in PA (IP), beside his own PA (IP)
+export const IL_COLS = { h: "PA_IL", p: "IP_IL" };
+
+/** Whether a side's file says how much time each player misses on the injured list */
+export const hasIL = (T, side) => isNumeric(T, IL_COLS[side]);
+
+/**
+ * The playing time the fill adds to line i: his injured-list time (il, the IL_COLS column) times
+ * the share filled, so a player counts for his own PA (IP) + share × PA_IL (IP_IL) and no one is
+ * brought up to a full season. A platoon or part-time player holds his roster spot, so the time he
+ * loses to his role is his cost. Without the column (il null: an uploaded file, say), nothing.
+ */
+export const filledTime = (il, i, share) => (il && il[i] > 0 ? share * il[i] : 0);
 
 function fillSpecOf(c, bare) {
   const roles = rolesOf(c.T, c.side);
   const vol = c.T.data[c.side === "h" ? "PA" : "IP"].map((v) => (Number.isNaN(v) ? 0 : v));
   const pool = [];
   bare.byPos.slot.forEach((t, i) => { if (t !== null) pool.push(i); });
-  const sideTarget = quantile(pool.map((i) => vol[i]), 0.9);
+  const il = hasIL(c.T, c.side) ? c.T.data[IL_COLS[c.side]] : null, share = c.fillShare ?? 1;
   const fillSpec = {};
   for (const role of new Set(roles)) {
     const drafted = pool.filter((i) => roles[i] === role);
@@ -841,11 +841,12 @@ function fillSpecOf(c, bare) {
     const repl = ranked.slice(Math.max(0, cut - c.N), cut + c.N);
     const v = repl.reduce((a, i) => a + vol[i], 0);
     const per = (arr) => (v > 0 ? repl.reduce((a, i) => a + arr[i], 0) / v : 0);
-    const target = drafted.length >= 5 ? quantile(drafted.map((i) => vol[i]), 0.9) : sideTarget;
     fillSpec[role] = {
-      target: c.side === "p" && FILL_CAPS[role] !== undefined ? Math.min(FILL_CAPS[role], target) : target,
-      // the share of the time short of it his team fills (1: all of it)
-      share: c.fillShare ?? 1,
+      // the share of his injured-list time that his team fills (1: all of it)
+      share,
+      // these replacement players' own playing time, filled: what the value breakdown measures a
+      // player's Playing time against (it fills no one)
+      typical: repl.length ? repl.reduce((a, i) => a + vol[i] + filledTime(il, i, share), 0) / repl.length : 0,
       // per unit of playing time: counts, or a rate stat's numerator and denominator
       perUnit: c.specs.map((sp) => (sp.kind === "count" ? { count: per(sp.raw) } : { num: per(sp.num), den: per(sp.den) })),
     };
@@ -854,21 +855,19 @@ function fillSpecOf(c, bare) {
 }
 
 /**
- * Roster impact: each player's line with the time he doesn't play filled at his role's
- * replacement production, the same targets and per-unit rates the playing-time fill prices
+ * Roster impact: each player's line with his injured-list time (filledTime) filled at his role's
+ * replacement production, the same time and per-unit rates the playing-time fill prices
  * (fillSpecOf). It is what his roster spot yields over a season: his own stats, then a
- * replacement-level player up to his role's target. cols: the shown stats; pts: each
- * category's points (Points leagues). Null for every player when the fill is off, and for a
- * player whose role has no target
+ * replacement-level player's while he's out. cols: the shown stats; pts: each
+ * category's points (Points leagues). Null for every player when the fill is off
  */
-function rosterLines(T, side, specs, targets, cols, pts) {
-  if (!targets) return new Array(T.n).fill(null);
-  const volCol = side === "h" ? "PA" : "IP";
+function rosterLines(T, side, specs, fillSpec, cols, pts) {
+  if (!fillSpec) return new Array(T.n).fill(null);
+  const volCol = side === "h" ? "PA" : "IP", il = hasIL(T, side) ? T.data[IL_COLS[side]] : null;
   return rolesOf(T, side).map((role, i) => {
-    const t = targets[role];
-    if (!t) return null;
+    const t = fillSpec[role];
     const vol = Number.isFinite(T.data[volCol][i]) ? T.data[volCol][i] : 0;
-    const fill = t.share * Math.max(0, t.target - vol);
+    const fill = filledTime(il, i, t.share);
     const out = { filled: fill };
     for (const c of cols) out[c] = T.data[c][i];
     out[volCol] = vol + fill;
@@ -894,7 +893,7 @@ function valueSideWith(c, fillSpec, lockSpec) {
   const volSd = percentileSd(c.T, volCol);
   // playing-time uncertainty: each player's from his PA/IP percentiles, else the default
   const cv = vol.map((v, i) => (volSd && v > 0 && Number.isFinite(volSd[i]) ? volSd[i] / v : c.ptCV));
-  const roles = rolesOf(c.T, c.side);
+  const roles = rolesOf(c.T, c.side), il = hasIL(c.T, c.side) ? c.T.data[IL_COLS[c.side]] : null;
   const [comps, periods] = c.format === "h2h" ? [c.weeks, c.weeks]
     : c.format === "allplay" ? [c.weeks * (N - 1), c.weeks] : [N - 1, 1];
   const catcherGroup = c.side === "h" && (c.caps.C || 0) > 0;
@@ -923,12 +922,12 @@ function valueSideWith(c, fillSpec, lockSpec) {
       rates[k] = r;
       return sp.num.map((v, i) => sp.sign * (v - r * sp.den[i]));
     });
-    // Playing time: what each player doesn't play, at his role's replacement production
+    // Playing time: the time each player misses, at his role's replacement production
     let fill = null;
     if (fillSpec) {
-      fill = c.specs.map((sp, k) => vol.map((v, i) => {
-        const f = fillSpec[roles[i]], u = f.perUnit[k], missing = f.share * Math.max(0, f.target - v);
-        return missing * sp.sign * (sp.kind === "count" ? u.count : u.num - rates[k] * u.den);
+      fill = c.specs.map((sp, k) => vol.map((_, i) => {
+        const f = fillSpec[roles[i]], u = f.perUnit[k];
+        return filledTime(il, i, f.share) * sp.sign * (sp.kind === "count" ? u.count : u.num - rates[k] * u.den);
       }));
     }
     const x = own.map((o, k) => (fill ? o.map((v, i) => v + fill[k][i]) : o));
@@ -1013,7 +1012,7 @@ function valueSideWith(c, fillSpec, lockSpec) {
     const ownScore = new Array(n).fill(0);
     for (let k = 0; k < K; k++) for (let i = 0; i < n; i++) ownScore[i] += G[k] * own[k][i];
     return {
-      G, sigmaDraft, nu, rates, own, fill, x, unit, roles, vol, targets: fillSpec, score, ownScore, byPos: bp, lin, specAdj, lockAdj, sgpar, deepLevel, deepVec,
+      G, sigmaDraft, nu, rates, own, fill, x, unit, roles, vol, fillSpec, score, ownScore, byPos: bp, lin, specAdj, lockAdj, sgpar, deepLevel, deepVec,
       inPool, poolSlot: byPos.slot, order: value, sigma, caps: c.caps,
     };
   }
@@ -1217,13 +1216,11 @@ export function auctionValues(H, P, s) {
   // playing time: his role's per-PA (per-IP) replacement production, the fill's, times his PA
   // (IP). Hitters are all held to the hitters' (a catcher's scarcity is his Position), pitchers
   // to their own role's, SP or RP, so a starter isn't charged for a closer's saves. What's left
-  // splits into that role's full season (its target) at replacement against the deepest position's
-  // replacement level, part of the baseline, and Playing time: past that season, the extra at
-  // replacement; short of it, nothing, since his team fills it at replacement, or at a Share filled
-  // under 100% the part it doesn't fill, at replacement (a catcher: his
-  // shorter season, and the time he misses filled at the catchers' rates, against the hitters'
-  // season at theirs). Without the fill each stat is against the deepest
-  // position's replacement line over a full season, and the time he misses is in the stats.
+  // splits into the role's replacement players' own playing time at replacement against the
+  // deepest position's replacement level, part of the baseline, and Playing time: his own with the
+  // injured-list time filled for him against theirs, at replacement (a catcher's time filled at
+  // the catchers' rates, against the other hitters' at theirs). Without the fill each stat is
+  // against the deepest position's replacement line, and his playing time is in the stats.
   // filled: the fill's own production in dollars (not a part; for the checks' reports)
   const parts = (side, value, slot, base, r) => side.score.map((_, i) => {
     if (Number.isNaN(value[i])) return null;
@@ -1234,16 +1231,15 @@ export function auctionValues(H, P, s) {
     const fillOf = (k) => (side.fill ? side.fill[k][i] : 0);
     const filled = perSGP * side.own.reduce((a, _, k) => a + G[k] * fillOf(k), 0);
     const role = !side.unit ? null : side === h && side.unit.H ? "H" : side.roles[i];
-    // the full season of the role he's held to: a catcher's shorter one is his Playing time
-    const u = role ? side.unit[role] : null, full = role ? side.targets[role].target : 0, v = side.vol[i];
+    const u = role ? side.unit[role] : null, typical = role ? side.fillSpec[role].typical : 0, v = side.vol[i];
     let roleLine = 0, fill = 0;
     side.own.forEach((o, k) => {
       const line = u ? u[k] * v : side.deepVec[k];
       stats[side.catNames[k]] = perSGP * G[k] * (o[i] - line);
       sum += stats[side.catNames[k]];
       if (u) {
-        roleLine += perSGP * G[k] * (u[k] * full - side.deepVec[k]);
-        fill += perSGP * G[k] * (fillOf(k) + u[k] * (v - full));
+        roleLine += perSGP * G[k] * (u[k] * typical - side.deepVec[k]);
+        fill += perSGP * G[k] * (fillOf(k) + u[k] * (v - typical));
       }
     });
     if (!u) fill = filled;
@@ -1284,8 +1280,8 @@ export function auctionValues(H, P, s) {
     }
   };
   const ptsOf = (rows) => (points ? rows.map(([, w]) => w) : null);
-  add(H, h, hStart, hValue, hSlot, "h", hitterCols, hParts, rosterLines(H, "h", hCatSpecs, h.targets, hitterCols, ptsOf(hPoints)));
-  add(P, p, pStart, pValue, pSlot, "p", pitcherCols, pParts, rosterLines(P, "p", pCatSpecs, p.targets, pitcherCols, ptsOf(pPoints)));
+  add(H, h, hStart, hValue, hSlot, "h", hitterCols, hParts, rosterLines(H, "h", hCatSpecs, h.fillSpec, hitterCols, ptsOf(hPoints)));
+  add(P, p, pStart, pValue, pSlot, "p", pitcherCols, pParts, rosterLines(P, "p", pCatSpecs, p.fillSpec, pitcherCols, ptsOf(pPoints)));
   // A two-way player shows as one row, his hitter row, with his pitching beside it: in a
   // one-spot league priced into it already; in a simultaneous one his pitcher row's dollars and
   // parts added on (he's drafted for both spots), so the rows' totals don't change
@@ -1339,7 +1335,6 @@ export function auctionValues(H, P, s) {
     perSGP: { h: hRate.perSGP, p: pRate.perSGP }, curve: gamma, lock: p.lock || null,
     twoWay: { mode: twoWay, players: pairs.map((t) => rows.h[t.ih].name) },
     iterations: { h: h.iterations, p: p.iterations }, converged: h.converged && p.converged,
-    fillTargets: { h: h.targets, p: p.targets },
     // the last pass's workings, for tools/auction_calculator/sgp_check.py, and the pricing that
     // risk.js prices other values with (each side's drafted slots, last player, curve and rate, and
     // the slots, bench and positions its drafted players are chosen by)

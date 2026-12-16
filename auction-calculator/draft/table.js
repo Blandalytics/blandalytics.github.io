@@ -8,10 +8,12 @@
 //   const table = draftTable(result, H, P, settings);   // -> JSON for py/pool.py
 //
 // table: { version, settings: { teams, slots, pitcherSlots, bench, budget, minBid, format, weeks,
-//          hitterCats, pitcherCats, phi }, perSGP, fillTargets: { h: { role: target }, p: {...} },
+//          hitterCats, pitcherCats, phi }, perSGP, fillShare (the share of each
+//          player's injured-list time, proj's PA_IL / IP_IL, that the fill covers; 0 with the fill off),
 //          players: [{ type, name, mlbamid, team, pos, value, sgpar, drafted, valuedAt, proj }] }
 // proj holds the projection's counts that the draft's categories are built from (the same names
-// as the risk file's stats; a pitcher's HD is written as HLD and TBF as BF).
+// as the risk file's stats; a pitcher's HD is written as HLD and TBF as BF), and his time on the
+// injured list (PA_IL, IP_IL; 0 where the file has none).
 //
 // With the risk-aware $ (result.risk from risk.js applyRisk, on a run with debug: true) each player
 // also carries risk: { value (the risk-aware $), ce, bid (CE at the calculator's prices), eff
@@ -21,8 +23,8 @@
 // risk.js dollarsOf takes it), settings }. The engine recomputes CE with its own M, S, H (py/ce.py).
 
 export const PROJ_COLS = {
-  h: ["PA", "AB", "H", "2B", "3B", "HR", "R", "RBI", "SB", "CS", "BB", "HBP", "SF", "K", "G"],
-  p: ["IP", "BF", "G", "GS", "W", "L", "QS", "SV", "HLD", "BS", "K", "ER", "H", "BB", "HBP", "HR"],
+  h: ["PA", "AB", "H", "2B", "3B", "HR", "R", "RBI", "SB", "CS", "BB", "HBP", "SF", "K", "G", "PA_IL"],
+  p: ["IP", "BF", "G", "GS", "W", "L", "QS", "SV", "HLD", "BS", "K", "ER", "H", "BB", "HBP", "HR", "IP_IL"],
 };
 const ALIAS = { BF: "TBF", HLD: "HD" };   // the auction CSVs' names for the risk file's stats
 
@@ -67,7 +69,6 @@ export function draftTable(result, H, P, s) {
       ...(rk ? { risk: { value: finite(rk.value), ce: finite(rk.ce), bid: finite(rk.bid), eff: finite(rk.eff), varEff: finite(rk.varEff), varCE: finite(rk.varCE), sd: finite(rk.sd) } } : {}),
     });
   }
-  const targets = (t) => (t ? Object.fromEntries(Object.entries(t).map(([role, f]) => [role, finite(f.target)])) : null);
   const pr = result.risk && result.debug && result.debug.pricing;
   const side = (q) => ({ base: q.base, k: q.k, perSGP: q.perSGP, flat: q.flat });
   const ob = pr && result.risk.objective;
@@ -83,7 +84,7 @@ export function draftTable(result, H, P, s) {
       format: s.format ?? "roto", weeks: s.weeks ?? 23, hitterCats: s.hitterCats, pitcherCats: s.pitcherCats, phi: s.phi ?? 1,
     },
     perSGP: result.perSGP,
-    fillTargets: { h: targets(result.fillTargets && result.fillTargets.h), p: targets(result.fillTargets && result.fillTargets.p) },
+    fillShare: (s.fillPT ?? true) ? s.fillShare ?? 1 : 0,
     risk,
     players,
   };

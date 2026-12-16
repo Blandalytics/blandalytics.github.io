@@ -2,8 +2,8 @@
 // beside it. The model is calc.js; the default projections are two CSVs in the bucket, and the
 // positions come from a third, last season's games by position.
 
-import * as C from "./calc.js?v=25";
-import * as R from "./risk.js?v=3";
+import * as C from "./calc.js?v=26";
+import * as R from "./risk.js?v=4";
 import { fetchFile } from "./manifest.js?v=1";
 
 const $ = (id) => document.getElementById(id);
@@ -615,6 +615,10 @@ function update() {
     warnings.push("Projections without a Team column can't be filtered to AL/NL-Only; that side is priced over every player.");
   }
   if (!result.converged) warnings.push("The values didn't settle in 20 passes; these use the mean of the last two.");
+  const noIL = s.fillPT ? [["h", H], ["p", P]].filter(([k, T]) => !C.hasIL(T, k)).map(([k]) => k) : [];
+  if (noIL.length) {
+    warnings.push(`The ${noIL.map((k) => (k === "h" ? "hitters" : "pitchers")).join(" and ")} file${noIL.length > 1 ? "s have" : " has"} no injured-list time (${noIL.map((k) => C.IL_COLS[k]).join(", ")}), so Fill missing playing time adds nothing there: each of those players counts for his own projected playing time.`);
+  }
   if (eligError) warnings.push(`The position eligibility file didn't load (${eligError}), so positions are the projections' own.`);
   if (plOn()) {
     if (pl.state === "idle" || pl.state === "loading") { warnings.push("Loading the Pitcher List ranks…"); loadPL(); }
@@ -668,7 +672,7 @@ function showLock() {
 }
 
 // A row's stats and stat dollars on one side: its own, or a two-way player's pitching. With
-// Roster impact on, the stats are his line with the time he doesn't play filled at replacement
+// Roster impact on, the stats are his line with the time he misses filled at replacement
 const impact = () => $("impact").checked && !$("impact").disabled && view() === "stats";
 const lineOf = (r) => (impact() && r.full ? r.full : r.stats);
 const statsOf = (p, side) => (p.type === side ? lineOf(p) : side === "p" && p.twoWay ? lineOf(p.twoWay) : null);
@@ -773,15 +777,15 @@ function breakdownColumns() {
   const base = [
     part("b:min", "Min bid", "Every drafted player's floor", (p) => (b(p) ? b(p).minBid : NaN)),
     part("b:base", "Baseline", "Less the last drafted player's value over replacement"
-      + (filled ? ", plus a full season of replacement play in his role (the hitters'; SP or RP) against the deepest position's replacement level" : "")
+      + (filled ? ", plus the playing time of his role's replacement players (the hitters'; SP or RP) against the deepest position's replacement level" : "")
       + ". On a dollar curve above 1, each part is at the player's own dollars per SGP, so stars' parts are larger",
       (p) => (b(p) ? b(p).baseline : NaN)),
     part("b:pos", "Position", "His position's premium over his side's deepest position", (p) => (b(p) ? b(p).position : NaN)),
   ];
   const share = result.settings.fillShare ?? 1;
-  if (any("fill")) base.push(part("b:fill", "Playing time", "His playing time against his role's full season (its 90th percentile among drafted players; 60 IP at most for a reliever), at replacement: past it, the extra; short of it, "
-    + (share < 1 ? `the ${Math.round(100 * (1 - share))}% of the time he misses that his team doesn't fill (Share filled)` : "nothing, since his team fills the time at replacement")
-    + ". A catcher's is his shorter season, the time he misses filled at catchers' rates",
+  if (any("fill")) base.push(part("b:fill", "Playing time", (filled
+    ? `His projected playing time plus ${share < 1 ? `${Math.round(100 * share)}% of ` : ""}his time on the injured list, against that of his role's replacement players, at replacement production. A catcher's is against the other hitters', his time on the injured list filled at catchers' rates`
+    : "His playing time, at replacement production"),
   (p) => (b(p) ? b(p).fill : NaN)));
   if (any("specialist")) base.push(part("b:spec", "Specialist", "Roto: a category far above replacement buys standings points on a curve, not a line", (p) => (b(p) ? b(p).specialist : NaN)));
   if (any("lock")) base.push(part("b:lock", "Lineup lock", "What a binding lineup lock takes from an SP: he keeps his tier's share of his value above replacement", (p) => (b(p) ? b(p).lock : NaN)));
@@ -792,7 +796,7 @@ function breakdownColumns() {
   const unit = (side, cat) => (result.weights[side].find((w) => w.cat === cat) || {}).unit;
   const stat = (type, cat, i) => part(`$${type}:${cat}`, cat,
     (filled ? `What his ${cat} adds over a replacement player in his own playing time (${type === "h" ? "a replacement hitter's per PA" : "a replacement SP's or RP's per IP, by his role"})`
-      : `What his ${cat} adds over his side's deepest replacement, a full season`)
+      : `What his ${cat} adds over his side's deepest replacement`)
       + (unit(type, cat) && unit(type, cat) !== cat && unit(type, cat) !== "points" ? ` (as ${unit(type, cat)} against the drafted pool's rate)` : ""),
     (p) => (stat$Of(p, type) ? stat$Of(p, type)[cat] : NaN), { group: type + "$", first: i === 0 });
   return [...base, ...result.valueCols.h.map((c, i) => stat("h", c, i)), ...result.valueCols.p.map((c, i) => stat("p", c, i))];

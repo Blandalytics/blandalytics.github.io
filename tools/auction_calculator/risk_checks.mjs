@@ -160,7 +160,7 @@ console.log("3. risk.js values each projection line as calc.js does");
         ? [...new Map((side === "h" ? s.hitterPoints : s.pitcherPoints).filter(([c]) => c)).entries()].map(([cat, pts]) => C.categorySpec(T, side, cat, pts))
         : (side === "h" ? s.hitterCats : s.pitcherCats).map((cat) => C.categorySpec(T, side, cat));
       const rowOf = Int32Array.from({ length: T.n }, (_, i) => i);
-      const ctx = { N: s.teams, roles: C.rolesOf(T, side), specialists: s.specialists && s.format === "roto" && s.style !== "Points" };
+      const ctx = { N: s.teams, roles: C.rolesOf(T, side), il: C.hasIL(T, side), specialists: s.specialists && s.format === "roto" && s.style !== "Points" };
       const V = R.lineValues(C, d, side, cats, T, rowOf, ctx);
       for (let i = 0; i < T.n; i++) {
         if (!Number.isFinite(d.sgpar[i]) || (d.twAdj && d.twAdj[i] !== 0)) continue;
