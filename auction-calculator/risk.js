@@ -319,14 +319,14 @@ function categoriesOf(s, side) {
 /**
  * SGP above replacement of stat lines (a calc.js table Tl), each priced as player row rowOf[j] of the
  * side is priced in the last pass d (calc.js valueSideWith): own production (rate stats against the
- * pool's rate) plus the playing-time fill at his role's replacement production (the line's own
- * injured-list time where ctx.il says the side's fill is that, as calc.js missedTime), weighted by G, less
+ * pool's rate) plus the playing-time fill at his role's replacement production (the line's
+ * own injured-list time times the share filled, calc.js filledTime; none unless ctx.il), weighted by G, less
  * the level of the slot he is valued at, with the specialist correction, capped at 0 for a player no
  * slot takes, at a binding lineup lock's share. Lines with rowOf −1 are skipped (NaN).
  */
 export function lineValues(C, d, side, specs, Tl, rowOf, ctx) {
   const K = specs.length, n = Tl.n;
-  const vol = Tl.data[side === "h" ? "PA" : "IP"], il = ctx.il ? Tl.data[C.IL_COLS[side]] : null;
+  const il = ctx.il ? Tl.data[C.IL_COLS[side]] : null;
   const levels = d.byPos.levels, idx = new Map(levels.map((l, k) => [l.slot, k]));
   let deep = 0;
   levels.forEach((l, k) => { if (l.level > levels[deep].level) deep = k; });
@@ -335,15 +335,14 @@ export function lineValues(C, d, side, specs, Tl, rowOf, ctx) {
   for (let j = 0; j < n; j++) {
     const i = rowOf[j];
     if (i < 0) continue;
-    const f = d.targets ? d.targets[ctx.roles[i]] : null;
-    const v = Number.isNaN(vol[j]) ? 0 : vol[j];
+    const f = d.fillSpec ? d.fillSpec[ctx.roles[i]] : null;
     let score = 0;
     for (let k = 0; k < K; k++) {
       const sp = specs[k];
       const own = sp.kind === "count" ? sp.sign * sp.raw[j] : sp.sign * (sp.num[j] - d.rates[k] * sp.den[j]);
       let xk = own;
       if (f) {
-        const u = f.perUnit[k], missing = (f.share ?? 1) * C.missedTime(il, j, f.target, v);
+        const u = f.perUnit[k], missing = C.filledTime(il, j, f.share);
         xk = own + missing * sp.sign * (sp.kind === "count" ? u.count : u.num - d.rates[k] * u.den);
       }
       x[k] = xk;
@@ -629,7 +628,7 @@ export function applyRisk(C, result, H, P, s, files, rs = {}) {
     if (missing.length) { warnings.push(`The draws have no ${missing.join(", ")}: the ${side === "h" ? "hitters" : "pitchers"} keep their calculator values`); continue; }
     // the draws are filled as his projection is: by injured-list time where his file has it
     const il = C.hasIL(T, side);
-    if (il && d.targets && !(C.IL_COLS[side] in lines.data)) { warnings.push(`The draws have no injured-list time: the ${side === "h" ? "hitters" : "pitchers"} keep their calculator values`); continue; }
+    if (il && d.fillSpec && !(C.IL_COLS[side] in lines.data)) { warnings.push(`The draws have no injured-list time: the ${side === "h" ? "hitters" : "pitchers"} keep their calculator values`); continue; }
     const specs = cats.map(({ cat, pts }) => C.categorySpec(lines, side, cat, pts));
     const rowOf = new Int32Array(lines.n).fill(-1);
     for (let m = 0; m < file.players; m++) if (rowOfPlayer[m] >= 0) for (let n = 0; n < N; n++) rowOf[m * N + n] = rowOfPlayer[m];

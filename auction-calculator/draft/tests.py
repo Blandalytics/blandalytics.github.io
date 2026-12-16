@@ -72,7 +72,7 @@ def pool_fill_and_draws():
             continue
         k = j[int(POOL.mlbam[i])]
         for d in range(50):
-            gap = x["PA_IL"][k, d] if POOL.fill_il[i] else max(0.0, POOL.fill_target[i] - x["PA"][k, d])
+            gap = POOL.fill_share * (x["PA_IL"][k, d] if "PA_IL" in x else POOL.proj_il[i])
             assert abs(POOL.draws[i, d, c_r] - (x["R"][k, d] + gap * POOL.fill_rate[i, c_r])) < 1e-9
             assert abs(POOL.draws[i, d, c_ab] - (x["AB"][k, d] + gap * POOL.fill_rate[i, c_ab])) < 1e-9
         checked += 1
@@ -82,8 +82,7 @@ def pool_fill_and_draws():
     hit = [POOL.comps.index(c) for c in ("R", "HR", "RBI", "SB", "H", "AB")]
     pit = [POOL.comps.index(c) for c in ("W", "SV", "K", "ER", "IP", "BBH")]
     assert (POOL.draws[POOL.side == "h"][:, :, pit] == 0).all() and (POOL.draws[POOL.side == "p"][:, :, hit] == 0).all()
-    # the fill targets are calc.js's
-    assert abs(POOL.fill_target[POOL.side == "h"].max() - T["fillTargets"]["h"]["H"]) < 1e-9
+    assert POOL.fill_share == T["fillShare"] == 1
 
 
 def with_stat(buf, name, value):
@@ -99,20 +98,19 @@ def with_stat(buf, name, value):
 
 @test
 def fill_by_injured_list_time():
-    """With injured-list time the fill is that time alone, each draw's own, pitchers' back from outs."""
+    """The fill is the share of the injured-list time, each draw's own, pitchers' back from outs; no more."""
     t = json.loads(TABLE)
-    t["fillTime"] = {"h": "il", "p": "il"}
+    t["fillShare"] = 0.5
     for p in t["players"]:
         p["proj"]["PA_IL" if p["type"] == "h" else "IP_IL"] = 30.0
     bare = json.loads(TABLE)
-    bare["fillTime"] = {"h": "il", "p": "il"}
     for p in bare["players"]:
         p["proj"].pop("PA_IL", None), p["proj"].pop("IP_IL", None)
     a = Pool(t, LG, {"h": with_stat(RH, "PA_IL", 45), "p": with_stat(RP, "IP_IL_outs", 36)})
     b = Pool(bare, LG, {"h": with_stat(RH, "PA_IL", 0), "p": with_stat(RP, "IP_IL_outs", 0)})
     draw = np.where(a.side == "h", 45.0, 12.0)
-    assert np.allclose(a.proj_filled - b.proj_filled, 30.0 * a.fill_rate)
-    assert np.allclose(a.draws - b.draws, (draw[:, None] * a.fill_rate)[:, None, :])
+    assert np.allclose(a.proj_filled - b.proj_filled, 0.5 * 30.0 * a.fill_rate)
+    assert np.allclose(a.draws - b.draws, (0.5 * draw[:, None] * a.fill_rate)[:, None, :])
     assert np.allclose(b.proj_filled, b.proj), "no injured-list time, nothing filled"
 
 
@@ -438,7 +436,7 @@ def objective_defaults_and_payout():
     while not s.draft.done():
         s.draft.auto()
     fin = json.loads(s.final(n_sims=30))
-    assert 3.7 <= sum(r["playoff"] for r in fin["standings"]) <= 4 + 1e-6  # four places paid (a tie across 4th-5th pays neither)
+    assert 3.7 <= sum(r["playoff"] for r in fin["standings"]) <= 4 + 0.0005 * 12 + 1e-9  # four places paid (a tie across 4th-5th pays neither); 12 shares, each rounded to 3 places
 
 
 @test

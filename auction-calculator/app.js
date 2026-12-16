@@ -615,10 +615,9 @@ function update() {
     warnings.push("Projections without a Team column can't be filtered to AL/NL-Only; that side is priced over every player.");
   }
   if (!result.converged) warnings.push("The values didn't settle in 20 passes; these use the mean of the last two.");
-  // A file without injured-list time is filled the only way it can be, up to a full season
-  const noIL = s.fillPT ? ["h", "p"].filter((k) => result.fillTime[k] === "season") : [];
+  const noIL = s.fillPT ? [["h", H], ["p", P]].filter(([k, T]) => !C.hasIL(T, k)).map(([k]) => k) : [];
   if (noIL.length) {
-    warnings.push(`The ${noIL.map((k) => (k === "h" ? "hitters" : "pitchers")).join(" and ")} file${noIL.length > 1 ? "s have" : " has"} no injured-list time (${noIL.map((k) => C.IL_COLS[k]).join(", ")}), so Fill missing playing time fills those players up to a full season, part-timers included.`);
+    warnings.push(`The ${noIL.map((k) => (k === "h" ? "hitters" : "pitchers")).join(" and ")} file${noIL.length > 1 ? "s have" : " has"} no injured-list time (${noIL.map((k) => C.IL_COLS[k]).join(", ")}), so Fill missing playing time adds nothing there: each of those players counts for his own projected playing time.`);
   }
   if (eligError) warnings.push(`The position eligibility file didn't load (${eligError}), so positions are the projections' own.`);
   if (plOn()) {
@@ -778,19 +777,15 @@ function breakdownColumns() {
   const base = [
     part("b:min", "Min bid", "Every drafted player's floor", (p) => (b(p) ? b(p).minBid : NaN)),
     part("b:base", "Baseline", "Less the last drafted player's value over replacement"
-      + (filled ? ", plus a full season of replacement play in his role (the hitters'; SP or RP) against the deepest position's replacement level" : "")
+      + (filled ? ", plus the playing time of his role's replacement players (the hitters'; SP or RP) against the deepest position's replacement level" : "")
       + ". On a dollar curve above 1, each part is at the player's own dollars per SGP, so stars' parts are larger",
       (p) => (b(p) ? b(p).baseline : NaN)),
     part("b:pos", "Position", "His position's premium over his side's deepest position", (p) => (b(p) ? b(p).position : NaN)),
   ];
-  const share = result.settings.fillShare ?? 1, time = result.fillTime;
-  const season = "up to that season";
-  const what = time.h === time.p ? (time.h === "il" ? "his time on the injured list" : season)
-    : `his time on the injured list for ${time.h === "il" ? "hitters" : "pitchers"}, ${season} for ${time.h === "il" ? "pitchers" : "hitters"}`;
+  const share = result.settings.fillShare ?? 1;
   if (any("fill")) base.push(part("b:fill", "Playing time", (filled
-    ? `His playing time, with what his team fills for him (${share < 1 ? `${Math.round(100 * share)}% of ` : ""}${what}), against his role's full season (its 90th percentile among drafted players; 60 IP at most for a reliever), at replacement: past it, the extra; short of it, what it costs`
-    : "His playing time against his role's full season, at replacement")
-    + ". A catcher's is against the other hitters' season, the time he misses filled at catchers' rates",
+    ? `His projected playing time plus ${share < 1 ? `${Math.round(100 * share)}% of ` : ""}his time on the injured list, against that of his role's replacement players, at replacement production. A catcher's is against the other hitters', his time on the injured list filled at catchers' rates`
+    : "His playing time, at replacement production"),
   (p) => (b(p) ? b(p).fill : NaN)));
   if (any("specialist")) base.push(part("b:spec", "Specialist", "Roto: a category far above replacement buys standings points on a curve, not a line", (p) => (b(p) ? b(p).specialist : NaN)));
   if (any("lock")) base.push(part("b:lock", "Lineup lock", "What a binding lineup lock takes from an SP: he keeps his tier's share of his value above replacement", (p) => (b(p) ? b(p).lock : NaN)));
@@ -801,7 +796,7 @@ function breakdownColumns() {
   const unit = (side, cat) => (result.weights[side].find((w) => w.cat === cat) || {}).unit;
   const stat = (type, cat, i) => part(`$${type}:${cat}`, cat,
     (filled ? `What his ${cat} adds over a replacement player in his own playing time (${type === "h" ? "a replacement hitter's per PA" : "a replacement SP's or RP's per IP, by his role"})`
-      : `What his ${cat} adds over his side's deepest replacement, a full season`)
+      : `What his ${cat} adds over his side's deepest replacement`)
       + (unit(type, cat) && unit(type, cat) !== cat && unit(type, cat) !== "points" ? ` (as ${unit(type, cat)} against the drafted pool's rate)` : ""),
     (p) => (stat$Of(p, type) ? stat$Of(p, type)[cat] : NaN), { group: type + "$", first: i === 0 });
   return [...base, ...result.valueCols.h.map((c, i) => stat("h", c, i)), ...result.valueCols.p.map((c, i) => stat("p", c, i))];

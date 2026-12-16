@@ -9,9 +9,8 @@ player's season counts.  A player without draws gets his projection as his only 
 
 Per player and draw the pool holds the league's *components* (league.COMPONENTS) with the
 playing-time fill applied as calc.js applies it: the time a player misses on the injured list (the
-draw's own PA_IL or IP_IL) is filled with the role's replacement production per PA or IP.  Where the
-projections have no injured-list time (the table's fillTime is "season"), what he does not play up to
-his role's target (calc.js fillTargets) is filled instead.  The
+draw's own PA_IL or IP_IL), times the table's fillShare, is filled with the role's replacement
+production per PA or IP.  No one is brought up to a full season.  The
 replacement production is the PA- or IP-weighted mean of the projections of the players ranked a
 tier (teams) either side of the role's drafted cutoff by $ value (calc.js fillSpecOf ranks by its
 bare SGP; DESIGN.md section 5).
@@ -77,7 +76,7 @@ class Pool:
         for p in rows:
             p["proj"] = {STAT_ALIAS.get(k, k): float(v or 0.0) for k, v in p["proj"].items()}
             p["role"] = role_of(p["type"], p["pos"], p["proj"])
-        fill = self._fill(rows, table.get("fillTargets") or {}, comps, league.teams)
+        fill = self._fill(rows, comps, league.teams)
 
         # keep: `keep` x the calculator's drafted count on each side, best $ first, plus enough
         # players at each slot type for every team to fill it twice
@@ -132,15 +131,11 @@ class Pool:
         # the projection's components and playing time, with the fill
         self.proj = np.array([[_comp(p["proj"], c, p["type"]) for c in comps] for p in kept], float)
         self.proj_pt = np.array([p["proj"].get("PA" if p["type"] == "h" else "IP", 0.0) for p in kept], float)
-        none = (0.0, np.zeros(len(comps)))
-        self.fill_target = np.array([fill[p["type"]].get(p["role"], none)[0] for p in kept], float)
-        self.fill_rate = np.array([fill[p["type"]].get(p["role"], none)[1] for p in kept], float)  # [n, comps]
-        # the time the fill replaces: his injured-list time, or all of it short of his role's target
-        rule = table.get("fillTime") or {}
-        self.fill_il = np.array([rule.get(p["type"]) == "il" for p in kept])
+        self.fill_rate = np.array([fill[p["type"]][p["role"]] for p in kept], float)  # [n, comps]
+        # the time the fill adds: the share filled of his injured-list time
+        self.fill_share = float(table.get("fillShare", 1.0))
         self.proj_il = np.array([max(0.0, p["proj"].get(IL_STAT[p["type"]], 0.0)) for p in kept], float)
-        self.proj_missed = np.where(self.fill_il, self.proj_il, np.maximum(0.0, self.fill_target - self.proj_pt))
-        self.proj_filled = self.proj + self.proj_missed[:, None] * self.fill_rate
+        self.proj_filled = self.proj + self.fill_share * self.proj_il[:, None] * self.fill_rate
 
         # the outcome draws: [n, draws, comps], filled; a player without draws repeats his projection
         heads, by_side = {}, {}
@@ -171,14 +166,13 @@ class Pool:
             if IL_STAT[side] in sub:  # (a risk file without it: each draw misses what he is projected to)
                 il[ii] = sub[IL_STAT[side]]
             self.has_draws[ii] = True
-        self.missed = np.where(self.fill_il[:, None], il, np.maximum(0.0, self.fill_target[:, None] - pt))
-        self.draws = draws + self.missed[:, :, None] * self.fill_rate[:, None, :]
-        self.draw_pt = pt
+        self.draws = draws + self.fill_share * il[:, :, None] * self.fill_rate[:, None, :]
+        self.draw_pt, self.draw_il = pt, il
         self.headers = heads
 
     @staticmethod
-    def _fill(rows, targets, comps, tier):
-        """Per side and role: (target playing time, replacement components per unit)."""
+    def _fill(rows, comps, tier):
+        """Per side and role: the replacement components per unit of playing time."""
         out = {}
         for side in ("h", "p"):
             unit = "PA" if side == "h" else "IP"
@@ -191,11 +185,7 @@ class Pool:
                 band = mine[max(0, cut - tier) : cut + tier] or mine[:1]
                 vol = sum(p["proj"][unit] for p in band)
                 rate = np.array([sum(_comp(p["proj"], c, side) for p in band) / vol if vol > 0 else 0.0 for c in comps])
-                t = (targets.get(side) or {}).get(role)
-                if t is None:
-                    pts = sorted(p["proj"][unit] for p in (drafted or mine))
-                    t = pts[min(len(pts) - 1, int(0.9 * (len(pts) - 1)))] if pts else 0.0
-                out[side][role] = (float(t), rate)
+                out[side][role] = rate
         return out
 
     def by_name(self, text):

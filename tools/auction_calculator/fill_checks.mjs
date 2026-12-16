@@ -1,6 +1,6 @@
-// Checks of what the playing-time fill replaces: a player's injured-list time (PA_IL, IP_IL) times
-// the share filled where the file has it, in the values, under Roster impact and in the risk files'
-// units; all the time short of his role's full season where it doesn't; and nothing with the fill off.
+// Checks that a player counts for his own PA (IP) + the share filled × his injured-list time (PA_IL,
+// IP_IL) at replacement, and no more: in the values, under Roster impact and in the risk files'
+// units; and that a file without injured-list time, a share of 0 and the fill off all add nothing.
 //
 //   node fill_checks.mjs hitters.csv pitchers.csv [hitters_risk.bin pitchers_risk.bin]
 import { readFileSync } from "node:fs";
@@ -22,29 +22,32 @@ const value = (r) => r.players.map((p) => p.value);
 // The time filled, read back from each side's fill, against the rule
 const worst = (T, side, d, time) => {
   let w = 0;
-  d.fill.forEach((f, k) => f.forEach((v, i) => { w = Math.max(w, Math.abs(v - time(i, d.targets[d.roles[i]].target) * d.unit[d.roles[i]][k])); }));
+  d.fill.forEach((f, k) => f.forEach((v, i) => { w = Math.max(w, Math.abs(v - time(i) * d.unit[d.roles[i]][k])); }));
   return w;
 };
 for (const side of ["h", "p"]) {
-  const T = side === "h" ? H : P, il = T.data[C.IL_COLS[side]], vol = T.data[VOL[side]];
+  const T = side === "h" ? H : P, il = T.data[C.IL_COLS[side]], other = side === "h" ? "p" : "h";
   check(C.hasIL(T, side), `${C.IL_COLS[side]} is in the file`);
   if (!C.hasIL(T, side)) continue;
   for (const share of [1, 0.5]) {
     const r = C.auctionValues(H, P, { ...base, fillPT: true, fillShare: share });
-    check(r.fillTime[side] === "il" && worst(T, side, r.debug[side], (i) => share * il[i]) < 1e-9, `${side}: the values fill ${share} × ${C.IL_COLS[side]}`);
+    check(worst(T, side, r.debug[side], (i) => share * il[i]) < 1e-9, `${side}: the values fill ${share} × ${C.IL_COLS[side]}`);
     let w = 0;
     for (const p of r.players) if (p.type === side && p.full) w = Math.max(w, Math.abs(p.full[VOL[side]] - p.stats[VOL[side]] - share * il[p.row]));
     check(w < 1e-9, `${side}: Roster impact adds ${share} × ${C.IL_COLS[side]}`);
   }
-  // without the column: up to the role's full season, on that side alone
+  // without the column, nothing is filled on that side, and the other side keeps its fill
   const bare = without(T, C.IL_COLS[side]), r = C.auctionValues(side === "h" ? bare : H, side === "p" ? bare : P, { ...base, fillPT: true });
-  const other = side === "h" ? "p" : "h";
-  check(r.fillTime[side] === "season" && r.fillTime[other] === "il" && worst(bare, side, r.debug[side], (i, full) => Math.max(0, full - (vol[i] || 0))) < 1e-9,
-    `${side}: without the column, the fill is up to his role's full season`);
+  const ilOther = (side === "h" ? P : H).data[C.IL_COLS[other]];
+  check(worst(bare, side, r.debug[side], () => 0) === 0 && worst(null, other, r.debug[other], (i) => ilOther[i]) < 1e-9,
+    `${side}: without the column, nothing is filled`);
 }
 {
   const off = { ...base, fillPT: false }, a = value(C.auctionValues(H, P, off)), b = value(C.auctionValues(without(H, "PA_IL"), without(P, "IP_IL"), off));
   check(a.every((v, i) => Object.is(v, b[i])), "fill off: the columns change nothing");
+  const same = (r) => { const m = new Map(r.players.map((p) => [p.type + p.row, p.value])); return C.auctionValues(H, P, off).players.every((p) => Number.isNaN(p.value) || Math.abs(p.value - m.get(p.type + p.row)) < 1e-9); };
+  check(same(C.auctionValues(H, P, { ...base, fillPT: true, fillShare: 0 })), "a share of 0: the values with the fill off");
+  check(same(C.auctionValues(without(H, "PA_IL"), without(P, "IP_IL"), { ...base, fillPT: true })), "files without the columns: the values with the fill off");
 }
 if (hbin && pbin) {
   for (const [side, path] of [["h", hbin], ["p", pbin]]) {

@@ -1316,13 +1316,14 @@ start, then in passes until it settles:
    `PA_IL` and `IP_IL`, which his PA and IP leave out), times the **Share filled** (100% by default:
    every missed day covered), is filled with replacement production for his role (C or other
    hitter; SP or RP, by starts): the per-PA (per-IP) output of the players a tier (N) either side of
-   the role's cutoff, ranked by their own projections. Time he loses to a platoon, a part-time role
-   or the minors is not filled: he holds the roster spot through it. A file without those columns
-   (a FanGraphs export) is filled up to the role's full season instead, its 90th percentile among
-   drafted players (a reliever's 60 IP at most, a closer's workload; `calc.js` `FILL_CAPS`), and
-   the page says so; before December 16 every file was. On that day's projections the change takes
-   the default league's top hitter from $77 to $58, drafts 6 hitters under 450 PA instead of 24,
-   and swaps 42 of the 216 drafted players. The replacement production is set once, from the side
+   the role's cutoff, ranked by their own projections. So a player counts for his PA + `PA_IL` ×
+   Share filled (IP + `IP_IL` × Share filled; `calc.js` `filledTime`), and no one is brought up to a
+   full season: time he loses to a platoon, a part-time role or the minors is his cost, since he
+   holds the roster spot through it. A file without those columns (a FanGraphs export) gets no
+   fill, and the page says so. Before December 16 the fill ran up to the role's 90th percentile
+   among drafted players; on that day's projections the change takes the default league's top
+   hitter from $77 to $58, drafts 6 hitters under 450 PA instead of 24, and swaps 42 of the 216
+   drafted players. The replacement production is set once, from the side
    valued without any fill, then held: set from the filled values, the cutoff fills with
    part-timers whose rates no free agent supplies over a season, and the pool and the fill chase
    each other.
@@ -1389,26 +1390,26 @@ values make it 62/38, and 61/39 without a fill; the fill moves value to players 
 absences: Ronald Acuña Jr., 546 PA and 179 on the injured list, is $32 with it and $16 without.)
 
 **Value breakdown.** A player's dollars split exactly into: **Min bid**; **Baseline** (less the last
-drafted player's SGP above replacement, plus, with the fill, a full season of replacement play in
+drafted player's SGP above replacement, plus, with the fill, the playing time of replacement players in
 his role against the deepest position's replacement level); **Position**, his
 position's premium over his side's deepest one; **each stat**, what it adds over a replacement
 player in his own playing time: his PA (IP) at the replacement production per PA (per IP) the fill
 uses, the hitters' for every hitter (a catcher's scarcity is his Position) and the SP's or RP's for
 a pitcher, by his role, so a starter isn't charged for a closer's saves; **Playing time**, his
-playing time, with the injured-list time his team fills, against that role's full season at
-replacement (the extra past it; short of it, what it costs; a catcher's shorter season and the time
-he misses filled at catchers' rates);
+playing time, with the injured-list time his team fills, against that of his role's replacement
+players (the ones the fill's rates come from), at replacement; a catcher's is against the other
+hitters', his injured-list time filled at catchers' rates;
 **Specialist**, the roto curve's correction; **Lineup lock**, what a
 binding lock takes from an SP; **Two-way**, a one-slot two-way player's pitching less the hitting he
 gives up for it; **Pitcher List**, with the ranks on; and **No spot**, shown only when it isn't zero, what holds a player no legal roster
 has room for under the min bid. With the fill off, each stat is against the deepest position's
-replacement line over a full season, so the time he misses is in his stats. Each part
+replacement line, so his playing time is in his stats. Each part
 is at the player's own dollars per SGP along the dollar curve (`k × u^(γ − 1)`), so they add back up
 to the dollars to the cent for every player. A stat's shading in the stats view is the same
 dollars. In the default league on the December 16 projections: Byron Buxton (504 PA and 124 on the
-injured list, of the hitters' 676) is R +$2.60, HR +$7.90, RBI +$3.70, SB +$3.30, AVG $0, Playing
-time −$4.60; Tarik Skubal (184 IP and 6, of the SPs' 179) is W +$4.00, SV −$0.10, K +$3.90, ERA
-+$11.40, WHIP +$17.40, Playing time +$1.20.
+injured list, against the hitters' 564) is R +$2.60, HR +$7.90, RBI +$3.70, SB +$3.30, AVG $0,
+Playing time +$6.20; Tarik Skubal (184 IP and 6, against the SPs' 154) is W +$4.00, SV −$0.10, K +$3.90, ERA
++$11.40, WHIP +$17.40, Playing time +$4.10.
 
 **Lineup locks** (the research bundle's lineup-locks spec, Tasks 1–4, capture-factor method). With
 daily lineups a team starts whichever SPs pitch that day. With weekly ones, or Monday/Friday ones,
@@ -1616,7 +1617,7 @@ The draft mode is its own page, `auction-calculator/draft/` (beta; its `DESIGN.m
 | `tools/auction_calculator/locks_checks.mjs` | the lineup-locks spec's own validation (Task 7): the binding chances against its Table 9.1 (within 0.03) and its 0.118 example, the q values, the two-way values against its Table 9.6 (one slot under daily locks and simultaneous exact, under weekly ones within 0.12), simultaneous ≥ max(H, P) and one slot daily ≥ Monday/Friday ≥ weekly ≥ H over a grid, daily locks changing no value, weekly locks not shrinking the pitchers' share, and the default league's two-way values in order under each lock |
 | `tools/auction_calculator/eligibility_checks.mjs` | the eligibility rule on made-up players (starts or games, a blank threshold, where he played most, UT for a DH, SP / RP, ids, the projections' positions for the rest), then Yahoo's thresholds against the file's own `Y! Pos` (never a position it doesn't list; one looser, some), and whose positions the games change |
 | `tools/auction_calculator/standings_check.mjs` | the history check (Task 13.4): a league's final standings regressed into each category's denominator, against the calculator's; without a standings file, the calculator's against published 12-team ones, each relative to HR |
-| `tools/auction_calculator/fill_checks.mjs` | checks what the playing-time fill replaces: each player's injured-list time (`PA_IL`, `IP_IL`) times the share filled, in the values and under Roster impact; up to a full season in a file without those columns; nothing with the fill off; and, with the risk files, that the draws' injured-list time is in the same unit |
+| `tools/auction_calculator/fill_checks.mjs` | checks that each player counts for his own PA (IP) + the share filled × his injured-list time (`PA_IL`, `IP_IL`), in the values and under Roster impact; that a file without those columns, a share of 0 and the fill off all add nothing; and, with the risk files, that the draws' injured-list time is in the same unit |
 | `tools/auction_calculator/invariants.mjs` | over 190 leagues (every format; bench on and off, Points, roto / H2H / all-play, AL/NL-only, min bids, spans, fill and specialists off, hitter splits from 0 to 100% and the values' own, dollar curves, lineup locks, two-way modes, other categories, fill shares of 50% and 0; with an eligibility file, Yahoo's thresholds throughout and 20 more leagues on other ones), checks that exactly the roster spots are drafted at the min bid or more, on legal rosters, for exactly the budget (less a minimized bench's min bids), that the hitters get exactly their split, that every value breakdown adds up, and that the values settled |
 
 To check the model after a change (pandas, Pillow, numpy and scipy for the Python side):
