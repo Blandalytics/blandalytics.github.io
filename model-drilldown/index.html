@@ -2,10 +2,10 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <link rel="modulepreload" href="app.js?v=109" />
+    <link rel="modulepreload" href="app.js?v=110" />
     <link rel="modulepreload" href="data.js?v=14" />
-    <link rel="modulepreload" href="charts.js?v=79" />
-    <link rel="modulepreload" href="card.js?v=55" />
+    <link rel="modulepreload" href="charts.js?v=80" />
+    <link rel="modulepreload" href="card.js?v=56" />
     <link rel="modulepreload" href="morph.js?v=2" />
     <link rel="modulepreload" href="https://cdn.jsdelivr.net/npm/hyparquet@1.31.1/+esm" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
@@ -503,7 +503,8 @@
               <h3 class="plpd-mini__title">Models</h3>
               <p class="plpd-mini__desc">
                 <em>Stuff+</em> grades a pitch on its shape, release, spin and how it plays off the pitcher's primary
-                fastball, assuming a league-average location and count. <em>PLV+</em> adds where the pitch was thrown
+                fastball, assuming a league-average location and count: it prices each pitch's predicted outcomes at
+                count-specific run values, averaged over a league-average mix of counts and locations. <em>PLV+</em> adds where the pitch was thrown
                 (<code>x_b</code>, <code>z_n</code>) and the count it was thrown in. Both are on a 100 ± 15 scale per
                 pitcher, season, and pitch type. Each also gives nine outcome probabilities (ball+HBP, called strike,
                 swinging strike, foul, in-play out, single, double, triple, home run). wOBA on contact is built from the
@@ -554,10 +555,11 @@
             <div class="plpd-mini">
               <h3 class="plpd-mini__title">By outcome</h3>
               <p class="plpd-mini__desc">
-                The <em>(outcomes)</em> target splits the Stuff+ or PLV+ score another way, with no proxy. Each of the
-                nine outcomes contributes its predicted rate times its average run value, and the nine add up to the
-                score. PLV+ prices outcomes at the count each pitch was thrown in, and the difference is shown as
-                <em>Count Leverage</em>. Every outcome gets a bar, and the league charts plot each one against the
+                The <em>(outcomes)</em> target splits the Stuff+ or PLV+ score another way, with no proxy. For Stuff+,
+                each of the nine outcomes contributes its predicted rate at each count times that count's run value,
+                averaged over the league count mix, and the nine add up to the score. For PLV+, each contributes its
+                predicted rate times its average run value; PLV+ prices outcomes at the count each pitch was thrown in,
+                and the difference is shown as <em>Count Leverage</em>. Every outcome gets a bar, and the league charts plot each one against the
                 pitch's predicted rate of it.
               </p>
             </div>
@@ -567,6 +569,6 @@
     </main>
     <div id="tip" class="plpd-tooltip" hidden role="tooltip"></div>
     <script src="/shared/share-image.js?v=2"></script>
-    <script type="module" src="app.js?v=109"></script>
+    <script type="module" src="app.js?v=110"></script>
   </body>
 </html>

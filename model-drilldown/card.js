@@ -35,7 +35,7 @@ import {
   ord,
   bar,
   widestKpiName,
-} from './charts.js?v=79';
+} from './charts.js?v=80';
 
 export const CARD = { W: 1280, H: 720 };
 const FONT = '"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif';

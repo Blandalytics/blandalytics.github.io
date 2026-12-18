@@ -58,7 +58,6 @@ export function loadBundle(data) {
       groups: Object.fromEntries(Object.entries(st.groups).map(([name, gm]) => [name, group(pack, st.name, name, gm)])),
     })),
     mix: m.mix,
-    values: m.values,
     byCount: m.by_count,
     scale: m.scale,
     env: { ...m.env, zone: { ...m.env.zone, byBatter: new Map(m.env.zone.ref.map(([b, t, s]) => [b, [t, s]])) } },

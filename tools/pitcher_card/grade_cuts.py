@@ -51,7 +51,7 @@ def scored(pm: pitch_model.PitchModel, df: pd.DataFrame, workers: int) -> pd.Dat
     card scores its game alone, where there is nothing else to fall back on, so the
     fallback is turned off here; what is left of the scorer works pitch by pitch or outing
     by outing, and gives a card's values to the last bit."""
-    sp, models, mix, values, by_count, env, _ = pm._load()
+    sp, models, mix, by_count, env, _ = pm._load()
     own = sp._primary_fastballs
 
     def outing_only(frame, keys):
@@ -59,7 +59,7 @@ def scored(pm: pitch_model.PitchModel, df: pd.DataFrame, workers: int) -> pd.Dat
 
     sp._primary_fastballs = outing_only
     try:
-        pitches, _ = sp.score(pm._plain(df), models, mix, values, by_count, env=env,
+        pitches, _ = sp.score(pm._plain(df), models, mix, by_count, env=env,
                               workers=workers)  # fmt: skip
     finally:
         sp._primary_fastballs = own

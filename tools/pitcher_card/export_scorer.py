@@ -89,15 +89,13 @@ def _stage(arrays: dict, meta: dict, root: str, name: str) -> dict:
 
 
 def _constants(root: str) -> dict:
-    """The league count mix, the run-value tables, the plus scale and the ABS env."""
+    """The league count mix, the run values by count, the plus scale and the ABS env."""
     c = os.path.join(root, "constants")
     mix = json.loads(_read(os.path.join(c, "count_mix.json")))
-    values = pd.read_csv(os.path.join(c, "run_values.csv"), index_col="outcome")["run value"]
     by_count = pd.read_csv(os.path.join(c, "run_values_by_count.csv"), index_col="outcome")
     counts = [f"{k // 3}-{k % 3}" for k in range(12)]
     return {
         "mix": [mix[k] for k in counts],
-        "values": values.reindex(list(OUTCOMES)).tolist(),
         "by_count": by_count.reindex(list(OUTCOMES))[counts].to_numpy().ravel().tolist(),
         "scale": json.loads(_read(os.path.join(c, pitch_model.SCALE))),
         "env": json.loads(_read(os.path.join(c, pitch_model.ABS))),

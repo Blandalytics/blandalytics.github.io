@@ -406,7 +406,7 @@ export function flowSvg(ctx) {
     ctx.model === 'location'
       ? `${label} points (average 100, SD 15): location's change in each outcome rate (PLV vs Stuff at the same count) × its run value at the count, vs league`
       : ctx.byOutcome
-        ? `${label} points (average 100, SD 15): each predicted outcome rate × its average run value, vs league`
+        ? `${label} points (average 100, SD 15): ${ctx.model === 'stuff' ? "each predicted outcome rate × that count's run value, over the league count mix" : 'each predicted outcome rate × its average run value'}, vs league`
         : f.unit === 'pts'
           ? `${label} points (average 100, SD 15)`
           : f.unit === 'wOBA'
@@ -1307,7 +1307,7 @@ export function phoneFlowSvg(ctx, W) {
     ctx.model === 'location'
       ? `${label} points (average 100, SD 15): location's change in each outcome rate (PLV vs Stuff at the same count) × its run value at the count, vs league; an exact split, no proxy.`
       : ctx.byOutcome
-        ? `${label} points (average 100, SD 15): each predicted outcome rate × its average run value, vs league; an exact split, no proxy.`
+        ? `${label} points (average 100, SD 15): ${ctx.model === 'stuff' ? "each predicted outcome rate × that count's run value, over the league count mix" : 'each predicted outcome rate × its average run value'}, vs league; an exact split, no proxy.`
         : f.unit === 'pts'
           ? `${label} points (average 100, SD 15); feature contributions from a proxy model.`
           : f.unit === 'wOBA'
