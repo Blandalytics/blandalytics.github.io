@@ -387,10 +387,10 @@ export function rowInput(k, info) {
 
 // ---- by outcome (shap_values_card.rows_by_outcome) -------------------------------------------
 
-// Plus = 100 + the nine rv_<outcome> rows (each outcome's predicted rate x its average run value,
-// in plus points vs league) + count leverage. Stuff prices outcomes at those average values, so
-// its nine sum exactly; Pitching (PLV) prices them at the pitch's count, and the gap is "Count
-// Leverage". An exact split, no proxy. Every outcome is shown: nothing folds into Other.
+// Plus = 100 + the nine rv_<outcome> rows (in plus points vs league) + count leverage. Stuff's
+// rows price each count's predicted rate at that count's run value over the league count mix, so
+// its nine sum exactly; Pitching's rows are each predicted rate x its average run value, Pitching
+// (PLV) prices outcomes at the pitch's count, and the gap is "Count Leverage". An exact split, no proxy. Every outcome is shown: nothing folds into Other.
 export const OUTCOME_ROWS = {
   ball: 'Balls',
   called_strike: 'Called Strikes',

@@ -38,8 +38,8 @@ import {
   niceTicks,
   titleRight,
   C,
-} from './charts.js?v=79';
-import { cardSvg, cardSvgForExport, nearestCardPoint } from './card.js?v=55';
+} from './charts.js?v=80';
+import { cardSvg, cardSvgForExport, nearestCardPoint } from './card.js?v=56';
 import { morph } from './morph.js?v=2';
 
 const DEFAULT = { season: 2026, pitcher: 694819, pt: 'FF' }; // Jacob Misiorowski's four-seamer

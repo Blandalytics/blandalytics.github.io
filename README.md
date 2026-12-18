@@ -385,7 +385,9 @@ and downloaded again when a file's ETag changes) and contains:
 
 Each file is fetched past the CDN's 4-hour cache, so a new publish reaches the next build.
 
-The scorer gives a run value per pitch from the pitcher's side: count-neutral Stuff, what the
+The scorer gives a run value per pitch from the pitcher's side: count-neutral Stuff (each
+pitch's predicted outcomes priced at count-specific run values, averaged over a league-average
+mix of counts and locations), what the
 location added, and the two together as Pitching, which is the card's PLV.
 `constants/plus_scale_constants.json` puts a unit's mean on the card's 100 ± 15 scale, with
 2020–26 constants (weighted by pitches × 0.9^(2026 − season)); 2026 games are scored with

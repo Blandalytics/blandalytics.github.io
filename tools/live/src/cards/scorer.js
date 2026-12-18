@@ -2,8 +2,9 @@
  * Per-pitch Stuff, Pitching and Location run values: pitch-modeling's score_pitches.py,
  * for one game's rows (see feed.js), in runs per pitch from the pitcher's side.
  *
- *   stuff_rv         count-neutral Stuff: the pitch over the league's location mix,
- *                    averaged over the league count mix, valued count-neutrally
+ *   stuff_rv         count-neutral Stuff: the pitch over the league's location mix, each
+ *                    count's outcomes priced at that count's run values, then averaged
+ *                    over the league count mix
  *   stuff_rv_asused  Stuff at the pitch's own count (league location mix)
  *   pitching_rv      the pitch at its actual location and count
  *   location_rv      pitching_rv - stuff_rv_asused
@@ -292,6 +293,9 @@ function chain([swingTake, takeOutcome, swingOutcome, inPlay]) {
   ];
 }
 
+/** Prices already applied: stuff_rv is -(priced) summed the same way. */
+const ONES = new Array(9).fill(1);
+
 /** -(probs . values) summed as numpy sums nine numbers along a row (pairwise, 8 + 1). */
 function value(probs, values) {
   const v = probs.map((p, k) => -(p * values[k]));
@@ -307,17 +311,24 @@ function scorePitch(bundle, r) {
   const inEnv = env && r.season === env.season;
   const used = bundle.stages.map((st, i) => neutralProbs(st, gms[i], r, D[i], c, inEnv ? asusedDelta(st.name, env) : null));
   const full = bundle.stages.map((st, i) => adjust(st.name, fullProbs(gms[i], r, D[i]), r, env));
+  // count_neutral: per count, the probabilities weighted by the mix and, beside them, the
+  // same priced at that count's run values (Stuff), each summed in count order as numpy does
   const neutral = new Array(OUTCOMES.length).fill(0);
+  const priced = new Array(OUTCOMES.length).fill(0);
   for (let k = 0; k < 12; k++) {
     if (!bundle.mix[k]) continue;
     const probs = chain(bundle.stages.map((st, i) => neutralProbs(st, gms[i], r, D[i], k, null)));
-    for (let o = 0; o < OUTCOMES.length; o++) neutral[o] += bundle.mix[k] * probs[o];
+    for (let o = 0; o < OUTCOMES.length; o++) {
+      const q = bundle.mix[k] * probs[o];
+      neutral[o] += q;
+      priced[o] += q * bundle.byCount[o * 12 + k];
+    }
   }
   const asused = chain(used);
   const pitching = chain(full);
   const atCount = OUTCOMES.map((_, o) => bundle.byCount[o * 12 + c]);
   const out = {
-    stuff_rv: value(neutral, bundle.values),
+    stuff_rv: value(priced, ONES),
     stuff_rv_asused: value(asused, atCount),
     pitching_rv: value(pitching, atCount),
   };

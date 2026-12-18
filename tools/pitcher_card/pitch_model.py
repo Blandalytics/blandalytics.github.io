@@ -7,7 +7,8 @@ they are downloaded once and cached beside the data files.
 ``score_pitches.score`` gives per-pitch run values in runs per pitch from the pitcher's side
 (+ = good for the pitcher):
 
-    stuff_rv      count-neutral Stuff: league location mix, averaged over the count mix
+    stuff_rv      count-neutral Stuff: league location mix, each count's outcomes priced at
+                  that count's run values, averaged over the league count mix
     location_rv   what the pitch's actual location added, at its actual count
     pitching_rv   the pitch's actual location and count -- the card's PLV
 
@@ -115,19 +116,19 @@ class PitchModel:
         self._ready = True
 
     def _load(self):
-        """(score_pitches, models, count mix, run values, run values by count, ABS env,
-        scale), loaded once."""
+        """(score_pitches, models, count mix, run values by count, ABS env, scale), loaded
+        once."""
         if self._parts is None:
             self.ensure()
             import abs_2026
             import score_pitches as sp
 
             models = sp.load_models(sp.Path(self.dir, "models"))
-            mix, values, by_count = sp.load_constants(sp.Path(self.dir, "constants"))
+            mix, _, by_count = sp.load_constants(sp.Path(self.dir, "constants"))
             env = abs_2026.load(sp.Path(self.dir, "constants", ABS))
             with open(os.path.join(self.dir, "constants", SCALE), encoding="utf-8") as fh:
                 scale = json.load(fh)
-            self._parts = (sp, models, mix, values, by_count, env, scale)
+            self._parts = (sp, models, mix, by_count, env, scale)
         return self._parts
 
     # -- scoring --
@@ -153,10 +154,10 @@ class PitchModel:
         given to decide which fastball is primary. Pitches it does not model (pitchouts,
         automatic balls, types outside the modeled groups, anything missing tracking) are
         simply absent from the result. One game is small, so it is scored in-process."""
-        sp, models, mix, values, by_count, env, _ = self._load()
+        sp, models, mix, by_count, env, _ = self._load()
         env = env if abs_env else None
         try:
-            pitches, _dropped = sp.score(self._plain(raw), models, mix, values, by_count,
+            pitches, _dropped = sp.score(self._plain(raw), models, mix, by_count,
                                          env=env, workers=1)  # fmt: skip
         except ValueError:
             # nothing here the models cover -- a position player's eephus, say; the card
