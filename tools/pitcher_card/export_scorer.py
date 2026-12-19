@@ -41,7 +41,7 @@ OUTCOMES = ("ball", "called_strike", "swinging_strike", "foul", "field_out", "si
             "double", "triple", "home_run")  # fmt: skip
 # sha256 of the pitch-modeling sources tools/live/src/cards/ is a port of
 PORTED = {
-    "score_pitches.py": "00d7e87e151ae0e6b90f7e270a792d7d93c78192f9bf1284c60942b573b29420",
+    "score_pitches.py": "7c1bce25d3c02fc4ea7a7df2d1f866643f819542fa67246c5bacbc3a76767811",
     "pitch_groups.py": "95920fa0fd153ba1aa3308c4aff64631da1c63a5e35d4a3b3095a525840a661a",
     "pitch_l1.py": "5237b6e9a954c700e889767edd4c230e66a2b0de6f25ca3fde81313687a07099",
     "abs_2026.py": "07551cda50e16778d15039f3f3ab943a95b9bd7bd7eb005a5fa20755390a115c",
