@@ -68,7 +68,7 @@ by 100 for the per-100-pitch scale.
 
 | column | meaning |
 |---|---|
-| `stuff_rv` | Stuff: the pitch's physical traits over the league's location mix, averaged over the league count mix and valued count-neutrally |
+| `stuff_rv` | Stuff: the pitch's physical traits over the league's location mix, valued in each count at that count's run values, then averaged over the league count mix (the same mix for every pitch) |
 | `stuff_asused_rv` | Stuff at the pitch's actual count, over the league's location mix |
 | `plv_rv` | PLV: the pitch at its actual location and count |
 | `location_rv` | Location: `plv_rv − stuff_asused_rv`, what the location added to the stuff |
