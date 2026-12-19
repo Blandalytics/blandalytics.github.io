@@ -6,8 +6,9 @@ converts Savant rows to its input (convert.py) and renames its output.
 
 Per pitch, from the pitcher's side (+ = good for the pitcher), in runs per pitch:
 
-    stuff_rv          Stuff: the pitch's physical traits, over the league's location mix and
-                      averaged over the league count mix, valued count-neutrally
+    stuff_rv          Stuff: the pitch's physical traits over the league's location mix, valued
+                      in each count at that count's run values, then averaged over the league
+                      count mix (the same mix for every pitch)
     stuff_asused_rv   Stuff at the pitch's actual count (league location mix)
     plv_rv            PLV: the pitch at its actual location and count
     location_rv       Location: plv_rv - stuff_asused_rv, what the location added to the stuff
@@ -54,10 +55,10 @@ def load(models_dir: Path | None = None, constants_dir: Path | None = None) -> d
     constants_dir = Path(constants_dir or ENGINE / "constants")
     key = (models_dir, constants_dir)
     if key not in _CACHE:
-        mix, values, by_count = sp.load_constants(constants_dir)
+        mix, _, by_count = sp.load_constants(constants_dir)
         _CACHE[key] = {
             "models": sp.load_models(models_dir),
-            "mix": mix, "values": values, "by_count": by_count,
+            "mix": mix, "by_count": by_count,
             "abs": abs_2026.load(constants_dir / abs_2026.FILE),
         }  # fmt: skip
     return _CACHE[key]
@@ -95,7 +96,7 @@ def score_statcast(
     m = load(models_dir, constants_dir)
     raw = convert.to_statfast(statcast.reset_index(drop=True))
     env = m["abs"] if abs_2026_adjust else None
-    pitches, _ = sp.score(raw, m["models"], m["mix"], m["values"], m["by_count"], count="pre",
+    pitches, _ = sp.score(raw, m["models"], m["mix"], m["by_count"], count="pre",
                           env=env, workers=workers, kernel=kernel)  # fmt: skip
 
     cols = {"group": "pitch_group", "model": "model"}
