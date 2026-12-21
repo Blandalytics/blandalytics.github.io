@@ -13,13 +13,15 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 // The projections live in the bucket; ?data=<base> reads them from somewhere else
 const params = new URLSearchParams(location.search);
 const DATA = new URL(params.get("data") || "https://data.blandalytics.com/projections/", location.href).href;
-const FILES = { h: "hitters_auction_ev.csv", p: "pitchers_auction_ev.csv" };
+const FILES = { h: "hitters_preseason.csv", p: "pitchers_preseason.csv" };
 const ELIG_FILE = "position_eligibility.csv";   // last season's games by position
 // The risk files (each player's simulation draws, for the risk-aware $) sit beside the projections,
 // one per side and basis; ?riskdata=<base> reads them from somewhere else (a local folder's server)
 const RISK_DATA = new URL(params.get("riskdata") || DATA, location.href).href.replace(/\/?$/, "/");
-const RISK_FILES = { h: FILES.h.replace("_auction", "_risk").replace(/\.csv$/, ".bin"), p: FILES.p.replace("_auction", "_risk").replace(/\.csv$/, ".bin") };
-const RISK_BASIS = FILES.h.includes("_ev") ? "ev" : "healthy";
+// each CSV's risk file is its name + _risk_<basis>.bin (hitters_preseason_risk_ev.bin); the basis,
+// expected-value draws rather than "healthy", is also in the file's header
+const RISK_BASIS = "ev";
+const RISK_FILES = { h: FILES.h.replace(/\.csv$/, `_risk_${RISK_BASIS}.bin`), p: FILES.p.replace(/\.csv$/, `_risk_${RISK_BASIS}.bin`) };
 const STORE = "auction-calculator:v1";
 const VIEW_STORE = "auction-calculator:view";
 const IMPACT_STORE = "auction-calculator:impact";
