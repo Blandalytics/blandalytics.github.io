@@ -5,6 +5,7 @@
 .wrangler
 node_modules
 wrangler.jsonc
+cloudflare
 .assetsignore
 .gitignore
 .nojekyll

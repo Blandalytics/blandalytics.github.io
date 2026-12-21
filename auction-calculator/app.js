@@ -12,7 +12,9 @@ const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&l
 
 // The projections live in the bucket; ?data=<base> reads them from somewhere else
 const params = new URLSearchParams(location.search);
-const DATA = new URL(params.get("data") || "https://data.blandalytics.com/projections/", location.href).href;
+// The site serves the bucket at /data/ to signed-in visitors; a local server has no /data/
+const BUCKET = location.hostname === "localhost" ? "https://data.blandalytics.com/" : "/data/";
+const DATA = new URL(params.get("data") || `${BUCKET}projections/`, location.href).href;
 const FILES = { h: "hitters_preseason.csv", p: "pitchers_preseason.csv" };
 const ELIG_FILE = "position_eligibility.csv";   // last season's games by position
 // The risk files (each player's simulation draws, for the risk-aware $) sit beside the projections,
