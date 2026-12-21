@@ -227,9 +227,9 @@ button:not(.tip,.link,.settoggle):active:not(:disabled){transform:scale(.96)}
       <button type="button" id="settoggle" class="settoggle" aria-label="Settings" aria-expanded="true" aria-controls="setbody" data-tip="Hide the settings"><span class="lbl">Settings</span><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
       <div id="setbody">
       <h3>Team settings</h3>
-      <label class="block"><span class="lab"><b>League format</b><button type="button" class="tip" data-tip="Each site's default teams and lineup slots; change any of them for Custom. Ottoneu also sets its 18 reserves, $400 budget, $1 min bid, daily lineups, hitter eligibility and SP and RP by role, and scores FanGraphs Points (for its 4x4, 5x5 and SABR Points leagues, change the scoring below). Its innings and games caps aren't modeled. Best ball sets 12 teams, a 9-hitter and 6-pitcher lineup, 7 bench spots, $260, 26 weeks and best-ball lineups, and scores the best-ball research's points (total bases, R, RBI, BB and SB 1, K −1; IP 3, K 1, H and BB −1, ER −2, W 5, L −5)">i</button></span><select id="preset">
+      <label class="block"><span class="lab"><b>League format</b><button type="button" class="tip" data-tip="Each site's default teams and lineup slots; change any of them for Custom. Ottoneu also sets its 18 reserves, $400 budget, $1 min bid, daily lineups, hitter eligibility and SP and RP by role, and scores FanGraphs Points (for its 4x4, 5x5 and SABR Points leagues, change the scoring below). Its innings and games caps aren't modeled. Best ball is NFBC's Best Ball Cutline: 10 teams, 42 roster spots (19 on the bench), a lineup of 2 C, 1B, 2B, 3B, SS, CI, MI, 5 OF, UT and 9 P, 26 weeks and best-ball lineups, scoring H 4, HR 6, R and RBI 2, SB 5, AB −1; IP 3, K 1, H and BB −1, ER −2, W 6, SV 8. Its $260 is a guide for a snake draft, and its two FAAB periods aren't modeled">i</button></span><select id="preset">
         <option value="yahoo">Yahoo</option><option value="espn">ESPN</option><option value="cbs">CBS</option>
-        <option value="fantrax">Fantrax</option><option value="nfbc">NFBC</option><option value="ottoneu">Ottoneu</option><option value="bestball">Best ball</option><option value="custom">Custom</option></select></label>
+        <option value="fantrax">Fantrax</option><option value="nfbc">NFBC</option><option value="ottoneu">Ottoneu</option><option value="bestball">Best ball (NFBC Cutline)</option><option value="custom">Custom</option></select></label>
       <fieldset id="slots_ui"><legend>Hitter slots <span id="slot_total" class="hint"></span></legend>
         <div class="slots">
           <label><b>C</b><input id="slot_C" type="number" min="0" max="5" step="1" value="1" required></label>
@@ -375,6 +375,6 @@ button:not(.tip,.link,.settoggle):active:not(:disabled){transform:scale(.96)}
   </div>
 </main>
 <div id="tip" role="tooltip" hidden></div>
-<script type="module" src="app.js?v=43"></script>
+<script type="module" src="app.js?v=44"></script>
 </body>
 </html>

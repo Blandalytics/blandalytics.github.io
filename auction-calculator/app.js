@@ -491,12 +491,13 @@ const PRESETS = {
   ottoneu: { teams: 12, slots: { C: 1, "1B": 1, "2B": 1, "3B": 1, SS: 1, MI: 1, OF: 5, UT: 1 }, pslots: { SP: 5, RP: 5 },
     also: { bench: 18, budget: 400, min_bid: 1, lock: "daily", elig_gs: 5, elig_g: 10, elig_role: true },
     points: FANGRAPHS_POINTS },
-  // The best-ball research's league (best-ball-valuation-ste.md, section 9): 12 teams, 26 weeks,
-  // $260, a 9-hitter lineup and 6 pitchers (its 13 hitters and 9 SPs a team), and its points
-  bestball: { teams: 12, slots: { C: 1, "1B": 1, "2B": 1, "3B": 1, SS: 1, OF: 3, UT: 1 }, pslots: { P: 6 },
-    also: { bench: 7, budget: 260, min_bid: 1, lock: "bestball", weeks: 26 },
-    points: { h: [["1B", 1], ["2B", 2], ["3B", 3], ["HR", 4], ["R", 1], ["RBI", 1], ["BB", 1], ["SB", 1], ["K", -1]],
-      p: [["IP", 3], ["K", 1], ["H", -1], ["BB", -1], ["ER", -2], ["W", 5], ["L", -5]] } },
+  // NFBC's Best Ball Cutline Championship: 10 teams, a 42-round draft, the best weekly lineup of 14
+  // hitters and 9 pitchers, Monday-to-Sunday weeks, and its points (the hit's 4 count on a homer too).
+  // Its two FAAB periods aren't modeled: best ball prices the drafted rosters
+  bestball: { teams: 10, slots: { C: 2, "1B": 1, "2B": 1, "3B": 1, SS: 1, CI: 1, MI: 1, OF: 5, UT: 1 }, pslots: { P: 9 },
+    also: { bench: 19, budget: 260, min_bid: 1, lock: "bestball", weeks: 26 },
+    points: { h: [["H", 4], ["HR", 6], ["R", 2], ["RBI", 2], ["SB", 5], ["AB", -1]],
+      p: [["IP", 3], ["K", 1], ["H", -1], ["BB", -1], ["ER", -2], ["W", 6], ["SV", 8]] } },
 };
 // Every input a format sets and the value it gives it: the slots, and its other settings
 const presetInputs = (preset) => [
