@@ -45,6 +45,7 @@ import argparse
 import hashlib
 import json
 import os
+import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -54,6 +55,9 @@ import numpy as np
 import pandas as pd
 import requests
 from scipy.stats import gaussian_kde
+
+sys.path.append(str(Path(__file__).resolve().parents[1]))  # tools/
+import bucket  # noqa: E402
 
 BASE = "https://data.blandalytics.com/"
 BUCKET = "blandalytics-live"
@@ -82,10 +86,13 @@ HERE = Path(__file__).resolve().parent
 CACHE = HERE / "cache"
 
 
+SESSION = bucket.mount(requests.Session())
+
+
 def get(url: str, tries: int = 4) -> bytes:
     for k in range(tries):
         try:
-            r = requests.get(url, headers=UA, timeout=120)
+            r = SESSION.get(url, headers=UA, timeout=120)
             if r.status_code == 404:
                 raise FileNotFoundError(url)
             r.raise_for_status()

@@ -77,6 +77,9 @@ import numpy as np
 import pandas as pd
 import requests
 
+sys.path.append(str(Path(__file__).resolve().parents[1]))  # tools/
+import bucket  # noqa: E402
+
 BASE = "https://data.blandalytics.com/"
 BUCKET = "blandalytics-live"
 PREFIX = "xmiss"
@@ -98,10 +101,13 @@ CACHE = Path(__file__).resolve().parent / "cache"
 
 
 # ---------------------------------------------------------------------------------- sources
+SESSION = bucket.mount(requests.Session())
+
+
 def get(url: str, tries: int = 4) -> bytes:
     for k in range(tries):
         try:
-            r = requests.get(url, headers=UA, timeout=120)
+            r = SESSION.get(url, headers=UA, timeout=120)
             if r.status_code == 404:
                 raise FileNotFoundError(url)
             r.raise_for_status()

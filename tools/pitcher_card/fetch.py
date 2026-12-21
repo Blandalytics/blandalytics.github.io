@@ -17,6 +17,9 @@ import pyarrow.parquet as pq
 import requests
 import statfast
 
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))  # tools/
+import bucket  # noqa: E402
+
 FEED = "https://statsapi.mlb.com/api/v1.1/game/{pk}/feed/live"
 # the completed-games Parquet that tools/data/backfill.py writes: one file per settled
 # day, closed month or closed season, listed in data/manifest.json
@@ -48,7 +51,7 @@ SCRAPER_COLUMNS = tuple(c for c in CARD_COLUMNS if c != "game_type")  # what sta
 
 
 def session() -> requests.Session:
-    return statfast._session()
+    return bucket.mount(statfast._session())
 
 
 def feed(s: requests.Session, game_pk: int) -> dict:

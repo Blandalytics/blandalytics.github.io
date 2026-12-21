@@ -92,6 +92,9 @@ import requests
 from grades import DESC_MAP, TEAM_ABBR
 from shapes import _paths
 
+sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))  # tools/
+import bucket  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 BUCKET = "https://data.blandalytics.com/cards"
 STATSAPI = "https://statsapi.mlb.com/api/v1"
@@ -1029,7 +1032,7 @@ def main(argv=None) -> int:
     ap.add_argument("--cuts", action="store_true", help="print the season grade cuts")
     ap.add_argument("--cache", default=DEFAULT_CACHE, help="the day files' cache")
     a = ap.parse_args(argv)
-    s = requests.Session()
+    s = bucket.mount(requests.Session())
     level = LEVELS[a.level]
     if a.archive:
         archive(store(None), a.archive, level)
