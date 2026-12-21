@@ -9,7 +9,6 @@
 <link rel="icon" href="https://res.cloudinary.com/dduabusaf/image/upload/v1772839606/teal_letter_logo_owufaj.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="preconnect" href="https://data.blandalytics.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700&family=Work+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/shared/plpd.css?v=3">
 <style>
@@ -149,7 +148,7 @@ kbd { background: var(--track); border-radius: 4px; padding: 1px 6px; font: 500 
 // reads a build.py --out folder served at /_local/ instead.
 const QS = new URLSearchParams(location.search);
 const DEFAULT = { pitcher: 592662, pitch: '823210-18-4' };   // Robbie Ray, shown when no link names a pitch
-const ROOT = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && QS.get('data') === 'local' ? '/_local/' : 'https://data.blandalytics.com/';
+const ROOT = /^(localhost|127\.0\.0\.1)$/.test(location.hostname) && QS.get('data') === 'local' ? '/_local/' : (location.hostname === 'localhost' ? 'https://data.blandalytics.com/' : location.origin + '/data/');
 let INDEX = null, PIT = null;                   // the pitcher list, and the pitcher on screen
 const COLORS = {FF:'#ff839b', SI:'#ffc277', FC:'#c59c9c', SL:'#ce66ff', ST:'#ffaaf7', CU:'#2a98ff', KC:'#2a98ff', SV:'#2a98ff',
   CH:'#6de95d', FS:'#83d6ff', FA:'#ff839b', KN:'#a0a0a0', EP:'#a0a0a0', SC:'#90c890', FO:'#78e0ae'};

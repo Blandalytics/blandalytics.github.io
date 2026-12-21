@@ -5,7 +5,7 @@
 // Rates are exact Shapley values over the factors; counting stats and $ come from simulations with
 // each factor removed, and a last row holds the factors' interaction.
 
-import { CAUSES, esc, fmtDelta, fmtValue, link, load } from './data.js?v=1';
+import { CAUSES, esc, fmtDelta, fmtValue, link, load } from './data.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 const C = { gold: '#F1C647', teal: '#00D4FF', base: '#5A6380', grid: '#3A3E5A', ink: '#E3E9F1', muted: '#8A96A6', conn: '#B4BECC', accent: '#6CB4FF' };

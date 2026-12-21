@@ -221,7 +221,7 @@ p,li,.note,.prov{text-wrap:pretty}
   // code, as on the Game Cards page; ?level=<code> opens on one, MLB otherwise. ?cards=<url>
   // points at a local build while developing (season.py --out pitcher-cards, then ?cards=cards/)
   var params = new URLSearchParams(location.search);
-  var CARDS = new URL(params.get('cards') || 'https://data.blandalytics.com/cards/', location.href).href;
+  var CARDS = new URL(params.get('cards') || (location.hostname === 'localhost' ? 'https://data.blandalytics.com/' : location.origin + '/data/') + 'cards/', location.href).href;
   var MLB = 'mlb';
   var LEVELS = [['mlb', 'MLB'], ['aaa', 'Triple-A'], ['afx', 'Single-A'], ['int', 'WBC'], ['lidom', 'LIDOM']];
   var TOURNAMENTS = {int: true};      // a level whose season is a tournament, not a regular season

@@ -21,7 +21,7 @@ const el = {
 // ?data=<base> reads a local build instead of the bucket
 // (python tools/release_angles/build_data.py --out release-angles/data, then ?data=data/)
 const params = new URLSearchParams(location.search);
-const DATA = new URL(params.get("data") || "https://data.blandalytics.com/", location.href).href;
+const DATA = new URL(params.get("data") || (location.hostname === "localhost" ? "https://data.blandalytics.com/" : location.origin + "/data/"), location.href).href;
 const DEFAULT_PITCHER = "Nolan McLean";
 
 let index = null;

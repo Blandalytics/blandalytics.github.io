@@ -8,7 +8,7 @@
   // ?data=<url> swaps the bucket for a local build, on a local server only (testing a build)
   const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const LOCAL_DATA = LOCAL && new URLSearchParams(location.search).get("data");
-  const BASE = (LOCAL_DATA || "https://data.blandalytics.com/") + "pull-air-pred/";
+  const BASE = (LOCAL_DATA || (location.hostname === "localhost" ? "https://data.blandalytics.com/" : location.origin + "/data/")) + "pull-air-pred/";
   const SHARDS = 32;
   const BOARD_MIN = 100;
   const $ = (id) => document.getElementById(id);

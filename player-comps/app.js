@@ -13,7 +13,7 @@
   };
   // Data location: on blandalytics.com (or with ?data=r2) the R2 build named by player-comps/index.json, which is read
   // at an hourly ?v= so a new upload shows within the hour and the build folder itself is immutable. Else local data/.
-  const R2 = 'https://data.blandalytics.com/player-comps/';
+  const R2 = (location.hostname === 'localhost' ? 'https://data.blandalytics.com/' : location.origin + '/data/') + 'player-comps/';
   let dataBase = null;
   async function resolveBase() {
     if (dataBase) return dataBase;

@@ -21,7 +21,7 @@ import {
   targetName,
   rowValue,
   rowInput,
-} from './data.js?v=14';
+} from './data.js?v=15';
 import {
   C,
   K,
@@ -35,7 +35,7 @@ import {
   ord,
   bar,
   widestKpiName,
-} from './charts.js?v=80';
+} from './charts.js?v=81';
 
 export const CARD = { W: 1280, H: 720 };
 const FONT = '"DM Sans",system-ui,-apple-system,"Segoe UI",sans-serif';

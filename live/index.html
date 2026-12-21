@@ -228,7 +228,7 @@ table{border-collapse:collapse; font-variant-numeric:tabular-nums}
 <script>
 (function () {
   // ?data=<base> points the page at a local copy of the feed while developing
-  var DATA = new URLSearchParams(location.search).get('data') || 'https://data.blandalytics.com';
+  var DATA = new URLSearchParams(location.search).get('data') || (location.hostname === 'localhost' ? 'https://data.blandalytics.com' : location.origin + '/data');
   var POLL_MS = 30000;
 
   var $ = function (id) { return document.getElementById(id); };

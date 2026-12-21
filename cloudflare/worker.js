@@ -1,10 +1,12 @@
-// /data/<key>: the site's R2 bucket, read-only, for signed-in visitors. Every other path is a static
-// asset and never reaches this code (run_worker_first in wrangler.jsonc).
+// The site's R2 bucket, read-only. /data/<key> is any file, for signed-in visitors; /open-data/<key>
+// is for everyone, and serves only the folders in OPEN (NBA Shot Charts' data). Every other path is a
+// static asset and never reaches this code (run_worker_first in wrangler.jsonc).
 //
 // Cloudflare Access signs visitors in before a request gets here. The Worker checks Access's token
 // again, so a route or an Access application set up wrong refuses the data instead of exposing it.
 
-const PREFIX = "/data/";
+const PREFIX = "/data/", OPEN_PREFIX = "/open-data/";
+const OPEN = ["nba/"];
 const KEYS_TTL = 60 * 60 * 1000;
 let keyCache = { at: 0, keys: new Map() };
 
@@ -55,13 +57,14 @@ async function signedIn(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (!url.pathname.startsWith(PREFIX)) return env.ASSETS.fetch(request);
+    const open = url.pathname.startsWith(OPEN_PREFIX);
+    if (!open && !url.pathname.startsWith(PREFIX)) return env.ASSETS.fetch(request);
     if (request.method !== "GET" && request.method !== "HEAD") return refuse(405, "Read only", { allow: "GET, HEAD" });
-    if (!(await signedIn(request, env))) return refuse(403, "Sign in to read this file");
+    if (!open && !(await signedIn(request, env))) return refuse(403, "Sign in to read this file");
 
     let key;
-    try { key = decodeURIComponent(url.pathname.slice(PREFIX.length)); } catch { return refuse(400, "Bad path"); }
-    if (!key) return refuse(404, "Not found");
+    try { key = decodeURIComponent(url.pathname.slice((open ? OPEN_PREFIX : PREFIX).length)); } catch { return refuse(400, "Bad path"); }
+    if (!key || key.split("/").includes("..") || (open && !OPEN.some((folder) => key.startsWith(folder)))) return refuse(404, "Not found");
 
     const ranged = request.method === "GET" && request.headers.has("range");
     let object;
@@ -80,9 +83,10 @@ export default {
     headers.set("last-modified", object.uploaded.toUTCString());
     headers.set("accept-ranges", "bytes");
     headers.set("x-content-type-options", "nosniff");
-    // The visitor's own browser may keep a copy for as long as the file allows; a shared cache may not
+    // The visitor's own browser may keep a copy for as long as the file allows; a shared cache may
+    // not, except of the open files
     const age = /max-age=(\d+)/.exec(headers.get("cache-control") || "");
-    headers.set("cache-control", age ? `private, max-age=${age[1]}` : "private, no-cache");
+    headers.set("cache-control", `${open ? "public" : "private"}, ${age ? `max-age=${age[1]}` : "no-cache"}`);
 
     if (request.method === "HEAD") {
       headers.set("content-length", String(object.size));

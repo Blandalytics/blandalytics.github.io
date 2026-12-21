@@ -32,7 +32,7 @@ import {
   rowInput,
   allRows,
   sgn,
-} from './data.js?v=14';
+} from './data.js?v=15';
 
 // The PLPD palette (the design system's tokens; "gold" and "teal" keep their names as the
 // waterfall's two directions, now brand-amber for what helps the pitcher and brand-cyan for what hurts)

@@ -23,7 +23,7 @@
   // The data lives in the bucket; ?data=<base> reads a local build instead
   // (python tools/batted_balls/build_data.py --out batted-balls/data, then ?data=data/).
   const params = new URLSearchParams(location.search);
-  const DATA = new URL(params.get("data") || "https://data.blandalytics.com/", location.href).href;
+  const DATA = new URL(params.get("data") || (location.hostname === "localhost" ? "https://data.blandalytics.com/" : location.origin + "/data/"), location.href).href;
   const DEFAULT_PLAYER = "Isaac Paredes";  // the app's default
 
   let index = null;             // { seasons: { "2026": {...} } }

@@ -15,7 +15,7 @@
 import { parquetMetadataAsync, parquetQuery, asyncBufferFromUrl } from 'https://cdn.jsdelivr.net/npm/hyparquet@1.31.1/+esm';
 import { compressors } from 'https://cdn.jsdelivr.net/npm/hyparquet-compressors@1.1.2/+esm';
 
-export const DATA_ROOT = 'https://data.blandalytics.com/';
+export const DATA_ROOT = (location.hostname === 'localhost' ? 'https://data.blandalytics.com/' : location.origin + '/data/');
 const API = 'https://statsapi.mlb.com/api/v1';
 const SPORT = 'mlb';
 

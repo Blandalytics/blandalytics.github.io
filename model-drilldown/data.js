@@ -13,7 +13,7 @@ import { parquetReadObjects } from 'https://cdn.jsdelivr.net/npm/hyparquet@1.31.
 const LOCAL = new URLSearchParams(location.search).get('data');
 export const SOURCE = LOCAL
   ? new URL(`${LOCAL.replace(/\/?$/, '/')}shap-values/`, location.href).href
-  : 'https://data.blandalytics.com/shap-values/';
+  : (location.hostname === 'localhost' ? 'https://data.blandalytics.com/' : location.origin + '/data/') + 'shap-values/';
 // The zone keeps objects for hours under their exact URL; an hourly key lets a republish through.
 const STAMP = Math.floor(Date.now() / 3.6e6);
 

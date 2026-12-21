@@ -4,7 +4,7 @@
 (function () {
   "use strict";
   const E = window.RaterEngine;
-  const DATA = "https://data.blandalytics.com/player-rater/";
+  const DATA = (location.hostname === "localhost" ? "https://data.blandalytics.com/" : location.origin + "/data/") + "player-rater/";
   const TREND_START = 6; // the first week is too thin to value
   const MAX_SERIES = 4;
   const COLORS = ["var(--brand-brand-cyan)", "var(--pitch-four-seamer)", "var(--pitch-slider)", "var(--pitch-sinker)"];

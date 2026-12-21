@@ -2,7 +2,7 @@
 // discrete-time hazard over seasons and windows, calibrated on the backtest), one row per prospect:
 // P(first MLB day) in each of the next five seasons and later, and the first season by window.
 
-import { esc, link, load } from '../projection-drilldown/data.js?v=1';
+import { esc, link, load } from '../projection-drilldown/data.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 const state = { r: 'h', sort: 0, dir: -1, shown: 80, q: '', org: '' };

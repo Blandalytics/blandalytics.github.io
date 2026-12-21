@@ -9,7 +9,7 @@ import { draw, shotAt, W as FIG_W } from "./figure.js?v=16";
 import { drawScatter, SW } from "./scatter.js?v=7";
 
 const params = new URLSearchParams(location.search);
-const DATA = new URL(params.get("data") || "https://data.blandalytics.com/", location.href).href;
+const DATA = new URL(params.get("data") || (location.hostname === "localhost" ? "https://data.blandalytics.com/" : location.origin + "/open-data/"), location.href).href;
 const $ = (id) => document.getElementById(id);
 const el = {
   season: $("season"), player: $("player"), playerList: $("player_list"), game: $("game"), status: $("status"),

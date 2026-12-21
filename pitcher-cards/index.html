@@ -216,10 +216,10 @@ p,li,.note,.prov{text-wrap:pretty}
   // developing (python tools/pitcher_card/build_site.py --out pitcher-cards, then
   // ?index=cards/index.json)
   var params = new URLSearchParams(location.search);
-  var INDEX = new URL(params.get('index') || 'https://data.blandalytics.com/cards/index.json', location.href).href;
+  var INDEX = new URL(params.get('index') || (location.hostname === 'localhost' ? 'https://data.blandalytics.com/' : location.origin + '/data/') + 'cards/index.json', location.href).href;
   // cards for the games in progress, rebuilt by the live poller as each pitcher's count
   // moves; ?live=<url> likewise
-  var LIVE = new URL(params.get('live') || 'https://data.blandalytics.com/live/cards/index.json', location.href).href;
+  var LIVE = new URL(params.get('live') || (location.hostname === 'localhost' ? 'https://data.blandalytics.com/' : location.origin + '/data/') + 'live/cards/index.json', location.href).href;
   var LIVE_KEY = 'live';
   // a level is a Stats API sport code; its cards are under <code>/ beside the index (an
   // index from before the levels has MLB's alone, at days/ and data/). ?level=<code> opens

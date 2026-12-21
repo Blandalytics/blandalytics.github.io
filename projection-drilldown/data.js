@@ -9,7 +9,7 @@ export const SEASON = 2027;
 const LOCAL = new URLSearchParams(location.search).get('data');
 export const SOURCE = LOCAL
   ? new URL(LOCAL.replace(/\/?$/, '/'), location.href).href
-  : `https://data.blandalytics.com/projections/site/${SEASON}/`;
+  : (location.hostname === 'localhost' ? 'https://data.blandalytics.com/' : location.origin + '/data/') + `projections/site/${SEASON}/`;
 // The zone keeps objects for hours under their exact URL; an hourly key lets a republish through.
 const STAMP = Math.floor(Date.now() / 3.6e6);
 const cache = new Map();

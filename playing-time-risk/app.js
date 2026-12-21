@@ -3,7 +3,7 @@
 // season (capacity), and the auction value of his playing time against a regular's (the calculator's
 // full-time target for his role).
 
-import { CAUSES, esc, fmtDelta, link, load } from '../projection-drilldown/data.js?v=1';
+import { CAUSES, esc, fmtDelta, link, load } from '../projection-drilldown/data.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 // min: the least healthy-season playing time listed (PA or batters faced), so the page opens on

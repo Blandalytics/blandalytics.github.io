@@ -6,7 +6,7 @@
 // With both set, the page goes straight to that pitcher's game on that date. A flow is linkable
 // as #<pitcherId>-<YYYY-MM-DD>.
 
-import * as data from './data.js?v=6';
+import * as data from './data.js?v=7';
 import * as sankey from './sankey.js?v=20';
 
 const $ = id => document.getElementById(id);
@@ -322,7 +322,7 @@ sankey.loadPlotly().catch(() => {});
     await manifestEarly;
   } catch (e) {
     status.textContent = 'Could not load the data manifest';
-    showEmpty('The data files at data.blandalytics.com are not reachable right now.');
+    showEmpty('The data files are not reachable right now.');
     return;
   }
   const first = data.firstDate() || '2020-01-01', now = today();

@@ -10,7 +10,7 @@
   "use strict";
   // ?data=<url> swaps the bucket for a local build, on localhost only (testing a build before it ships)
   const LOCAL_DATA = location.hostname === "localhost" && new URLSearchParams(location.search).get("data");
-  const BASE = LOCAL_DATA || "https://data.blandalytics.com/";
+  const BASE = LOCAL_DATA || (location.hostname === "localhost" ? "https://data.blandalytics.com/" : location.origin + "/data/");
   const $ = (id) => document.getElementById(id);
   const pitcherQ = $("pitcherQ"), pitcherList = $("pitcherList"), seasonSel = $("season"), levelSel = $("level");
   const views = $("views"), status = $("status"), results = $("results"), fig = $("fig");

@@ -2,7 +2,7 @@
 // src/change.py), player by player: the auction value before and after, and the change split by cause.
 // change/index.json lists the dates; change/<date>.json holds one day (src/site_export.change_json).
 
-import { esc, fmtDelta, fmtValue, link, load } from '../projection-drilldown/data.js?v=1';
+import { esc, fmtDelta, fmtValue, link, load } from '../projection-drilldown/data.js?v=2';
 
 const $ = (s) => document.querySelector(s);
 const q0 = new URLSearchParams(location.search);

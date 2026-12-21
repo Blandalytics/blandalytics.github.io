@@ -9,7 +9,7 @@
   // ?data=<url> swaps the bucket for a local build, on a local server only (testing a build)
   const LOCAL = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
   const LOCAL_DATA = LOCAL && new URLSearchParams(location.search).get("data");
-  const BASE = (LOCAL_DATA || "https://data.blandalytics.com/") + "swing-locations/";
+  const BASE = (LOCAL_DATA || (location.hostname === "localhost" ? "https://data.blandalytics.com/" : location.origin + "/data/")) + "swing-locations/";
   const SHARDS = 64;
   const $ = (id) => document.getElementById(id);
   const playerQ = $("playerQ"), playerList = $("playerList"), playerLabel = $("playerLabel"), seasonSel = $("season");

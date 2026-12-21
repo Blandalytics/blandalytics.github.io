@@ -40,8 +40,8 @@ body.plpd{background:var(--card-card-bg); color:var(--text-text-nav); display:fl
 // the live cards while its game is on; ?index= and ?live= point elsewhere, as on the picker.
 (function () {
   var params = new URLSearchParams(location.search);
-  var INDEX = new URL(params.get('index') || 'https://data.blandalytics.com/cards/index.json', location.href).href;
-  var LIVE = new URL(params.get('live') || 'https://data.blandalytics.com/live/cards/index.json', location.href).href;
+  var INDEX = new URL(params.get('index') || (location.hostname === 'localhost' ? 'https://data.blandalytics.com/' : location.origin + '/data/') + 'cards/index.json', location.href).href;
+  var LIVE = new URL(params.get('live') || (location.hostname === 'localhost' ? 'https://data.blandalytics.com/' : location.origin + '/data/') + 'live/cards/index.json', location.href).href;
   var el = document.getElementById('card'), msg = document.getElementById('msg');
   var btn = document.getElementById('png');
   var svg = null, card = null;
