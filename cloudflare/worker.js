@@ -64,6 +64,8 @@ export default {
 
     let key;
     try { key = decodeURIComponent(url.pathname.slice((open ? OPEN_PREFIX : PREFIX).length)); } catch { return refuse(400, "Bad path"); }
+    // the homepage asks this to know whether to label the baseball tiles "Sign in"
+    if (!open && key === "signed-in") return new Response(null, { status: 204, headers: { "cache-control": "no-store" } });
     if (!key || key.split("/").includes("..") || (open && !OPEN.some((folder) => key.startsWith(folder)))) return refuse(404, "Not found");
 
     const ranged = request.method === "GET" && request.headers.has("range");

@@ -602,3 +602,37 @@
 			text-shadow: none;
 		}
 	}
+
+/* Sign in: on the baseball heading and tiles while the visitor isn't signed in (index.html adds it) */
+
+	.sign-in {
+		flex: none;
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4em;
+		padding: 0.2em 0.7em;
+		border: solid 1px var(--divider);
+		border-radius: 999px;
+		background: var(--surface-2);
+		color: var(--text-primary);
+		font-size: 0.9375rem;  /* label, 15px */
+		font-weight: 500;
+		line-height: 1.4;
+	}
+
+	/* a padlock, in the text's color */
+	.sign-in:before {
+		content: '';
+		width: 0.8em;
+		height: 1em;
+		background: currentColor;
+		-webkit-mask: var(--padlock) center / contain no-repeat;
+		mask: var(--padlock) center / contain no-repeat;
+		--padlock: url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 20'%3E%3Cpath d='M2 8h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2z'/%3E%3Cpath d='M4 9V6a4 4 0 0 1 8 0v3' fill='none' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E");
+	}
+
+	.tiles article > a > .sign-in {
+		position: absolute;
+		top: 1rem;
+		left: 1rem;
+	}

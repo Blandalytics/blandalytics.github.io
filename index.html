@@ -11,7 +11,7 @@
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
 		<link rel="stylesheet" href="assets/css/main.css" />
 		<link rel="preload" href="assets/fonts/atkinson/AtkinsonHyperlegibleNext-Regular.woff2" as="font" type="font/woff2" crossorigin />
-		<link rel="stylesheet" href="assets/css/blandalytics.css?v=11" />
+		<link rel="stylesheet" href="assets/css/blandalytics.css?v=12" />
 		<noscript><link rel="stylesheet" href="assets/css/noscript.css" /></noscript>
 		<meta name="color-scheme" content="dark" />
 	</head>
@@ -463,6 +463,20 @@
 				}
 				openSport();
 				window.addEventListener('hashchange', openSport);
+
+				// The baseball pages need a sign-in. Label them unless the visitor has one: signed out,
+				// this address answers with a redirect to the sign-in page, which is not followed.
+				fetch('/data/signed-in', { redirect: 'manual', cache: 'no-store' })
+					.then(function (r) { return r.status === 204; }, function () { return false; })
+					.then(function (signedIn) {
+						if (signedIn) return;
+						document.querySelectorAll('#baseball > summary > h2, #baseball .tiles article > a').forEach(function (el) {
+							var label = document.createElement('span');
+							label.className = 'sign-in';
+							label.textContent = 'Sign in';
+							el.appendChild(label);
+						});
+					});
 			</script>
 
 	</body>
