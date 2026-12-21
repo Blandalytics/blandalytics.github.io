@@ -37,6 +37,9 @@ import pyarrow as pa
 import pyarrow.parquet as pq
 import requests
 
+sys.path.append(str(Path(__file__).resolve().parents[1]))  # tools/
+import bucket  # noqa: E402
+
 DATA_URL = "https://data.blandalytics.com/"
 MANIFEST_URL = DATA_URL + "data/manifest.json"
 PREFIX = "release-angles"
@@ -220,7 +223,7 @@ def main(argv=None) -> None:
     ap.add_argument("--quiet", action="store_true")
     a = ap.parse_args(argv)
 
-    s = requests.Session()
+    s = bucket.mount(requests.Session())
     manifest = s.get(MANIFEST_URL, timeout=60).json()
     have = seasons_available(manifest)
     seasons = a.seasons or [have[-1]]
