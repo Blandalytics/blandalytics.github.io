@@ -1275,7 +1275,7 @@ way:
   the roster, not a fixed order.
 - **Default projections from the bucket.** `https://data.blandalytics.com/projections/hitters_auction_ev.csv`
   and `pitchers_auction_ev.csv`, not the app's Google Sheet, with `position_eligibility.csv` beside
-  them; `?data=<base>` reads all three from elsewhere. The page and draft mode fetch each file at
+  them; `?data=<base>` reads all three from elsewhere. The page fetches each file at
   the version `projections/manifest.json` gives (`<name>?v=<hash>`, `auction-calculator/manifest.js`),
   so a new upload shows on the next load instead of after the edge's ~2 h TTL. Whoever uploads
   these files (or the risk files or `pl_lists.json`) runs `python tools/auction_calculator/manifest.py`
@@ -1603,8 +1603,6 @@ Pitchers for 2027) comes in when the projections' publisher (`publish/pl.py`) ad
 in-season .36 / .95 / .46 / 0); the page needs no change for it (checked on a made-up SP rank
 column: 114 SPs credited, the budget spent exactly). An uploaded file without rank columns takes
 the default projections' ranks by MLBAM id, and the page says how many it matched.
-
-The draft mode is its own page, `auction-calculator/draft/` (beta; its `DESIGN.md`), linked from the calculator's header. Turned off, the page's values are byte-for-byte what they were.
 
 | file | role |
 |---|---|
