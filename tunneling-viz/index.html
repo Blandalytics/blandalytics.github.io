@@ -229,6 +229,10 @@ function setup(pitchId) {
   buildBars();
   pickPitch(pitchId);
 }
+function zoneMiss(T) {        // inches between the ball's edge and the zone's edge, for a ball
+  const dx = Math.max(0, Math.abs(T.px) - PLATE_HALF - BALL_R), dz = Math.max(0, T.szb - BALL_R - T.pz, T.pz - T.szt - BALL_R);
+  return Math.hypot(dx, dz) * 12;
+}
 function inZone(x, z, bot, top) { return Math.abs(x) <= PLATE_HALF + BALL_R && z >= bot - BALL_R && z <= top + BALL_R; }
 function pickPitch(id) {       // a random pitch of the chosen type, or the one a shared link names
   const c = pool.filter(q => S.filter === 'any' || q.type === S.filter);
@@ -496,37 +500,56 @@ function skeleton(q, hs) {
   return {sT, sG, hL, hB, eT, hT, eG, hG, kL, fL, kB, fB, head, C: q.C, P: q.P, neckline, side: q.a[1]};
 }
 const UNI = '#5d6590', UNI2 = '#525a84', TRIM = '#3d4268', SKIN = '#8f869c', GLOVE = '#4b3f48';
-const SLEEVE = '#7680ae';                       // lighter than the jersey, so an arm in front of it reads as an arm
+const SHOE = '#22263f', BRIM = '#30345a', SLEEVE = '#7680ae';                       // lighter than the jersey, so an arm in front of it reads as an arm
 // proj(p) -> [x, y, px per ft]; parts are painted far to near. Some orders are fixed, because depth alone flips
 // them mid-motion: the neck goes into the jersey, with the U-neck's skin on the chest and the head over both; the
-// back thigh goes into the jersey and behind the front one, and the shoe under the shin; the glove arm, and the throwing arm after release,
+// back thigh goes into the jersey and behind the front one, and the shoe over the shin; the glove arm, and the throwing arm after release,
 // stay in front of the jersey, each forearm over its sleeve; and the glove covers its own forearm and, while the
 // hands are together, the throwing hand.
 function drawPitcher(ctx, proj, k) {
   const parts = [], P = {}, sc = BODY.k; for (const j in k) if (j !== 'neckline' && Array.isArray(k[j])) P[j] = proj(k[j]);
   const mid = (a, b) => (P[a][2] + P[b][2]) / 2, zTrunk = (P.sT[2] + P.sG[2] + P.hL[2] + P.hB[2]) / 4, EPS = 1e-6;
-  const limb = (a, b, w, col, z = mid(a, b)) => parts.push({z, f: () => { ctx.strokeStyle = col; ctx.lineWidth = w * sc * (P[a][2] + P[b][2]) / 2;
-    ctx.beginPath(); ctx.moveTo(P[a][0], P[a][1]); ctx.lineTo(P[b][0], P[b][1]); ctx.stroke(); }});
+  // a tapered limb: the outline around a circle at each joint, ra and rb in ft
+  const taper = (p, q, ra, rb, col) => {
+    const r1 = ra * sc * p[2], r2 = rb * sc * q[2], d = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    ctx.fillStyle = col; ctx.beginPath();
+    if (d <= Math.abs(r1 - r2) + 0.01) { const [c, r] = r1 > r2 ? [p, r1] : [q, r2]; ctx.arc(c[0], c[1], r, 0, 7); }
+    else { const g = Math.atan2(q[1] - p[1], q[0] - p[0]), h = Math.acos((r1 - r2) / d);
+      ctx.arc(p[0], p[1], r1, g + h, g - h + 2 * Math.PI); ctx.arc(q[0], q[1], r2, g - h, g + h); }
+    ctx.closePath(); ctx.fill();
+  };
+  const limb = (a, b, ra, rb, col, z = mid(a, b)) => parts.push({z, f: () => taper(P[a], P[b], ra, rb, col)});
   const disc = (a, r, col, z = 0) => parts.push({z: P[a][2] + z, f: () => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(P[a][0], P[a][1], r * sc * P[a][2], 0, 7); ctx.fill(); }});
   for (const s of ['L', 'B']) {
-    const col = s === 'L' ? UNI : UNI2; limb('h' + s, 'k' + s, 0.52, col, s === 'B' ? Math.min(mid('hB', 'kB'), zTrunk - EPS, mid('hL', 'kL') - EPS) : undefined); limb('k' + s, 'f' + s, 0.38, col);
-    const toe = proj(vadd(k['f' + s], vmul([0, -0.55, -0.05], sc))), f = P['f' + s];
-    parts.push({z: Math.min(f[2], mid('k' + s, 'f' + s) - EPS), f: () => { ctx.strokeStyle = TRIM; ctx.lineWidth = 0.3 * sc * f[2]; ctx.beginPath(); ctx.moveTo(f[0], f[1]); ctx.lineTo(toe[0], toe[1]); ctx.stroke(); }});
+    const col = s === 'L' ? UNI : UNI2; limb('h' + s, 'k' + s, 0.29, 0.21, col, s === 'B' ? Math.min(mid('hB', 'kB'), zTrunk - EPS, mid('hL', 'kL') - EPS) : undefined); limb('k' + s, 'f' + s, 0.21, 0.135, col);
+    const d = k['toe' + s], heel = proj(vadd(k['f' + s], vmul(vadd(vmul(d, -0.12), [0, 0, -0.08]), sc))), toe = proj(vadd(k['f' + s], vmul(vadd(vmul(d, 0.55), [0, 0, -0.11]), sc)));
+    parts.push({z: Math.max(P['f' + s][2], mid('k' + s, 'f' + s)) + EPS, f: () => taper(heel, toe, 0.15, 0.12, SHOE)});
   }
-  parts.push({z: zTrunk, f: () => { ctx.fillStyle = ctx.strokeStyle = UNI; ctx.lineWidth = 0.45 * sc * P.C[2]; ctx.beginPath();
-    for (const j of ['sG', 'sT', 'hB', 'hL']) ctx.lineTo(P[j][0], P[j][1]); ctx.closePath(); ctx.fill(); ctx.stroke(); }});
-  // a sleeve fades to the jersey's color as its shoulder turns to the far side, where the body would hide it
-  const sleeve = near => { const u = Math.max(0, Math.min(1, (near + 0.75) / 0.5)); return css(mix(rgb(UNI), rgb(SLEEVE), u * u * (3 - 2 * u))); };
+  // the jersey: rounded at the shoulders and hips, drawn in a little at the waist. The shoulder corners sit inside the
+  // joints, so the sleeves make the shoulders; turned side-on, the corners grow to the depth of a chest.
+  parts.push({z: zTrunk, f: () => {
+    const lerp = (a, b, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u], px = sc * P.C[2];
+    const c = [lerp(P.sG, P.sT, 0.1), lerp(P.sT, P.sG, 0.1), P.hB, P.hL], m = lerp(lerp(c[0], c[1], 0.5), lerp(c[2], c[3], 0.5), 0.6);
+    const waist = (a, b) => { const w = lerp(a, b, 0.6); return lerp(w, m, 0.16); }, wT = waist(c[1], c[2]), wG = waist(c[0], c[3]);
+    ctx.fillStyle = ctx.strokeStyle = UNI; ctx.lineWidth = 2 * (0.22 + 0.1 * k.side * k.side) * px; ctx.beginPath();
+    ctx.moveTo(c[0][0], c[0][1]); ctx.lineTo(c[1][0], c[1][1]); ctx.quadraticCurveTo(wT[0], wT[1], c[2][0], c[2][1]);
+    ctx.lineTo(c[3][0], c[3][1]); ctx.quadraticCurveTo(wG[0], wG[1], c[0][0], c[0][1]); ctx.closePath(); ctx.fill(); ctx.stroke(); }});
+  // a sleeve darkens as its shoulder turns to the far side: the glove arm, always in front of the jersey, to the
+  // jersey's color, and the throwing arm to the shade of the back leg
+  const sleeve = (near, far) => { const u = Math.max(0, Math.min(1, (near + 0.75) / 0.5)); return css(mix(rgb(far), rgb(SLEEVE), u * u * (3 - 2 * u))); };
   const zSlv = Math.max(mid('sT', 'eT'), k.thrown ? zTrunk + EPS : 0), zArm = Math.max(mid('eT', 'hT'), k.thrown ? zSlv + EPS : 0);
-  limb('sT', 'eT', 0.34, sleeve(-k.side), zSlv); limb('eT', 'hT', 0.26, SKIN, zArm); disc('hT', 0.17, SKIN, k.thrown ? Math.max(P.hT[2], zArm) + EPS - P.hT[2] : 0);
+  limb('sT', 'eT', 0.21, 0.155, sleeve(-k.side, UNI2), zSlv); limb('eT', 'hT', 0.135, 0.09, SKIN, zArm); disc('hT', 0.14, SKIN, k.thrown ? Math.max(P.hT[2], zArm) + EPS - P.hT[2] : 0);
   const zUp = Math.max(mid('sG', 'eG'), zTrunk + EPS), zFore = Math.max(mid('eG', 'hG'), zUp + EPS);
-  limb('sG', 'eG', 0.34, sleeve(k.side), zUp); limb('eG', 'hG', 0.26, SKIN, zFore);
-  limb('C', 'head', 0.3, SKIN, zTrunk - EPS);    // into the jersey, so it stops at the shoulder line
+  limb('sG', 'eG', 0.21, 0.155, sleeve(k.side, UNI), zUp); limb('eG', 'hG', 0.135, 0.1, SKIN, zFore);
+  limb('C', 'head', 0.17, 0.15, SKIN, zTrunk - EPS);    // into the jersey, so it stops at the shoulder line
   if (k.neckline) { const u = k.neckline.map(proj);
     parts.push({z: zTrunk + EPS / 2, f: () => { ctx.fillStyle = SKIN; ctx.beginPath(); for (const q of u) ctx.lineTo(q[0], q[1]); ctx.closePath(); ctx.fill(); }}); }
   parts.push({z: Math.max(P.head[2], zTrunk + EPS * 0.75), f: () => { const [x, y, s] = P.head; ctx.fillStyle = SKIN; ctx.beginPath(); ctx.arc(x, y, 0.36 * sc * s, 0, 7); ctx.fill();
-    ctx.fillStyle = TRIM; ctx.beginPath(); ctx.arc(x, y - 0.06 * sc * s, 0.37 * sc * s, Math.PI, 2 * Math.PI); ctx.fill(); }});
-  disc('hG', 0.34, GLOVE, Math.max(P.hG[2], zFore, k.together ? Math.max(P.hT[2], mid('eT', 'hT')) : 0) + EPS - P.hG[2]);
+    ctx.fillStyle = TRIM; ctx.beginPath(); ctx.arc(x, y - 0.06 * sc * s, 0.37 * sc * s, Math.PI, 2 * Math.PI); ctx.fill();
+    ctx.fillStyle = BRIM; ctx.beginPath(); ctx.ellipse(x, y - 0.075 * sc * s, 0.4 * sc * s, 0.07 * sc * s, 0, 0, 7); ctx.fill(); }});   // the brim, facing the plate
+  // the glove: narrow at the wrist, wide at the fingers
+  parts.push({z: Math.max(P.hG[2], zFore, k.together ? Math.max(P.hT[2], mid('eT', 'hT')) : 0) + EPS, f: () => {
+    const h = vadd(k.hG, vmul(vnorm(vsub(k.hG, k.eG)), 0.16 * sc)); taper(P.hG, proj(h), 0.2, 0.31, GLOVE); }});
   if (k.ball && k.ball.a > 0.01) { const b = proj(k.ball.p);       // sorted with the body, so the trunk and arm can cover it
     parts.push({z: b[2], f: () => blob(ctx, b[0], b[1], Math.max(BALL_R * b[2], 1.5), 0.6, WHITE, k.ball.a)}); }
   ctx.save(); ctx.lineCap = ctx.lineJoin = 'round';
@@ -539,6 +562,12 @@ function updateFigure() {
   const arm = (S.mode === 'single' ? PIT.arm_types?.[S.cur.type] : null) ?? PIT.arm_angle ?? BAZ.arm;
   if (BODY.H !== H) BODY = bodyFor(H);
   FIG = skeleton(poseAt(deliveryKeys(G, arm, H), S.s), Math.sign(G[0]) || -1);
+  // the shoes: along the rubber until each foot turns to the plate, the front one drooping in the leg lift and the back
+  // one up on its toe as it drags
+  const ease = (a, b) => { const u = Math.max(0, Math.min(1, (S.s - a) / (b - a))); return u * u * (3 - 2 * u); }, hs = Math.sign(G[0]) || -1;
+  const turn = (a, b, u) => vnorm(vadd(vmul(a, 1 - u), vmul(b, u))), out = [hs, -0.15, 0], home = [0, -1, 0];
+  FIG.toeL = turn(turn(out, [hs, -0.2, -0.7], ease(LIFT, KNEE_UP)), home, ease(-0.45, PLANT));
+  FIG.toeB = turn(turn(out, [hs * 0.25, -0.6, -0.9], ease(-0.2, 0)), [hs * 0.3, -1, 0], ease(0.2, 0.45));
   FIG.ball = windupBall(FIG, S.s); FIG.together = S.s < HANDS_APART + 0.06; FIG.thrown = S.s > 0;
 }
 // The ball in the hand before release. Both views look from the plate (-y). After the hands break the palm faces
@@ -644,7 +673,8 @@ function drawTunnel(beliefs, ctx = tctx) {       // another ctx (the GIF's) come
   ctx.strokeStyle = 'rgba(203,215,253,0.3)'; ctx.lineWidth = 1;
   for (const x of [-h / 3, h / 3]) { poly(ctx, [[x, YF, zb], [x, YF, zt]]); ctx.stroke(); }
   for (const z of [zb + (zt - zb) / 3, zb + 2 * (zt - zb) / 3]) { poly(ctx, [[-h, YF, z], [h, YF, z]]); ctx.stroke(); }
-  ctx.strokeStyle = 'rgba(203,215,253,0.7)'; ctx.lineWidth = 1.5; poly(ctx, [[-h, YF, zb], [h, YF, zb], [h, YF, zt], [-h, YF, zt]], true); ctx.stroke();
+  // the outline sits inside the zone (outer edge on the zone's edge), so a ball touching the line is a strike
+  { const a = tproj([-h, YF, zt]), b = tproj([h, YF, zb]); ctx.strokeStyle = 'rgba(203,215,253,0.7)'; ctx.lineWidth = 1.5; ctx.strokeRect(a[0] + 0.75, a[1] + 0.75, b[0] - a[0] - 1.5, b[1] - a[1] - 1.5); }
   const gaming = S.game && !S.game.done;
   if (gaming) { label(ctx, 'Hidden during the at-bat', W / 2, 40, SUB, 14, 'center'); return; }
   const fproj = p => { const q = tproj(p); return [q[0], q[1], tS / q[2]]; };
@@ -708,7 +738,8 @@ function buildBars() {
 const ZSC = 46, ZX = x => 120 + x * ZSC, ZY = z => 216 - z * ZSC;
 function zonePlot(ctx, B) {
   const [zb, zt] = zoneNow();
-  ctx.strokeStyle = 'rgba(203,215,253,0.7)'; ctx.lineWidth = 1.5; ctx.strokeRect(ZX(-PLATE_HALF), ZY(zt), PLATE_HALF * 2 * ZSC, (zt - zb) * ZSC);
+  // outline inside the zone and the ball at its exact size, so the ball touches the line only if it is a strike
+  ctx.strokeStyle = 'rgba(203,215,253,0.7)'; ctx.lineWidth = 1.5; ctx.strokeRect(ZX(-PLATE_HALF) + 0.75, ZY(zt) + 0.75, PLATE_HALF * 2 * ZSC - 1.5, (zt - zb) * ZSC - 1.5);
   ctx.fillStyle = 'rgba(203,215,253,0.15)'; ctx.fillRect(ZX(-PLATE_HALF), 212, PLATE_HALF * 2 * ZSC, 4);
   if (!B) return;
   const T = S.cur;
@@ -717,7 +748,7 @@ function zonePlot(ctx, B) {
     ctx.fillStyle = css(rgb(COLORS[pool[i].type] || TEXT), a); ctx.beginPath(); ctx.arc(ZX(B.land[i][0]), ZY(B.land[i][1]), 3, 0, 7); ctx.fill();
   }
   ring(ctx, ZX(B.cx), ZY(B.cz), 6, TEXT, [2, 2], 1.5);
-  if (S.s >= T.flight) { blob(ctx, ZX(T.px), ZY(T.pz), BALL_R * ZSC, 0.5, rgb(COLORS[T.type] || TEXT)); ring(ctx, ZX(T.px), ZY(T.pz), BALL_R * ZSC + 2, TEXT, null, 1.5); }
+  if (S.s >= T.flight) { const r = BALL_R * ZSC; ctx.fillStyle = css(rgb(COLORS[T.type] || TEXT), 1); ctx.beginPath(); ctx.arc(ZX(T.px), ZY(T.pz), r, 0, 7); ctx.fill(); ring(ctx, ZX(T.px), ZY(T.pz), r - 0.75, TEXT, null, 1.5); }
 }
 function drawPanel(beliefs) {
   const single = S.mode === 'single', gaming = S.game && !S.game.done, K = side.types.length;
@@ -997,7 +1028,7 @@ function reveal() {
   const strike = inZone(T.px, T.pz, T.szb, T.szt), dx = (T.px - B.cx) * 12, dz = (T.pz - B.cz) * 12, dt = (T.flight - B.expFlight) * 1000;
   let h = '';
   if (S.game) { const g = S.game; h = `<span class="${g.ok ? 'good' : 'bad'}">${g.late ? 'Too late: the swing had to start 150 ms before the plate.' : g.swung ? (strike ? 'Good swing decision.' : 'You chased.') : (strike ? 'Caught looking.' : 'Good take.')}</span> (${S.tally.ok} of ${S.tally.n} right) `; }
-  h += `It was a <b style="color:${COLORS[T.type]}">${(NAMES[T.type] || T.type).toLowerCase()}</b> at ${T.mph.toFixed(0)} mph, <b>${strike ? 'touching the zone' : 'entirely outside the zone'}</b>${RESULT[T.desc] ? ` (actual result: ${RESULT[T.desc]})` : ''}. `;
+  h += `It was a <b style="color:${COLORS[T.type]}">${(NAMES[T.type] || T.type).toLowerCase()}</b> at ${T.mph.toFixed(0)} mph, <b>${strike ? 'touching the zone' : zoneMiss(T) < 1 ? `just outside the zone (by ${zoneMiss(T).toFixed(1)} in)` : 'entirely outside the zone'}</b>${RESULT[T.desc] ? ` (actual result: ${RESULT[T.desc]})` : ''}. `;
   h += `At the last look the modeled hitter read it as a <b style="color:${COLORS[top]}">${(NAMES[top] || top).toLowerCase()}</b> (${Math.round(B.probs[K] * 100)}%)${top !== T.type ? ', <span class="bad">the wrong pitch</span>' : ''}, `;
   h += `gave it a <b>${Math.round(B.ps * 100)}%</b> chance of being a strike, and projected it <b>${Math.hypot(dx, dz).toFixed(1)} in</b> from where it crossed (the ball finished ${Math.abs(dz).toFixed(1)} in ${dz > 0 ? 'above' : 'below'} the projection). `;
   h += `It arrived <b>${Math.abs(dt).toFixed(0)} ms ${dt > 0 ? 'later' : 'earlier'}</b> than expected.`;
