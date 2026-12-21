@@ -10,5 +10,7 @@ cloudflare
 .gitignore
 .nojekyll
 CNAME
-# Over the 25 MiB per-file limit, and no page loads it
-statcast_models/engine/models/in_play_logit_2326.pkl
+README.md
+# The build scripts, their data and the models: no page loads them
+/tools
+/statcast_models
