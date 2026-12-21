@@ -1,5 +1,5 @@
 """Write projections/manifest.json: the version of each projection file the Auction Calculator
-and its draft mode read, so they fetch <name>?v=<version> (auction-calculator/manifest.js).
+reads, so it fetches <name>?v=<version> (auction-calculator/manifest.js).
 That gets a new upload past Cloudflare's edge cache without a purge.
 
     python tools/auction_calculator/manifest.py              # hash the files in the bucket, upload
@@ -28,7 +28,7 @@ from pathlib import Path
 
 BASE = "https://data.blandalytics.com/projections/"
 BUCKET_KEY = "blandalytics-live/projections/manifest.json"
-# every file the two pages fetch from projections/ (auction-calculator/app.js, draft/app.js)
+# every file the page fetches from projections/ (auction-calculator/app.js)
 FILES = ["hitters_auction_ev.csv", "pitchers_auction_ev.csv", "hitters_risk_ev.bin", "pitchers_risk_ev.bin",
          "position_eligibility.csv", "pl_lists.json"]  # fmt: skip
 # the wrangler install beside the site checkouts (website/<checkout>), else in the usual place
