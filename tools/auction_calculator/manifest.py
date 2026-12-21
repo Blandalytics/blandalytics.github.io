@@ -29,7 +29,7 @@ from pathlib import Path
 BASE = "https://data.blandalytics.com/projections/"
 BUCKET_KEY = "blandalytics-live/projections/manifest.json"
 # every file the page fetches from projections/ (auction-calculator/app.js)
-FILES = ["hitters_auction_ev.csv", "pitchers_auction_ev.csv", "hitters_risk_ev.bin", "pitchers_risk_ev.bin",
+FILES = ["hitters_preseason.csv", "pitchers_preseason.csv", "hitters_preseason_risk_ev.bin", "pitchers_preseason_risk_ev.bin",
          "position_eligibility.csv", "pl_lists.json"]  # fmt: skip
 # the wrangler install beside the site checkouts (website/<checkout>), else in the usual place
 WRANGLER_DIR = next(

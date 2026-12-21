@@ -19,7 +19,7 @@
 //   normal formula at k·σ; Var_eff's invariance in k when no draw is under the floor; rPosAt.
 //
 //   node risk_checks.mjs                                    (1 and 2 only)
-//   node risk_checks.mjs hitters_auction_ev.csv pitchers_auction_ev.csv hitters_risk_ev.bin pitchers_risk_ev.bin
+//   node risk_checks.mjs hitters_preseason.csv pitchers_preseason.csv hitters_preseason_risk_ev.bin pitchers_preseason_risk_ev.bin
 //        [--ref risk_reference.py] [--baseline old/calc.js] [--old old/risk.js] [--csv out.csv] [--python python]
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
