@@ -1,0 +1,13 @@
+# Files Cloudflare doesn't upload as site assets (gitignore syntax)
+# Repo and deploy files
+.git
+.github
+.wrangler
+node_modules
+wrangler.jsonc
+.assetsignore
+.gitignore
+.nojekyll
+CNAME
+# Over the 25 MiB per-file limit, and no page loads it
+statcast_models/engine/models/in_play_logit_2326.pkl
