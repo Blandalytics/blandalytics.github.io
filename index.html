@@ -474,7 +474,8 @@
 							var label = document.createElement('span');
 							label.className = 'sign-in';
 							label.textContent = 'Sign in';
-							el.appendChild(label);
+							// beside the section's name, above a tile's
+							el.insertBefore(label, el.querySelector('h2'));
 						});
 					});
 			</script>
