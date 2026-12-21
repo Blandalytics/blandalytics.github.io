@@ -33,7 +33,6 @@ import { score } from "./scorer.js";
 export const INDEX = "live/cards/index.json";
 const BUNDLE = "cards/models/scorer.pack";
 const PERMANENT = "cards/index.json";
-const DATA_URL = "https://data.blandalytics.com";
 const CARD_CACHE = "public, max-age=60";
 const INDEX_CACHE = "public, max-age=15";
 const RECHECK_MS = 10 * 60_000; // how often a warm isolate looks for newer models and arm angles
@@ -114,7 +113,7 @@ function entry(pk, card, pitches, box) {
     grade: card.grades.game,
     line: card.line,
     years: card.comparisons.map((c) => c.year),
-    file: `${DATA_URL}/live/cards/${pk}-${card.pitcher_id}.json`,
+    file: `${pk}-${card.pitcher_id}.json`, // beside the index: the pages resolve it against that
     pitches,
     box,
     skills: card.skills,

@@ -6,7 +6,7 @@ That gets a new upload past Cloudflare's edge cache without a purge.
     python tools/auction_calculator/manifest.py --dry-run    # print the manifest only
 
 Run it after every upload of these files, once the last one is in the bucket. The versions are
-hashes of the files as the bucket serves them now, read under a fresh URL. A manifest written
+hashes of the files the bucket holds now, read with the same wrangler login. A manifest written
 before the files are uploaded would make pages cache the old file under the new version's URL.
 A file the bucket doesn't have is left out, and the pages read it at its bare URL. The upload
 uses the wrangler login in site_logistics/tools/live, as the projections suite's src.publish does.
@@ -20,13 +20,12 @@ import json
 import subprocess
 import sys
 import tempfile
-import time
-import urllib.error
-import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
-BASE = "https://data.blandalytics.com/projections/"
+sys.path.append(str(Path(__file__).resolve().parents[1]))  # tools/
+import bucket  # noqa: E402
+
 BUCKET_KEY = "blandalytics-live/projections/manifest.json"
 # every file the page fetches from projections/ (auction-calculator/app.js)
 FILES = ["hitters_preseason.csv", "pitchers_preseason.csv", "hitters_preseason_risk_ev.bin", "pitchers_preseason_risk_ev.bin",
@@ -48,24 +47,13 @@ WRANGLER_DIR = next(
     ),
     Path.home() / "claude_sessions" / "website" / "site_logistics" / "tools" / "live",
 )
-UA = {
-    "User-Agent": "Mozilla/5.0 (blandalytics manifest)"
-}  # the bucket's domain refuses Python's own
 
 
-def version(name: str) -> str | None:
-    """The first 12 hex digits of the file's SHA-256, read under a fresh URL (its own edge cache key,
-    so it comes from the bucket); None if the bucket doesn't have it."""
-    url = f"{BASE}{name}?fresh={time.time_ns()}"
-    try:
-        with urllib.request.urlopen(
-            urllib.request.Request(url, headers=UA), timeout=120
-        ) as r:
-            return hashlib.sha256(r.read()).hexdigest()[:12]
-    except urllib.error.HTTPError as e:
-        if e.code == 404:
-            return None
-        raise
+def version(name: str, wrangler_dir: Path) -> str | None:
+    """The first 12 hex digits of the file's SHA-256, as the bucket holds it now; None if it isn't there."""
+    cli = ["node", str(wrangler_dir / "node_modules" / "wrangler" / "bin" / "wrangler.js")]
+    raw = bucket.wrangler_get(f"projections/{name}", cli, wrangler_dir)
+    return None if raw is None else hashlib.sha256(raw).hexdigest()[:12]
 
 
 def main(argv=None) -> int:
@@ -83,7 +71,7 @@ def main(argv=None) -> int:
 
     files = {}
     for name in FILES:
-        v = version(name)
+        v = version(name, args.wrangler_dir)
         if v is None:
             print(f"  {name}: not in the bucket, left out", file=sys.stderr)
         else:

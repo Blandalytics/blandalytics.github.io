@@ -73,7 +73,7 @@ const values = score(halfRows, b, { heights });
 const pid = game.pitchers[0].id;
 const want = build({ feed: half, pitcherId: pid, rows: halfRows.filter((r) => r.pitcher === pid), values, scale: b.scale, xslg: b.xslg, arm: arms[pid] ?? {}, pack: packs[pid] });
 check("the card file is build()'s dict", store.get(`live/cards/${pk}-${pid}.json`) === JSON.stringify(want));
-check("entries point at the card files", game.pitchers.every((p) => p.file.endsWith(`/live/cards/${pk}-${p.id}.json`)));
+check("entries point at the card files", game.pitchers.every((p) => store.has(new URL(p.file, `https://x.test/${INDEX}`).pathname.slice(1))));
 check("entries carry the card's grades for the picker's table", game.pitchers.every((p) => {
   const c = JSON.parse(store.get(`live/cards/${pk}-${p.id}.json`));
   return JSON.stringify(p.skills) === JSON.stringify(c.skills)

@@ -25,6 +25,7 @@ import argparse
 import json
 import shutil
 import subprocess
+import sys
 import time
 import urllib.request
 from datetime import date, datetime, timezone
@@ -34,11 +35,13 @@ import numpy as np
 import pandas as pd
 from nba_api.stats.endpoints import PlayerGameLogs, shotchartdetail
 
+sys.path.append(str(Path(__file__).resolve().parents[1]))  # tools/
+import bucket  # noqa: E402
+
 HERE = Path(__file__).resolve().parent
 CACHE = HERE / "cache"
 BUCKET = "blandalytics-live"
 PREFIX = "nba"
-PUBLIC = "https://data.blandalytics.com"
 UA = "blandalytics-nba (blandalytics.com)"
 XFG_URL = "https://raw.githubusercontent.com/Blandalytics/nba_shot_chart/main/nba_xFG_values.csv"
 TIMEOUT = 120
@@ -281,13 +284,10 @@ def upload(local, key, cache_control):
 
 
 def read_manifest():
-    # origin, not the edge copy: a fresh query string skips the cached bare URL
-    req = urllib.request.Request(f"{PUBLIC}/{PREFIX}/manifest.json?v={time.time_ns()}", headers={"User-Agent": UA})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as r:
-            return json.load(r)
-    except Exception:
-        return {"seasons": []}
+    """The live manifest. A failed read raises: the new one is built from it, so treating a failure as
+    "no seasons" would drop every other season from the page."""
+    raw = bucket.wrangler_get(f"{PREFIX}/manifest.json", [shutil.which("npx") or "npx", "--yes", "wrangler@4"])
+    return json.loads(raw) if raw else {"seasons": []}
 
 
 def main():
