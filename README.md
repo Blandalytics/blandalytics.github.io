@@ -1273,8 +1273,8 @@ way:
   in one pool and every pitcher in another. The page sets a replacement level for every position,
   SP and RP included, from the league's best lineups, so scarcity comes from the projections and
   the roster, not a fixed order.
-- **Default projections from the bucket.** `https://data.blandalytics.com/projections/hitters_auction_ev.csv`
-  and `pitchers_auction_ev.csv`, not the app's Google Sheet, with `position_eligibility.csv` beside
+- **Default projections from the bucket.** `https://data.blandalytics.com/projections/hitters_preseason.csv`
+  and `pitchers_preseason.csv`, not the app's Google Sheet, with `position_eligibility.csv` beside
   them; `?data=<base>` reads all three from elsewhere. The page fetches each file at
   the version `projections/manifest.json` gives (`<name>?v=<hash>`, `auction-calculator/manifest.js`),
   so a new upload shows on the next load instead of after the edge's ~2 h TTL. Whoever uploads
@@ -1554,7 +1554,7 @@ the top hitter is $58 at any share.)
 **Risk-aware $ (beta, off by default; `risk.js`).** The risk-aware valuation spec
 (`risk-aware-valuation-parameters.md` in the projections repository; its plan's steps R6, R7 and
 R9). With **Risk (beta) › Risk-aware $** on, the page loads each side's risk file beside the
-projections (`hitters_risk_ev.bin`, `pitchers_risk_ev.bin`: every player's season as 50 draws from
+projections (`hitters_preseason_risk_ev.bin`, `pitchers_preseason_risk_ev.bin`: every player's season as 50 draws from
 the projections' simulation, one from each 2% band of his outcomes; not in the bucket yet, so for
 now `?riskdata=<base>`, or `?data=<base>` for both, points at a local server) and values every draw exactly as it values his projection, in the finished
 run's frame (weights, pool rates, the playing-time fill for his role, the slot he's valued at, the
@@ -1623,26 +1623,26 @@ the default projections' ranks by MLBAM id, and the page says how many it matche
 To check the model after a change (pandas, Pillow, numpy and scipy for the Python side):
 
 ```bash
-curl -sO https://data.blandalytics.com/projections/hitters_auction_ev.csv
-curl -sO https://data.blandalytics.com/projections/pitchers_auction_ev.csv
+curl -sO https://data.blandalytics.com/projections/hitters_preseason.csv
+curl -sO https://data.blandalytics.com/projections/pitchers_preseason.csv
 curl -sO https://data.blandalytics.com/projections/position_eligibility.csv
 curl -sO https://raw.githubusercontent.com/blandalytics/plv_viz/main/auction_calc.py
 export ST_OVERRIDES='{"League Type": "Points", "Number of Teams": 15}'   # or {} for the defaults
-python tools/auction_calculator/run_ref.py auction_calc.py hitters_auction_ev.csv pitchers_auction_ev.csv > ref.json
-node tools/auction_calculator/compare.mjs hitters_auction_ev.csv pitchers_auction_ev.csv ref.json
-node tools/auction_calculator/sgp_dump.mjs hitters_auction_ev.csv pitchers_auction_ev.csv '{"format": "h2h"}' position_eligibility.csv > dump.json
-python tools/auction_calculator/sgp_check.py hitters_auction_ev.csv pitchers_auction_ev.csv dump.json position_eligibility.csv   # dump '{"lock": "weekly"}' to check a lock
-node tools/auction_calculator/sgp_checks.mjs hitters_auction_ev.csv pitchers_auction_ev.csv
-node tools/auction_calculator/eligibility_checks.mjs position_eligibility.csv hitters_auction_ev.csv pitchers_auction_ev.csv
-node tools/auction_calculator/fill_checks.mjs hitters_auction_ev.csv pitchers_auction_ev.csv hitters_risk_ev.bin pitchers_risk_ev.bin
-node tools/auction_calculator/invariants.mjs hitters_auction_ev.csv pitchers_auction_ev.csv position_eligibility.csv   # and without it
-node tools/auction_calculator/locks_checks.mjs hitters_auction_ev.csv pitchers_auction_ev.csv position_eligibility.csv
-node tools/auction_calculator/risk_checks.mjs hitters_auction_ev.csv pitchers_auction_ev.csv hitters_risk_ev.bin pitchers_risk_ev.bin
-node tools/auction_calculator/standings_check.mjs hitters_auction_ev.csv pitchers_auction_ev.csv position_eligibility.csv [standings.csv]
+python tools/auction_calculator/run_ref.py auction_calc.py hitters_preseason.csv pitchers_preseason.csv > ref.json
+node tools/auction_calculator/compare.mjs hitters_preseason.csv pitchers_preseason.csv ref.json
+node tools/auction_calculator/sgp_dump.mjs hitters_preseason.csv pitchers_preseason.csv '{"format": "h2h"}' position_eligibility.csv > dump.json
+python tools/auction_calculator/sgp_check.py hitters_preseason.csv pitchers_preseason.csv dump.json position_eligibility.csv   # dump '{"lock": "weekly"}' to check a lock
+node tools/auction_calculator/sgp_checks.mjs hitters_preseason.csv pitchers_preseason.csv
+node tools/auction_calculator/eligibility_checks.mjs position_eligibility.csv hitters_preseason.csv pitchers_preseason.csv
+node tools/auction_calculator/fill_checks.mjs hitters_preseason.csv pitchers_preseason.csv hitters_preseason_risk_ev.bin pitchers_preseason_risk_ev.bin
+node tools/auction_calculator/invariants.mjs hitters_preseason.csv pitchers_preseason.csv position_eligibility.csv   # and without it
+node tools/auction_calculator/locks_checks.mjs hitters_preseason.csv pitchers_preseason.csv position_eligibility.csv
+node tools/auction_calculator/risk_checks.mjs hitters_preseason.csv pitchers_preseason.csv hitters_preseason_risk_ev.bin pitchers_preseason_risk_ev.bin
+node tools/auction_calculator/standings_check.mjs hitters_preseason.csv pitchers_preseason.csv position_eligibility.csv [standings.csv]
 node tools/auction_calculator/invariants.mjs fangraphs_hitters.csv fangraphs_pitchers.csv position_eligibility.csv   # a FanGraphs export too
 ```
 
-To update the projections, upload new `hitters_auction_ev.csv` / `pitchers_auction_ev.csv` to the
+To update the projections, upload new `hitters_preseason.csv` / `pitchers_preseason.csv` to the
 bucket's `projections/` folder with the same columns (`Name`, `MLBAMID`, `Team`, `Y! Pos`, then
 the stats, and the `<stat>_p10` / `<stat>_p90` percentiles the season's luck is read from). The page shows how many players each default file has, not where
 it comes from. `position_eligibility.csv` is one row per player with `Name`, `MLBAMID`, `Team`,
