@@ -94,6 +94,7 @@ export function draftRisk(rs, choices) {
 /** Why the draft engine can't take this league (null if it can) */
 export function unsupported(s) {
   if (s.style === "Points") return "The draft mode scores categories leagues only (roto or head-to-head); this league scores points.";
+  if (s.lock === "bestball") return "The draft mode doesn't price best-ball leagues; set the Lineup lock to how this league sets lineups.";
   return null;
 }
 
