@@ -16,7 +16,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import * as C from "../calc.js?v=26";
 import * as R from "../risk.js?v=4";
-import { buildTable, draftRisk, eligibilityFrom, riskSettingsFrom, sessionConfig, settingsFrom } from "./setup.js?v=8";
+import { buildTable, draftRisk, eligibilityFrom, riskSettingsFrom, sessionConfig, settingsFrom } from "./setup.js?v=9";
 
 const argv = process.argv.slice(2);
 const opt = (name, n = 1) => {

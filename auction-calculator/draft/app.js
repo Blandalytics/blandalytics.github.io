@@ -5,7 +5,7 @@
 import * as C from "../calc.js?v=26";
 import * as R from "../risk.js?v=4";
 import { fetchFile } from "../manifest.js?v=1";
-import { STORE, buildTable, draftRisk, eligibilityFrom, riskSettingsFrom, sessionConfig, settingsFrom, unsupported } from "./setup.js?v=8";
+import { STORE, buildTable, draftRisk, eligibilityFrom, riskSettingsFrom, sessionConfig, settingsFrom, unsupported } from "./setup.js?v=9";
 
 const VERSION = "4";   // bump with every deploy: it busts the cache on the worker and the Python files
 const $ = (id) => document.getElementById(id);

@@ -4,6 +4,7 @@
 
 import * as C from "./calc.js?v=26";
 import * as R from "./risk.js?v=4";
+import * as BB from "./bestball.js?v=1";
 import { fetchFile } from "./manifest.js?v=1";
 
 const $ = (id) => document.getElementById(id);
@@ -273,14 +274,21 @@ function syncOptions(H, P) {
 
 // The categories format (and its weeks, and the specialist correction) only apply to categories
 function showFormat() {
-  const cats = style() === "Categories";
+  const cats = style() === "Categories", bb = bestBall() && !cats;
   $("cats_ui").hidden = !cats;
   $("points_ui").hidden = cats;
   $("format_field").hidden = !cats;
-  $("weeks_field").hidden = !cats || $("format").value === "roto";
+  $("weeks_field").hidden = !bb && (!cats || $("format").value === "roto");
   $("spec_field").hidden = !cats || $("format").value !== "roto";
   $("fill_share_field").hidden = !$("fill_pt").checked;
+  // Best ball has no free agents to fill time or drop a bust for, one price per point for every
+  // roster spot (so the values set the split), and two-way players as two players
+  for (const id of BEST_BALL_OFF) $(id).disabled = bb;
+  showSplit();
 }
+const bestBall = () => $("lock").value === "bestball";
+const BEST_BALL_OFF = ["fill_pt", "fill_share", "curve", "split", "split_auto", "min_bench", "twoway", "risk_on", "pl_on"];
+$("lock").addEventListener("change", showFormat);
 document.querySelectorAll('input[name="style"]').forEach((r) => r.addEventListener("change", () => {
   setStyle(r.value);
   changed();
@@ -304,8 +312,10 @@ let manualSplit = "65";   // the typed split, kept while the box shows the value
 const autoSplit = () => $("split_auto").checked;
 // Typed, or the values' own split in the box (read-only) once they're priced
 function showSplit() {
+  // best ball's own split shows only while it's on, so a league leaving it prices at the typed one
+  const own = autoSplit() || (bestBall() && style() === "Points" && result && result.bestBall);
   $("split").readOnly = autoSplit();
-  if (!autoSplit()) $("split").value = manualSplit;
+  if (!own) $("split").value = manualSplit;
   else $("split").value = result ? (100 * result.split.hitters).toFixed(1) : "";
 }
 $("split").addEventListener("input", () => { if (!autoSplit()) manualSplit = $("split").value; });
@@ -481,6 +491,12 @@ const PRESETS = {
   ottoneu: { teams: 12, slots: { C: 1, "1B": 1, "2B": 1, "3B": 1, SS: 1, MI: 1, OF: 5, UT: 1 }, pslots: { SP: 5, RP: 5 },
     also: { bench: 18, budget: 400, min_bid: 1, lock: "daily", elig_gs: 5, elig_g: 10, elig_role: true },
     points: FANGRAPHS_POINTS },
+  // The best-ball research's league (best-ball-valuation-ste.md, section 9): 12 teams, 26 weeks,
+  // $260, a 9-hitter lineup and 6 pitchers (its 13 hitters and 9 SPs a team), and its points
+  bestball: { teams: 12, slots: { C: 1, "1B": 1, "2B": 1, "3B": 1, SS: 1, OF: 3, UT: 1 }, pslots: { P: 6 },
+    also: { bench: 7, budget: 260, min_bid: 1, lock: "bestball", weeks: 26 },
+    points: { h: [["1B", 1], ["2B", 2], ["3B", 3], ["HR", 4], ["R", 1], ["RBI", 1], ["BB", 1], ["SB", 1], ["K", -1]],
+      p: [["IP", 3], ["K", 1], ["H", -1], ["BB", -1], ["ER", -2], ["W", 5], ["L", -5]] } },
 };
 // Every input a format sets and the value it gives it: the slots, and its other settings
 const presetInputs = (preset) => [
@@ -599,28 +615,37 @@ function update() {
 
   // The risk-aware $ (off by default): the calculator keeps its workings for it, and risk.js prices
   // each player's simulation draws in them. With it off, nothing here changes the values
-  const rs = riskOn() ? readRiskSettings(s.teams) : null;
+  // Best ball (points leagues) prices hindsight lineups with no free agents: its own module, without
+  // the risk-aware $ or the Pitcher List credit. A categories league with it gets daily lineups
+  const bb = s.lock === "bestball", bbOn = bb && s.style === "Points";
+  const rs = riskOn() && !bb ? readRiskSettings(s.teams) : null;
   const ownData = !uploads.h && !uploads.p;
   const useRisk = !!rs && !rs.error && ownData && risk.state === "ready";
   // The Pitcher List credit (off by default): the league priced again with each ranked player's
   // projected stats moved toward his rank's value
   const hasRanks = Object.values(C.RANK_COLS).some((c) => C.isNumeric(H, c) || C.isNumeric(P, c));
-  const usePL = plOn() && pl.state === "ready" && hasRanks;
-  const s1 = useRisk ? { ...s, debug: true } : s;
-  result = usePL ? C.rankCredit(H, P, s1, pl.lists, plStrength()) : C.auctionValues(H, P, s1);
-  result.settings = s;
+  const usePL = plOn() && !bb && pl.state === "ready" && hasRanks;
+  const s0 = bb && !bbOn ? { ...s, lock: "daily" } : s;
+  const s1 = useRisk ? { ...s0, debug: true } : s0;
+  result = bbOn ? BB.bestBallValues(C, H, P, s) : usePL ? C.rankCredit(H, P, s1, pl.lists, plStrength()) : C.auctionValues(H, P, s1);
+  result.settings = bbOn ? { ...s, fillPT: false, curve: 1, twoWay: "split" } : s;
   const noTeams = (t) => t.data.Team.every((x) => x === null);
   const warnings = [];
   if (s.pool !== "All" && (noTeams(raw("h")) || noTeams(raw("p")))) {
     warnings.push("Projections without a Team column can't be filtered to AL/NL-Only; that side is priced over every player.");
   }
   if (!result.converged) warnings.push("The values didn't settle in 20 passes; these use the mean of the last two.");
+  if (bb && !bbOn) warnings.push("Best ball is priced for points leagues (category best ball isn't modeled), so these are daily-lineup values.");
+  if (bbOn) {
+    warnings.push(...result.bestBall.warnings);
+    if (riskOn() || plOn()) warnings.push("Best ball leaves out the risk-aware $ and the Pitcher List credit: there are no free agents, and the credit isn't fit to best ball.");
+  }
   const noIL = s.fillPT ? [["h", H], ["p", P]].filter(([k, T]) => !C.hasIL(T, k)).map(([k]) => k) : [];
   if (noIL.length) {
     warnings.push(`The ${noIL.map((k) => (k === "h" ? "hitters" : "pitchers")).join(" and ")} file${noIL.length > 1 ? "s have" : " has"} no injured-list time (${noIL.map((k) => C.IL_COLS[k]).join(", ")}), so Fill missing playing time adds nothing there: each of those players counts for his own projected playing time.`);
   }
   if (eligError) warnings.push(`The position eligibility file didn't load (${eligError}), so positions are the projections' own.`);
-  if (plOn()) {
+  if (plOn() && !bb) {
     if (pl.state === "idle" || pl.state === "loading") { warnings.push("Loading the Pitcher List ranks…"); loadPL(); }
     else if (pl.state === "error") warnings.push(`The Pitcher List ranks didn't load (${pl.error}).`);
     else if (!hasRanks) warnings.push("These projections have no Pitcher List rank columns, so the values are the projections' own.");
@@ -648,7 +673,7 @@ function update() {
     else { warnings.push("Loading the risk files…"); loadRisk(); }
   }
   status(warnings.join(" "), "warn");
-  if (autoSplit()) showSplit();
+  showSplit();
   showLock();
   $("download").disabled = false;
   render();
@@ -756,6 +781,22 @@ const PL_CREDIT_COL = {
     + (plRanks(p).length ? "" : " (unranked: every drafted player gives back the side's average credit, so the budget is spent once)") : ""),
   title: "What the Pitcher List credit moved: Auction $ less the value without the ranks",
 };
+// Best ball: the calculator's own dollars for comparison, what the weekly swings add, and the week
+const bbOf = (p) => p.bestBall || null;
+const STD_COL = {
+  key: "std", label: "Std $", get: (p) => (p.std ? p.std.value : NaN), cell: (p) => (p.std ? money(p.std.value) : ""), cls: "muted",
+  title: "The calculator's dollars for this league as a standard one, the best-ball research's comparison: daily lineups, the starters priced and the bench at the min bid, no playing-time fill, a straight dollar line",
+};
+const SWING_COL = {
+  key: "swing", label: "Swing $", get: (p) => (bbOf(p) ? bbOf(p).swing : NaN), cell: (p) => (bbOf(p) ? signed(bbOf(p).swing) : ""), cls: (p) => (bbOf(p) ? signCls(bbOf(p).swing) : ""),
+  title: "What his week-to-week swings are worth in best ball: his weekly SD against the SD typical of his weekly points, with the bench taking his bad weeks. Part of Auction $",
+};
+const WEEK_COL = {
+  key: "week", label: "Week", get: (p) => (bbOf(p) ? bbOf(p).mu : NaN), cls: "muted",
+  cell: (p) => (bbOf(p) ? `${bbOf(p).mu.toFixed(1)} ± ${bbOf(p).sd.toFixed(1)}` : ""),
+  tip: (p) => (bbOf(p) && bbOf(p).mu > 0 ? `${bbOf(p).mu.toFixed(1)} points a week (his projection over the weeks), SD ${bbOf(p).sd.toFixed(1)}: ${Math.round(100 * bbOf(p).sd / bbOf(p).mu)}% of it` : ""),
+  title: "His weekly points and their SD, from his projected line: each PA's (batter faced's) outcomes and their points, his games or starts in a week, and his time on the injured list",
+};
 const RISK_MOVE_COL = {
   key: "riskmove", label: "Risk ±", get: (p) => riskValue(p) - riskBase(p), cell: (p) => signed(riskValue(p) - riskBase(p)), cls: (p) => signCls(riskValue(p) - riskBase(p)),
   title: "Risk $ less Auction $ (the Auction $ before the Pitcher List credit, which the risk $ leaves out)",
@@ -791,6 +832,8 @@ function breakdownColumns() {
   if (any("lock")) base.push(part("b:lock", "Lineup lock", "What a binding lineup lock takes from an SP: he keeps his tier's share of his value above replacement", (p) => (b(p) ? b(p).lock : NaN)));
   if (any("twoWay")) base.push(part("b:tw", "Two-way", "A two-way player's pitching in a one-spot league, less the hitting he gives up for it, at the pitchers' price", (p) => (b(p) ? b(p).twoWay : NaN)));
   if (any("pl")) base.push(part("b:pl", "Pitcher List", "The Pitcher List credit: a share of the gap to his rank's value, less the side's average credit for drafted players", (p) => (b(p) ? b(p).pl ?? 0 : NaN)));
+  if (any("bestBall")) base.push(part("b:bb", "Best ball", "From the calculator's parts (its values with the whole bench drafted) to best ball's, less Swings: one pool at one price per point for every roster spot, bench included, and the floor the bench gives each week", (p) => (b(p) ? b(p).bestBall ?? 0 : NaN)));
+  if (any("swing")) base.push(part("b:swing", "Swings", "What his week-to-week swings are worth: his weekly SD against the SD typical of his weekly points", (p) => (b(p) ? b(p).swing ?? 0 : NaN)));
   if (any("other")) base.push(part("b:other", "No spot", "Held under the min bid: no legal roster has room for him", (p) => (b(p) ? b(p).other : NaN)));
   base.forEach((c, i) => Object.assign(c, { group: "v", first: i === 0 }));
   const unit = (side, cat) => (result.weights[side].find((w) => w.cat === cat) || {}).unit;
@@ -808,8 +851,9 @@ const filledTip = (s, cat) => (s && s.filled > 0.05 ? `Includes ${fmt(cat, s.fil
 
 function columns() {
   // The dollars sit by the name, so they're on screen on a phone too
-  const info = [INFO[0], INFO[1], VALUE_COL, ...(result.ranks ? [PL_CREDIT_COL, PL_RANK_COL] : []), ...(result.risk ? [RISK_COL, RISK_MOVE_COL] : []), INFO[2], INFO[3], SLOT_COL,
-    ...(result.settings.style === "Points" ? [POINTS_COL] : [])];
+  const bb = !!result.bestBall;
+  const info = [INFO[0], INFO[1], VALUE_COL, ...(bb ? [STD_COL, SWING_COL] : []), ...(result.ranks ? [PL_CREDIT_COL, PL_RANK_COL] : []), ...(result.risk ? [RISK_COL, RISK_MOVE_COL] : []), INFO[2], INFO[3], SLOT_COL,
+    ...(result.settings.style === "Points" ? [POINTS_COL] : []), ...(bb ? [WEEK_COL] : [])];
   const stat = (type, cat, first) => ({
     key: `${type}:${cat}`, label: cat, group: type, first,
     get: (p) => (statsOf(p, type) ? statsOf(p, type)[cat] : NaN), cell: (p) => (statsOf(p, type) ? fmt(cat, statsOf(p, type)[cat]) : ""),
@@ -993,7 +1037,9 @@ $("download").onclick = () => {
   const extra = byValue ? breakdownColumns().filter((c) => c.group === "v") : [];
   const withRisk = !!result.risk;
   const withPL = !!result.ranks;
-  const head = ["Rank", "Name", "Team", "Y! Pos", "Slot", ...(settings.style === "Points" ? ["Points"] : []), "Value", ...(withPL ? ["PL rank", "PL $"] : []), ...(withRisk ? ["Risk $"] : []),
+  const withBB = !!result.bestBall;
+  const head = ["Rank", "Name", "Team", "Y! Pos", "Slot", ...(settings.style === "Points" ? ["Points"] : []), "Value", ...(withBB ? ["Std $", "Swing $", "Weekly points", "Weekly SD"] : []),
+    ...(withPL ? ["PL rank", "PL $"] : []), ...(withRisk ? ["Risk $"] : []),
     ...extra.map((c) => c.label), ...hitterCols.map((c) => name(c, "h")), ...pitcherCols.map((c) => name(c, "p"))];
   const num = (v, d) => (v === undefined || Number.isNaN(v) ? "" : d === undefined ? String(v) : v.toFixed(d));
   const cell = (v) => (/[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v);
@@ -1001,6 +1047,7 @@ $("download").onclick = () => {
   const lines = [head.map(cell).join(",")];
   for (const p of players) {
     lines.push([num(p.rank), p.name, p.team, p.pos, p.slot ?? "", ...(settings.style === "Points" ? [num(p.points, 2)] : []), num(p.value, 2),
+      ...(withBB ? [p.std ? num(p.std.value, 2) : "", bbOf(p) ? num(bbOf(p).swing, 2) : "", bbOf(p) ? num(bbOf(p).mu, 2) : "", bbOf(p) ? num(bbOf(p).sd, 2) : ""] : []),
       ...(withPL ? [plRanks(p).map((r) => `${PL_NAMES[r.list]} ${r.rank}`).join(" / "), p.pl ? num(p.pl.credit, 2) : ""] : []),
       ...(withRisk ? [num(riskValue(p), 2)] : []),
       ...extra.map((c) => num(c.get(p), 2)),
