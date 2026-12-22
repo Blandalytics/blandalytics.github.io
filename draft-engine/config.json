@@ -1,4 +1,5 @@
 {
   "base": "https://data.blandalytics.com/draft-engine",
-  "version": "2026-12-20"
+  "version": "2026-12-20",
+  "bestBall": true
 }
