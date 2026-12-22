@@ -331,7 +331,7 @@ XGBoost models, and `build.js` is `build_data.py`, down to its float32 arithmeti
 job feeds it from the bucket:
 
 - `cards/models/scorer.pack` — the pitch-modeling models and constants, the Level 1
-  classifier and the xSLG model in one 17 MB pack (`export_scorer.py`, `model_pack.py`). A
+  classifier and the xSLG model in one 23 MB pack (`export_scorer.py`, `model_pack.py`). A
   retrained model goes straight through; changed pitch-modeling code doesn't, because the port
   has to follow it: `export_scorer.py` pins the sources the port matches and refuses to
   publish while they differ.
@@ -373,7 +373,7 @@ The pipeline lives in [`tools/pitcher_card/`](tools/pitcher_card/):
 
 Stuff, Locations and PLV come from the
 [pitch-modeling](https://github.com/Blandalytics/pitch-modeling) repo. It is published to
-the bucket under `pitch-modeling/` (72 MB, downloaded once and cached beside the data files,
+the bucket under `pitch-modeling/` (80 MB, downloaded once and cached beside the data files,
 and downloaded again when a file's ETag changes) and contains:
 
 * `score_pitches.py`, the scorer, with `pitch_groups.py` and `pitch_l1.py` (the Level 1
@@ -388,7 +388,8 @@ Each file is fetched past the CDN's 4-hour cache, so a new publish reaches the n
 The scorer gives a run value per pitch from the pitcher's side: count-neutral Stuff (each
 pitch's predicted outcomes priced at count-specific run values, averaged over a league-average
 mix of counts and locations), what the
-location added, and the two together as Pitching, which is the card's PLV.
+location added, and the two together as Pitching, which is the card's PLV. PLV's chance of a
+swing depends on the pitch's traits and its location together (the swing-location layer).
 `constants/plus_scale_constants.json` puts a unit's mean on the card's 100 ± 15 scale, with
 2020–26 constants (weighted by pitches × 0.9^(2026 − season)); 2026 games are scored with
 the ABS adjustment, as the scale was. The card uses whole outings for the three grades, and one pitch type of

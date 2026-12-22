@@ -41,7 +41,7 @@ OUTCOMES = ("ball", "called_strike", "swinging_strike", "foul", "field_out", "si
             "double", "triple", "home_run")  # fmt: skip
 # sha256 of the pitch-modeling sources tools/live/src/cards/ is a port of
 PORTED = {
-    "score_pitches.py": "7c1bce25d3c02fc4ea7a7df2d1f866643f819542fa67246c5bacbc3a76767811",
+    "score_pitches.py": "a77f92dfe3ea55c4473117e45c18444aa657b1b17794904cb0d103c3d5518cdb",
     "pitch_groups.py": "95920fa0fd153ba1aa3308c4aff64631da1c63a5e35d4a3b3095a525840a661a",
     "pitch_l1.py": "5237b6e9a954c700e889767edd4c230e66a2b0de6f25ca3fde81313687a07099",
     "abs_2026.py": "07551cda50e16778d15039f3f3ab943a95b9bd7bd7eb005a5fa20755390a115c",
@@ -85,7 +85,19 @@ def _stage(arrays: dict, meta: dict, root: str, name: str) -> dict:
         groups[group] = {"seasons": [int(x) for x in gm["seasons"]], "nstages": nstages,
                          "draws": index}  # fmt: skip
     return {"name": name, "classes": list(blob["classes"]),
-            "shift": np.asarray(blob["shift"], float).tolist(), "groups": groups}  # fmt: skip
+            "shift": np.asarray(blob["shift"], float).tolist(), "groups": groups,
+            "layer": _layer(arrays, meta, name, blob.get("swing_layer"))}  # fmt: skip
+
+
+def _layer(arrays: dict, meta: dict, name: str, layer: dict | None) -> dict | None:
+    """The swing-location layer (swing_take's alone): its input columns in order and a model
+    per pitch group."""
+    if layer is None:
+        return None
+    for group, model_str in layer["groups"].items():
+        model = model_pack.lightgbm_arrays(model_str)
+        model_pack.add_model(arrays, meta, f"{name}/layer/{group}", model)
+    return {"features": list(layer["features"]), "groups": list(layer["groups"])}
 
 
 def _constants(root: str) -> dict:
