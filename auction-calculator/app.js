@@ -18,10 +18,10 @@ const ELIG_FILE = "position_eligibility.csv";   // last season's games by positi
 // The risk files (each player's simulation draws, for the risk-aware $) sit beside the projections,
 // one per side and basis; ?riskdata=<base> reads them from somewhere else (a local folder's server)
 const RISK_DATA = new URL(params.get("riskdata") || DATA, location.href).href.replace(/\/?$/, "/");
-// each CSV's risk file is its name + _risk_<basis>.bin (hitters_preseason_risk_ev.bin); the basis,
-// expected-value draws rather than "healthy", is also in the file's header
+// each CSV's risk file is its name + _risk.bin (hitters_preseason_risk.bin); the file's header must
+// name this basis: expected-value draws rather than "healthy"
 const RISK_BASIS = "ev";
-const RISK_FILES = { h: FILES.h.replace(/\.csv$/, `_risk_${RISK_BASIS}.bin`), p: FILES.p.replace(/\.csv$/, `_risk_${RISK_BASIS}.bin`) };
+const RISK_FILES = { h: FILES.h.replace(/\.csv$/, "_risk.bin"), p: FILES.p.replace(/\.csv$/, "_risk.bin") };
 const STORE = "auction-calculator:v1";
 const VIEW_STORE = "auction-calculator:view";
 const IMPACT_STORE = "auction-calculator:impact";
