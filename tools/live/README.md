@@ -81,7 +81,7 @@ pitcher when it is over ("Game Over" or "Final", whichever the poller sees first
 and leaves the live index once `cards/index.json` (the nightly build) has it.
 
 It reads what the nightly cards workflow publishes to the bucket:
-`cards/models/scorer.pack` (the models, ~17 MB, reloaded within ten minutes of a new
+`cards/models/scorer.pack` (the models, ~23 MB, reloaded within ten minutes of a new
 one), `cards/pitchers/<id>.json` (each pitcher's comparison seasons) and
 `cards/arms/<season>.json` (also re-checked every ten minutes). Until the first of those exists the card builds log
 `scorer.pack is missing` and skip; the poller itself is unaffected, as it is by any

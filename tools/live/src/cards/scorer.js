@@ -6,7 +6,8 @@
  *                    count's outcomes priced at that count's run values, then averaged
  *                    over the league count mix
  *   stuff_rv_asused  Stuff at the pitch's own count (league location mix)
- *   pitching_rv      the pitch at its actual location and count
+ *   pitching_rv      the pitch at its actual location and count, with the swing-location
+ *                    layer on the swing model
  *   location_rv      pitching_rv - stuff_rv_asused
  *
  * Four chained models (swing/take, take outcome, swing outcome, ball in play), each a
@@ -246,6 +247,17 @@ function fullProbs(gm, r, D) {
   }));
 }
 
+/** _swing_layer: the swing/take probabilities at the pitch's location, corrected in log-odds
+ * by the pitch group's model on location, count, hands and the stuff features together. For
+ * PLV only. A bundle from before the layer has none and is scored as it was. */
+function swingLayer(layer, r, probs) {
+  if (!layer) return probs;
+  const x = Float64Array.from(layer.features, (c) => Math.fround(c === "lefty" ? Number(r.p_throws === "L") : r[c]));
+  const p = Math.min(Math.max(probs[0], 1e-4), 1 - 1e-4);
+  const swing = sigmoid(Math.log(p / (1 - p)) + layer.groups[r.group].raw(x));
+  return [swing, 1 - swing];
+}
+
 /** _draws: the cell's league location draws, else the nearest season that has them. */
 function draws(gm, season, balls, strikes, pThrows, stand) {
   const exact = gm.draws.get(`${season}:${balls}:${strikes}:${pThrows}:${stand}`);
@@ -310,7 +322,7 @@ function scorePitch(bundle, r) {
   const env = bundle.env;
   const inEnv = env && r.season === env.season;
   const used = bundle.stages.map((st, i) => neutralProbs(st, gms[i], r, D[i], c, inEnv ? asusedDelta(st.name, env) : null));
-  const full = bundle.stages.map((st, i) => adjust(st.name, fullProbs(gms[i], r, D[i]), r, env));
+  const full = bundle.stages.map((st, i) => swingLayer(st.layer, r, adjust(st.name, fullProbs(gms[i], r, D[i]), r, env)));
   // count_neutral: per count, the probabilities weighted by the mix and, beside them, the
   // same priced at that count's run values (Stuff), each summed in count order as numpy does
   const neutral = new Array(OUTCOMES.length).fill(0);
