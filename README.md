@@ -1554,7 +1554,7 @@ the top hitter is $58 at any share.)
 **Risk-aware $ (beta, off by default; `risk.js`).** The risk-aware valuation spec
 (`risk-aware-valuation-parameters.md` in the projections repository; its plan's steps R6, R7 and
 R9). With **Risk (beta) › Risk-aware $** on, the page loads each side's risk file beside the
-projections (`hitters_preseason_risk_ev.bin`, `pitchers_preseason_risk_ev.bin`: every player's season as 50 draws from
+projections (`hitters_preseason_risk.bin`, `pitchers_preseason_risk.bin`: every player's season as 50 draws from
 the projections' simulation, one from each 2% band of his outcomes; not in the bucket yet, so for
 now `?riskdata=<base>`, or `?data=<base>` for both, points at a local server) and values every draw exactly as it values his projection, in the finished
 run's frame (weights, pool rates, the playing-time fill for his role, the slot he's valued at, the
@@ -1634,10 +1634,10 @@ node tools/auction_calculator/sgp_dump.mjs hitters_preseason.csv pitchers_presea
 python tools/auction_calculator/sgp_check.py hitters_preseason.csv pitchers_preseason.csv dump.json position_eligibility.csv   # dump '{"lock": "weekly"}' to check a lock
 node tools/auction_calculator/sgp_checks.mjs hitters_preseason.csv pitchers_preseason.csv
 node tools/auction_calculator/eligibility_checks.mjs position_eligibility.csv hitters_preseason.csv pitchers_preseason.csv
-node tools/auction_calculator/fill_checks.mjs hitters_preseason.csv pitchers_preseason.csv hitters_preseason_risk_ev.bin pitchers_preseason_risk_ev.bin
+node tools/auction_calculator/fill_checks.mjs hitters_preseason.csv pitchers_preseason.csv hitters_preseason_risk.bin pitchers_preseason_risk.bin
 node tools/auction_calculator/invariants.mjs hitters_preseason.csv pitchers_preseason.csv position_eligibility.csv   # and without it
 node tools/auction_calculator/locks_checks.mjs hitters_preseason.csv pitchers_preseason.csv position_eligibility.csv
-node tools/auction_calculator/risk_checks.mjs hitters_preseason.csv pitchers_preseason.csv hitters_preseason_risk_ev.bin pitchers_preseason_risk_ev.bin
+node tools/auction_calculator/risk_checks.mjs hitters_preseason.csv pitchers_preseason.csv hitters_preseason_risk.bin pitchers_preseason_risk.bin
 node tools/auction_calculator/standings_check.mjs hitters_preseason.csv pitchers_preseason.csv position_eligibility.csv [standings.csv]
 node tools/auction_calculator/invariants.mjs fangraphs_hitters.csv fangraphs_pitchers.csv position_eligibility.csv   # a FanGraphs export too
 ```

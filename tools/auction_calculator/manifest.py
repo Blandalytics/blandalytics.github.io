@@ -29,7 +29,7 @@ import bucket  # noqa: E402
 BUCKET_KEY = "blandalytics-live/projections/manifest.json"
 # every file the Auction Calculator fetches from projections/ (auction-calculator/app.js), then the
 # rest-of-season, daily and weekly files, which no page reads yet
-FILES = ["hitters_preseason.csv", "pitchers_preseason.csv", "hitters_preseason_risk_ev.bin", "pitchers_preseason_risk_ev.bin",
+FILES = ["hitters_preseason.csv", "pitchers_preseason.csv", "hitters_preseason_risk.bin", "pitchers_preseason_risk.bin",
          "position_eligibility.csv", "pl_lists.json",
          *(f"{side}_{span}.csv" for span in ("ros", "today", "tomorrow", "day_after_tomorrow", "weekly")
            for side in ("hitters", "pitchers"))]  # fmt: skip
