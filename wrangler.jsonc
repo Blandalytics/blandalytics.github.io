@@ -1,6 +1,8 @@
 // blandalytics.com served from Cloudflare instead of GitHub Pages: the repo's files as static
-// assets, as GitHub Pages serves them (no build: the repo has .nojekyll). This is the test copy;
-// it has no workers.dev or preview URL, so it's reachable only on a custom domain behind Access.
+// assets, as GitHub Pages serves them (no build: the repo has .nojekyll). The top level is the test
+// copy, on a custom domain behind Access; env.production is the live site, behind the site's code
+// (SITE_CODE, a secret: `wrangler secret put SITE_CODE --env production`). Neither has a workers.dev
+// or preview URL.
 // What isn't uploaded is in .assetsignore.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -14,8 +16,14 @@
   "assets": {
     "directory": ".",
     "binding": "ASSETS",
-    // only the bucket's paths run the Worker; the pages are served as files
-    "run_worker_first": ["/data/*", "/open-data/*"],
+    // the Worker checks the sign-in for every path but these, which are open and served as files
+    "run_worker_first": [
+      "/*",
+      "!/assets/*", "!/images/*", "!/shared/*",
+      "!/nba-shot-charts", "!/nba-shot-charts/*",
+      "!/nhl-draft", "!/nhl-draft/*",
+      "!/prek-planner", "!/prek-planner/*"
+    ],
     // GitHub Pages' behavior: /page/ serves /page/index.html, /page redirects to /page/, and a
     // missing path gets the site's 404.html with a 404 status
     "html_handling": "auto-trailing-slash",
@@ -28,5 +36,17 @@
     "ACCESS_TEAM": "curly-bread-3ffa.cloudflareaccess.com",
     "ACCESS_AUD": "d16bb38132ed492fa88476e645c88d45c422b1f409cadb2a1b0184ace4c19596"
   },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+
+  "env": {
+    "production": {
+      "name": "blandalytics-site",
+      // a route in front of GitHub Pages, not a custom domain: the DNS stays as it is, and removing
+      // the route puts the GitHub Pages site back
+      "routes": [{ "pattern": "blandalytics.com/*", "zone_name": "blandalytics.com" }],
+      "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "blandalytics-live" }],
+      // tries at the code, per visitor
+      "ratelimits": [{ "name": "SIGN_IN_LIMIT", "namespace_id": "4101", "simple": { "limit": 8, "period": 60 } }]
+    }
+  }
 }

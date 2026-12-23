@@ -1,12 +1,17 @@
-// The site's R2 bucket, read-only. /data/<key> is any file, for signed-in visitors; /open-data/<key>
-// is for everyone, and serves only the folders in OPEN (NBA Shot Charts' data). Every other path is a
-// static asset and never reaches this code (run_worker_first in wrangler.jsonc).
+// The site behind a sign-in. The baseball pages and /data/<key> (any file of the site's R2 bucket,
+// read-only) are for signed-in visitors; /open-data/<key> is for everyone, and serves only the
+// folders in OPEN (NBA Shot Charts' data). The open pages and the shared styles never reach this code
+// (the "!" paths of run_worker_first in wrangler.jsonc): a new page is private until it's listed there.
 //
-// Cloudflare Access signs visitors in before a request gets here. The Worker checks Access's token
-// again, so a route or an Access application set up wrong refuses the data instead of exposing it.
+// Two ways to be signed in: Cloudflare Access's token (the test site), or the site's code. The code is
+// the SITE_CODE secret, typed once on the sign-in page, which sets a cookie good for 30 days. The
+// cookie is signed with a key made from the code, so changing the code signs everyone out. With
+// neither set up, everything private is refused.
 
 const PREFIX = "/data/", OPEN_PREFIX = "/open-data/";
 const OPEN = ["nba/"];
+const OPEN_PATHS = new Set(["/", "/index.html", "/404.html"]);
+const COOKIE = "__Host-site", COOKIE_DAYS = 30;
 const KEYS_TTL = 60 * 60 * 1000;
 let keyCache = { at: 0, keys: new Map() };
 
@@ -35,7 +40,7 @@ async function signingKey(team, kid) {
   return keyCache.keys.get(kid);
 }
 
-async function signedIn(request, env) {
+async function accessSignedIn(request, env) {
   const token = request.headers.get("cf-access-jwt-assertion");
   if (!token || !env.ACCESS_TEAM || !env.ACCESS_AUD) return false;
   try {
@@ -54,11 +59,99 @@ async function signedIn(request, env) {
   }
 }
 
+const text = new TextEncoder();
+const hmacKey = async (code) => crypto.subtle.importKey("raw", await crypto.subtle.digest("SHA-256", text.encode(`site-cookie:${code}`)),
+  { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+const hex = (buf) => [...new Uint8Array(buf)].map((x) => x.toString(16).padStart(2, "0")).join("");
+const unhex = (s) => Uint8Array.from(s.match(/../g), (x) => parseInt(x, 16));
+
+async function codeSignedIn(request, env) {
+  if (!env.SITE_CODE) return false;
+  const m = new RegExp(`(?:^|;\\s*)${COOKIE}=(\\d{10,12})\\.([0-9a-f]{64})(?:;|$)`).exec(request.headers.get("cookie") || "");
+  if (!m || Number(m[1]) <= Date.now() / 1000) return false;
+  return crypto.subtle.verify("HMAC", await hmacKey(env.SITE_CODE), unhex(m[2]), text.encode(m[1]));
+}
+
+const signedIn = async (request, env) => (await codeSignedIn(request, env)) || accessSignedIn(request, env);
+
+// compared as hashes, so the time taken says nothing about how much of a guess was right
+async function codeMatches(guess, code) {
+  const [a, b] = (await Promise.all([guess, code].map((s) => crypto.subtle.digest("SHA-256", text.encode(s))))).map((d) => new Uint8Array(d));
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
+}
+
+// where to go after signing in: a path of this site only
+function nextPath(value) {
+  try {
+    const u = new URL(value || "/", "https://site.invalid");
+    return u.origin === "https://site.invalid" && !u.pathname.startsWith("//") && u.pathname !== "/sign-in" ? u.pathname + u.search : "/";
+  } catch { return "/"; }
+}
+
+const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+function signInPage(status, next, message = "") {
+  const html = `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><meta name="color-scheme" content="dark"><title>Sign in · Blandalytics</title>
+<link rel="stylesheet" href="/shared/plpd.css"><style>
+body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--surfaces-surface-1,#13152a);color:#f0f1f5;font:16px/1.5 "Work Sans",system-ui,sans-serif}
+main{box-sizing:border-box;width:min(92vw,380px);padding:28px;border:1px solid #2e3a5e;border-radius:12px;background:#21243a}
+h1{margin:0 0 6px;font-size:24px;line-height:1.25}p{margin:0 0 18px;color:#cbd7fd}label{display:block;margin-bottom:6px;font-weight:600}
+input{box-sizing:border-box;width:100%;padding:11px 12px;border:1px solid #81ace480;border-radius:8px;background:#13152a;color:#fff;font:inherit}
+button{width:100%;margin-top:14px;padding:11px;border:0;border-radius:8px;background:#55e8ff;color:#0a1430;font:inherit;font-weight:700;cursor:pointer}
+input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #ffc277;outline-offset:2px}
+.error{margin:12px 0 0;color:#ff8a8a}.home{display:inline-block;margin-top:18px;color:#73efff}
+</style></head><body><main><h1>Sign in</h1><p>This page needs an access code.</p>
+<form method="post" action="/sign-in"><input type="hidden" name="next" value="${esc(next)}">
+<label for="code">Access code</label><input id="code" name="code" type="password" autocomplete="current-password" required autofocus${message ? ' aria-describedby="error"' : ""}>
+${message ? `<p class="error" id="error" role="alert">${esc(message)}</p>` : ""}<button>Open the page</button></form>
+<a class="home" href="/">Back to the homepage</a></main></body></html>`;
+  return new Response(html, { status, headers: {
+    "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "same-origin", "x-content-type-options": "nosniff",
+    "content-security-policy": "default-src 'none'; style-src 'self' 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+  } });
+}
+
+async function signIn(request, env, url) {
+  if (request.method === "GET" || request.method === "HEAD") return signInPage(200, nextPath(url.searchParams.get("next")));
+  if (request.method !== "POST") return refuse(405, "Not allowed", { allow: "GET, HEAD, POST" });
+  if (Number(request.headers.get("content-length") || 0) > 4096) return refuse(413, "Too large");
+  let form;
+  try { form = await request.formData(); } catch { return refuse(400, "Bad form"); }
+  const next = nextPath(String(form.get("next") || "/"));
+  if (!env.SITE_CODE) return signInPage(503, next, "Sign-in isn't set up yet.");
+  const who = request.headers.get("cf-connecting-ip") || "unknown";
+  if (env.SIGN_IN_LIMIT && !(await env.SIGN_IN_LIMIT.limit({ key: who })).success) return signInPage(429, next, "Too many tries. Wait a minute, then try again.");
+  if (!(await codeMatches(String(form.get("code") || "").trim(), env.SITE_CODE.trim()))) return signInPage(401, next, "That code isn't right. Check it and try again.");
+  const age = COOKIE_DAYS * 86400, until = String(Math.floor(Date.now() / 1000) + age);
+  const sig = hex(await crypto.subtle.sign("HMAC", await hmacKey(env.SITE_CODE), text.encode(until)));
+  return new Response(null, { status: 303, headers: {
+    location: next, "cache-control": "no-store", "set-cookie": `${COOKIE}=${until}.${sig}; Path=/; Max-Age=${age}; Secure; HttpOnly; SameSite=Lax`,
+  } });
+}
+
+// a page or one of its files. A visitor who isn't signed in gets the sign-in page in place of a
+// page, and a plain refusal in place of a script or an image
+async function page(request, env, url) {
+  if (OPEN_PATHS.has(url.pathname)) return env.ASSETS.fetch(request);
+  if (!(await signedIn(request, env))) {
+    const wantsPage = request.method === "GET" && (request.headers.get("accept") || "").includes("text/html");
+    return wantsPage ? signInPage(401, nextPath(url.pathname + url.search)) : refuse(401, "Sign in to open this");
+  }
+  const r = await env.ASSETS.fetch(request), headers = new Headers(r.headers);
+  headers.set("cache-control", "private, max-age=0, must-revalidate");
+  return new Response(r.body, { status: r.status, headers });
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const open = url.pathname.startsWith(OPEN_PREFIX);
-    if (!open && !url.pathname.startsWith(PREFIX)) return env.ASSETS.fetch(request);
+    if (url.pathname === "/sign-in") return signIn(request, env, url);
+    if (!open && !url.pathname.startsWith(PREFIX)) return page(request, env, url);
     if (request.method !== "GET" && request.method !== "HEAD") return refuse(405, "Read only", { allow: "GET, HEAD" });
     if (!open && !(await signedIn(request, env))) return refuse(403, "Sign in to read this file");
 
