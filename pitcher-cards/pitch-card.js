@@ -26,14 +26,14 @@
 })(typeof self !== "undefined" ? self : this, (PC) => {
   "use strict";
   const { W, H, PT, Axes, text, line, rect, esc, fmt, thousands, isNum, textWidth, segments, frame, rings, ringLabels, armLines, armLabel,
-    zone, seasonMarks, BACKGROUND, WHITE, TEXT, LINE_ALPHA, LOGO_ASPECT } = PC.kit;
+    locationAxes, zone, seasonMarks, BACKGROUND, WHITE, TEXT, LINE_ALPHA, LOGO_ASPECT } = PC.kit;
 
   // ---- the layout, in the card's units from its top left ------------------------------
   const HEIGHT = 1660;
   const [LEFT, RIGHT] = [15, W - 15]; // the boxes' edges, the season card's
   const SUMMARY = 238; // the summary box's top (86 tall, as the season card's)
   const PLOTS = [372, 1022]; // the plots' box
-  const PLOT = [378, 1018]; // ...and the axes in it
+  const PLOT = [378, 1018]; // ...and the room in it for them
   const SPLIT = [442, 1058]; // the rules either side of Movement
   const RING = 221; // Movement's outermost ring's radius, whatever its scale: clear of the side labels
   const BARS = [1072, 1645]; // the characteristics' box
@@ -164,15 +164,19 @@
   // the pitches: 50% and 75% of the type's colour
   const LOCATION_WASHES = [0.5, 0.5];
 
-  // The locations against one side, from the pitcher's view as the season card has them; the
-  // zone goes over them, since here one type covers most of it.
+  // The locations against one side, as the season card draws them: from the pitcher's view, at
+  // its scale, over its zone and plate. The plot is in the middle of its box, and only the box
+  // cuts it off.
   function location(card, side) {
     const [x1, x2] = side === "L" ? [LEFT, SPLIT[0]] : [SPLIT[1], RIGHT];
-    const ax = axes(x1, PLOT[0], x2, PLOT[1], [-2, 2], [-0.5, 5.5]);
+    const { width, height } = locationAxes(0, 0);
+    const ax = locationAxes((x1 + x2 - width) / 2 / W, 1 - (PLOT[0] + PLOT[1] + height) / 2 / H);
+    const [y, h] = [PLOTS[0], PLOTS[1] - PLOTS[0]];
     return [
-      ax.clip(`loc${side}`), `<g clip-path="url(#loc${side})">`,
-      ...seasonMarks(ax, layers(card, side), { unit: 1 / 12, alphas: LOCATION_WASHES, edge: 2.4 }),
+      `<clipPath id="loc${side}"><rect x="${x1}" y="${y}" width="${x2 - x1}" height="${h}"/></clipPath>`,
+      `<g clip-path="url(#loc${side})">`,
       ...zone(ax),
+      ...seasonMarks(ax, layers(card, side), { unit: 1 / 12, alphas: LOCATION_WASHES, edge: 2.4 }),
       "</g>",
       ...(side === "L" ? scatterNote(card, side, x1 + 12, "left") : scatterNote(card, side, x2 - 12, "right")),
     ];

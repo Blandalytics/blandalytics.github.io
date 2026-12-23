@@ -843,9 +843,13 @@
     return out;
   }
 
+  // a location plot's axes in feet, from its bottom left corner (figure fractions): the one size
+  // and scale of every card's
+  const locationAxes = (x0, y0) => new Axes([x0, y0, 0.2675, 0.287], [-2, 2], [-0.5, 5.5], true);
+
   // pitch locations against one side of the plate, on the standardised zone
   function location(card, stand, x0, gradeX0, grade, count) {
-    const ax = new Axes([x0, 0.275, 0.2675, 0.287], [-2, 2], [-0.5, 5.5], true);
+    const ax = locationAxes(x0, 0.275);
     const name = `loc${stand}`;
     const out = [ax.clip(name), `<g clip-path="url(#${name})">`, ...zone(ax)];
     if (card.season) {
@@ -1337,7 +1341,7 @@
     skill, statCell: cell, SEASON_SCALE, SEASON_TYPE_BINS, GRADE_COLORS, PITCH_NAMES, MARKER_COLORS, LETTERS, fixed, pyRound,
     kit: {
       W, H, PT, Axes, text, line, rect, circle, esc, fmt, thousands, isNum, textWidth, segments, frame, rings, ringLabels, armLines, armLabel,
-      zone, seasonMarks, BACKGROUND, WHITE, TEXT, LINE, LINE_ALPHA, LOGO_ASPECT,
+      locationAxes, zone, seasonMarks, BACKGROUND, WHITE, TEXT, LINE, LINE_ALPHA, LOGO_ASPECT,
     },
   };
 });

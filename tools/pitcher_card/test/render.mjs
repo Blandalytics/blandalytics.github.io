@@ -154,6 +154,17 @@ for (const [label, card] of [["with its plots", pitch], ["while they are worked 
   const out = PitchCard.svg(card);
   check(`draws ${label}`, out.startsWith("<svg") && !/undefined|NaN|null/.test(out) && out.includes("O&#x27;Hara &amp; Co"), out.match(/.{40}(undefined|NaN|null).{20}/)?.[0]);
 }
+// the zone and the plate against left-handers, from the zone's own corner
+function zoneMarks(svg) {
+  const from = svg.indexOf('<g clip-path="url(#locL)">');
+  const marks = [...svg.slice(from).matchAll(/<(rect|line) [^>]*>/g)].slice(0, 15).map((m) => m[0]);
+  const num = (tag, k) => Number(tag.match(new RegExp(` ${k}="([^"]+)"`))?.[1]);
+  const [x0, y0] = [num(marks[8], "x"), num(marks[8], "y")];
+  return marks.map((tag) => tag.replace(/ (x1|x2|x|y1|y2|y)="([^"]+)"/g, (_, k, v) => ` ${k}=${Math.round(v - (k[0] === "x" ? x0 : y0))}`));
+}
+const [ours, theirs] = [zoneMarks(PitchCard.svg(pitch)), zoneMarks(PitcherCard.svg(gilbert))];
+check("its zone and plate are the other cards', line for line", ours.length === 15 && theirs[8].startsWith("<rect") && JSON.stringify(ours) === JSON.stringify(theirs),
+  ours.map((m, i) => (m === theirs[i] ? "" : `${m}  ${theirs[i]}`)).filter(Boolean).slice(0, 3).join("\n        "));
 check("a value that rounds to zero has no sign", PitchCard.svg(pitch).includes(">0.0°<"));
 check("its filename", PitchCard.filename({ ...pitch, name: "Dylan Cease" }) === "Dylan_Cease_2026_Four-Seam_PLV_card.png");
 
