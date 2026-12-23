@@ -25,7 +25,7 @@
   else root.PitchCard = factory(root.PitcherCard);
 })(typeof self !== "undefined" ? self : this, (PC) => {
   "use strict";
-  const { W, H, PT, Axes, text, line, rect, esc, fmt, thousands, isNum, segments, frame, rings, ringLabels, armLines, armLabel,
+  const { W, H, PT, Axes, text, line, rect, esc, fmt, thousands, isNum, textWidth, segments, frame, rings, ringLabels, armLines, armLabel,
     zone, seasonMarks, BACKGROUND, WHITE, TEXT, LINE_ALPHA, LOGO_ASPECT } = PC.kit;
 
   // ---- the layout, in the card's units from its top left ------------------------------
@@ -35,13 +35,13 @@
   const PLOTS = [372, 1022]; // the plots' box
   const PLOT = [378, 1018]; // ...and the axes in it
   const SPLIT = [442, 1058]; // the rules either side of Movement
-  const INSET = 22; // Movement's axes from them, which its side labels reach past
+  const RING = 221; // Movement's outermost ring's radius, whatever its scale: clear of the side labels
   const BARS = [1072, 1645]; // the characteristics' box
   const LABELS = 1163; // the bars' labels' middle
   const RULE = 1229; // the rule under each
   const TRACK = [1287, 1627]; // the bars, top to bottom (the 100th percentile to 0)
   const BAR_W = 130;
-  const TRACK_FILL = "#3d4159"; // LINE at 20% on the card, opaque so a value can clear the median line
+  const TRACK_FILL = "#3d4159"; // card.js's LINE at 20% on the card
 
   // the bars: [value key, label, decimals, unit]
   const STATS = [
@@ -135,9 +135,10 @@
 
   function movement(card) {
     const lim = card.chart_lim;
-    const [x1, x2] = [SPLIT[0] + INSET, SPLIT[1] - INSET];
-    const pad = (PLOT[1] - PLOT[0] - (x2 - x1)) / 2; // square, in the middle of the box's height
-    const ax = axes(x1, PLOT[0] + pad, x2, PLOT[1] - pad, [-lim - 2, lim + 2], [-lim - 2, lim + 2]);
+    // square, in the middle of the box; the outermost ring is at lim - 5 inches (chart_lim is
+    // 29, 35, 41, ...)
+    const [cx, cy, half] = [(SPLIT[0] + SPLIT[1]) / 2, (PLOT[0] + PLOT[1]) / 2, (RING * (lim + 2)) / (lim - 5)];
+    const ax = axes(cx - half, cy - half, cx + half, cy + half, [-lim - 2, lim + 2], [-lim - 2, lim + 2]);
     const [right, left] = card.hand === "L" ? ["Glove\nSide", "Arm\nSide"] : ["Arm\nSide", "Glove\nSide"];
     const axis = { color: WHITE, width: 2, alpha: 0.5 };
     return [
@@ -149,10 +150,10 @@
       ...armLines(ax, card, lim),
       "</g>",
       ...ringLabels(ax, lim),
-      text(ax.x(lim), ax.y(0), right, 16),
-      text(ax.x(-lim), ax.y(0), left, 16),
-      text(ax.x(0), ax.y(lim - 2), "Rise", 16),
-      text(ax.x(0), ax.y(2 - lim), "Drop", 16),
+      text(cx + RING + 46, cy, right, 16),
+      text(cx - RING - 46, cy, left, 16),
+      text(cx, cy - RING - 28, "Rise", 16),
+      text(cx, cy + RING + 28, "Drop", 16),
       ...armLabel(ax, card, lim),
       ...scatterNote(card, "movement", SPLIT[0] + 12, "left"),
     ];
@@ -209,14 +210,16 @@
       out.push(text(x, LABELS, label, 20));
       out.push(line(x - BAR_W / 2, RULE, x + BAR_W / 2, RULE, { color: TEXT, width: 2, alpha: LINE_ALPHA }));
       out.push(bar(x - BAR_W / 2, TRACK[0], TRACK_FILL));
+      const [value, y] = [isNum(v) ? shown(v, digits) + unit : "-", top - 21];
       if (isNum(rank)) {
         out.push(bar(x - BAR_W / 2, top, colorOf(card.code)));
-        out.push(line(x - BAR_W / 2 - 12, median, x + BAR_W / 2 + 12, median, { width: 2, dashed: true }));
-      }
-      const [value, y] = [isNum(v) ? shown(v, digits) + unit : "-", top - 21];
-      // the median line stops short of a value that sits on it
-      if (isNum(rank) && Math.abs(y - median) < 20) {
-        out.push(text(x, y, value, 20, { color: TRACK_FILL, attrs: ` stroke="${TRACK_FILL}" stroke-width="12" stroke-linejoin="round"` }));
+        // The median line, in two halves drawn in from its ends. They stop well short of a value
+        // that sits on it, where a dash would read as its minus sign.
+        const gap = Math.abs(y - median) < 20 ? textWidth(value, 20) / 2 + 16 : 0;
+        for (const side of [-1, 1]) {
+          const end = BAR_W / 2 + 12;
+          if (gap < end) out.push(line(x + side * end, median, x + side * gap, median, { width: 2, dashed: true }));
+        }
       }
       out.push(text(x, y, value, 20));
     });

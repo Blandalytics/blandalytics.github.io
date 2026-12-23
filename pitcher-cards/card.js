@@ -537,10 +537,11 @@
     0: 0.694, 1: 0.318, 2: 0.539, 3: 0.567, 4: 0.621, 5: 0.563, 6: 0.593, 7: 0.528, 8: 0.59, 9: 0.593,
     ".": 0.236, "%": 0.887, "-": 0.579, " ": 0.202, I: 0.228, P: 0.581, E: 0.539, R: 0.581, A: 0.676,
     W: 0.995, H: 0.669, K: 0.615, s: 0.482, B: 0.605, C: 0.722, S: 0.565,
-    G: 0.756, L: 0.506, a: 0.544, c: 0.56, e: 0.558, h: 0.575, n: 0.57, o: 0.563, r: 0.362, t: 0.367, w: 0.79, x: 0.548,
+    G: 0.756, L: 0.506, a: 0.544, c: 0.56, e: 0.558, h: 0.575, m: 0.9, n: 0.57, o: 0.563, r: 0.362, t: 0.367, w: 0.79, x: 0.548,
   };
+  const textWidth = (s, sizePt) => [...s].reduce((w, c) => w + get(ADVANCE, c, 0.6), 0) * sizePt * PT;
   function segments(stats, down = 0) {
-    const widths = stats.map((st) => [...st].reduce((w, c) => w + get(ADVANCE, c, 0.6), 0) * SEGMENT_SIZE * PT);
+    const widths = stats.map((st) => textWidth(st, SEGMENT_SIZE));
     const room = (fx(0.98) - widths.reduce((a, w) => a + w, 0)) / stats.length;
     const top = fy(0.883) + down;
     const out = [];
@@ -1335,7 +1336,7 @@
     VERSION, LOGO, GRADE_CUTS, SEASON_GRADE_CUTS, svg, draw, show, comparisonYear, png, download, copyPng, filename, letter,
     skill, statCell: cell, SEASON_SCALE, SEASON_TYPE_BINS, GRADE_COLORS, PITCH_NAMES, MARKER_COLORS, LETTERS, fixed, pyRound,
     kit: {
-      W, H, PT, Axes, text, line, rect, circle, esc, fmt, thousands, isNum, segments, frame, rings, ringLabels, armLines, armLabel,
+      W, H, PT, Axes, text, line, rect, circle, esc, fmt, thousands, isNum, textWidth, segments, frame, rings, ringLabels, armLines, armLabel,
       zone, seasonMarks, BACKGROUND, WHITE, TEXT, LINE, LINE_ALPHA, LOGO_ASPECT,
     },
   };

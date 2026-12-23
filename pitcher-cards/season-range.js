@@ -508,9 +508,8 @@
   // One pitch type's plots for the Pitch Type Card (pitch-card.js), shaped as regions' are:
   // Movement as its three tiers and the locations against each side ("L", "R") as the inner two
   // of three (a 95% one would run well off the plate), or its pitches when there are fewer than
-  // LOCATION_MIN. Locations spread far wider than movement, so their kernels are widened less:
-  // enough to smooth the edges, not so much that the shape goes.
-  const TYPE_LOCATION_BW = 1.4;
+  // LOCATION_MIN. Movement's kernel is widened as regions' is; the locations' is Scott's own, as
+  // the season card's location plots have it.
   function typeRegions(pitches, code) {
     const layer = (ps, xk, yk, unit, digits, bw, skip = 0) => {
       const xy = pointsOf(ps, xk, yk, code, unit);
@@ -520,7 +519,7 @@
       const wide = c.map((v) => v * bw * bw);
       return [{ code, tiers: tiers(xy, PC.pyRound(MOVEMENT_SHARE * xy.length), wide).slice(skip) }];
     };
-    const side = (s) => layer(pitches.filter((p) => p.stand === s), "x", "z", 12, 1, TYPE_LOCATION_BW, 1);
+    const side = (s) => layer(pitches.filter((p) => p.stand === s), "x", "z", 12, 1, 1, 1);
     return { min: LOCATION_MIN, movement: layer(pitches, "hb", "ivb", 1, 2, MOVEMENT_BW), L: side("L"), R: side("R") };
   }
 
