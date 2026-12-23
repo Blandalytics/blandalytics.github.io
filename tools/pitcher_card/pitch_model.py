@@ -46,6 +46,7 @@ ARTIFACTS = (
 )
 # the two aggregations the card grades on (the scale also carries pitcher-season ones)
 GAME, TYPE = "pitcher_game", "pitcher_game_pitch_type"
+SEASON_TYPE = "pitcher_season_pitch_type"  # the season cards' (season.py)
 # a pitch is keyed by these across the scorer's frame and the card's
 KEYS = ("game_pk", "at_bat_index", "pitch_number")
 VALUES = ("stuff_rv", "location_rv", "pitching_rv")
@@ -145,10 +146,13 @@ class PitchModel:
         cats = [c for c in raw.columns if isinstance(raw[c].dtype, pd.CategoricalDtype)]
         return raw.astype(dict.fromkeys(cats, "object")) if cats else raw
 
-    def score(self, raw: pd.DataFrame, abs_env: bool = True) -> pd.DataFrame:
+    def score(
+        self, raw: pd.DataFrame, abs_env: bool = True, workers: int | None = 1
+    ) -> pd.DataFrame:
         """Per-pitch run values for a whole game's statfast pitches, keyed by KEYS.
         ``abs_env`` applies the scorer's 2026 ABS adjustment, which is fit on MLB zones
         and calls; the scorer's own default (none) is the one for every other level.
+        ``workers`` is the processes to spread it over (None: one a core), for a season.
 
         Pass whole outings: the scorer reads each pitcher's arsenal off the pitches it is
         given to decide which fastball is primary. Pitches it does not model (pitchouts,
@@ -158,7 +162,7 @@ class PitchModel:
         env = env if abs_env else None
         try:
             pitches, _dropped = sp.score(self._plain(raw), models, mix, by_count,
-                                         env=env, workers=1)  # fmt: skip
+                                         env=env, workers=workers)  # fmt: skip
         except ValueError:
             # nothing here the models cover -- a position player's eephus, say; the card
             # shows dashes

@@ -1,0 +1,511 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>PLV Pitch Type Card</title>
+<meta name="description" content="A Pitcher List Stats card for each of a pitcher's pitch types over a season: its movement and locations, and how its velocity, shape, Stuff+, Location+ and PLV+ rank.">
+<link rel="icon" href="https://res.cloudinary.com/dduabusaf/image/upload/v1772839606/teal_letter_logo_owufaj.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,900&family=Work+Sans:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="/shared/plpd.css?v=3">
+<style>
+/* the Season Cards page's picker bar and stage (season.html), over a card for one pitch type */
+*{box-sizing:border-box}
+html,body{height:100%}
+body.plpd{display:flex; flex-direction:column}
+
+/* ---------- picker bar ---------- */
+.bar{
+  display:flex; flex-wrap:wrap; align-items:flex-end; gap:var(--space-300) var(--space-400);
+  padding:16px var(--layout-page-content-gutter); border-bottom:1px solid var(--surface-border-card); background:var(--surfaces-surface-2);
+}
+.brand{margin-right:auto; display:flex; align-items:center; gap:var(--space-300); align-self:center}
+.brand img{height:34px; width:auto}
+.brand a{flex:none; display:flex}
+.brand div{display:flex; flex-direction:column; gap:2px}
+.brand h1{margin:0; font-family:var(--font-display); font-size:24px; font-weight:900; line-height:1.2; color:var(--brand-brand-cyan)}
+.brand .sub{font-family:var(--font-display); font-size:12px; line-height:1.25; letter-spacing:.36px; color:var(--text-text-zero); font-variant-numeric:tabular-nums}
+.field select.plpd-filter-dropdown{width:auto; min-width:110px; font-variant-numeric:tabular-nums}
+#pitcherQ{width:224px}
+/* the Pitcher box's suggestions: Model Drilldown's list, ten rows tall before it scrolls */
+.suggest-list{--rows:10; max-height:calc(var(--rows) * 34px + 14px); overflow-y:auto; overscroll-behavior:contain;
+  scrollbar-width:thin; scrollbar-color:var(--navy-500) transparent}
+.suggest-list li span{white-space:nowrap} /* the name on one line; the hand and team give way */
+.suggest-list li small{min-width:0; overflow:hidden; text-overflow:ellipsis}
+/* the pitch threshold, set as the dropdowns are (the system has no number field) */
+.field input.num{box-sizing:border-box; height:40px; width:110px; padding:0 12px; border:1px solid var(--borders-border-tab);
+  border-radius:var(--radius-lg); background:var(--surfaces-surface-3); box-shadow:var(--shadow-pl-filter-search-input-inset);
+  font-family:var(--font-text); font-size:14px; font-weight:500; line-height:1.2; color:var(--text-text-cell); font-variant-numeric:tabular-nums}
+.field input.num:hover{background-color:#262940}
+.field input.num:focus-visible{outline:2px solid var(--brand-brand-cyan); outline-offset:2px}
+.btn[hidden]{display:none}
+
+/* ---------- the card ---------- */
+.stage{flex:1; min-height:0; position:relative; display:flex; justify-content:center; overflow:auto; padding:var(--space-300)}
+.card{border:0; background:var(--card-card-bg); height:100%; aspect-ratio:1500/1660; max-width:100%; border-radius:var(--radius-xl); display:block; overflow:hidden;
+  box-shadow:var(--shadow-pl-data-table-wrap-shadow)}
+.card svg{display:block; width:100%; height:100%}
+.card[hidden]{display:none}
+.empty{
+  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
+  color:var(--text-text-nav); font-size:15px; text-align:center; padding:0 20px;
+}
+.empty[hidden]{display:none}
+/* the card's regions being worked out: a chip over the card's top edge */
+.busy{position:absolute; top:calc(var(--space-300) + 8px); left:50%; transform:translateX(-50%); z-index:2;
+  padding:6px 12px; border-radius:var(--radius-lg); background:var(--surfaces-surface-3); border:1px solid var(--borders-border-tab);
+  color:var(--text-text-cell); font-size:13px; line-height:1.3; white-space:nowrap; box-shadow:var(--shadow-pl-data-table-wrap-shadow)}
+.busy[hidden]{display:none}
+.note,.prov{padding:8px var(--layout-page-content-gutter); color:var(--text-text-nav); font-size:13px; line-height:1.45;
+  border-top:1px solid var(--surface-border-card); background:var(--surfaces-surface-2)}
+.note{padding-bottom:12px}
+.note b,.prov b{font-family:var(--font-display); color:var(--text-text-cell); font-weight:600}
+.prov[hidden]{display:none}
+.note a{color:var(--brand-brand-cyan)}
+
+@media (max-width:760px){
+  .bar{padding:12px; gap:10px 12px}
+  .brand{flex-basis:100%; margin:0}
+  .brand h1{font-size:20px}
+  .brand img{height:26px}
+  .field{flex:1 1 40%; min-width:0}
+  .field.wide{flex-basis:100%}
+  .field select.plpd-filter-dropdown,.field input.num{width:100%; min-width:0}
+  #pitcherQ{width:100%; min-width:0}
+  /* the page scrolls as a whole, the card at full width with the note after it */
+  html,body{height:auto}
+  .stage{flex:none; overflow:visible; display:block; padding:8px; min-height:160px}
+  .card{width:100%; height:auto}
+  .note,.prov{padding-inline:12px}
+}
+h1{text-wrap:balance}
+.note,.prov{text-wrap:pretty}
+@media (pointer:coarse){.note a{display:inline-block; padding:12px 0; margin:-12px 0}}
+</style>
+</head>
+<body class="plpd">
+
+<header class="bar">
+  <div class="brand">
+    <a href="./" title="All PLV pitcher cards"><img src="PitcherList_Stats_watermark_with_logo.webp" alt="Pitcher List Stats: all PLV pitcher cards"></a>
+    <div>
+      <h1>PLV Pitch Type Card</h1>
+      <span class="sub" id="status">Loading cards…</span>
+    </div>
+  </div>
+  <div class="field plpd-filter-field">
+    <label class="plpd-filter-field__label" for="level">Level</label>
+    <select id="level" class="plpd-filter-dropdown" disabled></select>
+  </div>
+  <div class="field plpd-filter-field">
+    <label class="plpd-filter-field__label" for="season">Season</label>
+    <select id="season" class="plpd-filter-dropdown" disabled></select>
+  </div>
+  <div class="field wide plpd-filter-field">
+    <label class="plpd-filter-field__label" for="pitcherQ">Pitcher</label>
+    <div class="plpd-autocomplete">
+      <input id="pitcherQ" class="plpd-autocomplete__input" type="text" placeholder="Name or MLBAM ID"
+        autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false"
+        aria-controls="pitcherList" disabled>
+      <ul id="pitcherList" class="plpd-autocomplete__menu suggest-list" role="listbox" hidden></ul>
+    </div>
+  </div>
+  <div class="field plpd-filter-field">
+    <label class="plpd-filter-field__label" for="type">Pitch type</label>
+    <select id="type" class="plpd-filter-dropdown" disabled></select>
+  </div>
+  <div class="field plpd-filter-field">
+    <label class="plpd-filter-field__label" for="minThrown">Min thrown</label>
+    <input id="minThrown" class="num" type="number" min="1" step="25" inputmode="numeric" disabled>
+  </div>
+  <button class="btn plpd-btn" id="png" type="button" hidden>Share image ▾</button>
+</header>
+
+<main class="stage" id="stage">
+  <div class="card" id="cardBox" hidden></div>
+  <div class="empty" id="empty">Pick a season and a pitcher.</div>
+  <div class="busy" id="busy" role="status" hidden>Drawing movement and location regions…</div>
+</main>
+
+<div class="prov" id="prov" hidden><b>PLV and Location are provisional below MLB</b> (the models aren't yet calibrated to minor-league strike zones and parks).</div>
+<footer class="note"><span id="compared"></span>Data (especially pitch types) are subject to change.<span id="seasonCard" hidden> <a id="seasonLink" href="season.html">Open the season card</a></span></footer>
+
+<script src="/shared/share-image.js?v=2"></script>
+<script src="card.js?v=33"></script>
+<script src="season-range.js?v=8"></script>
+<script src="pitch-card.js?v=1"></script>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var levelSel = $('level'), seasonSel = $('season'), typeSel = $('type'), minIn = $('minThrown');
+  var pitcherQ = $('pitcherQ'), pitcherList = $('pitcherList');
+  var cardEl = $('cardBox'), empty = $('empty'), busy = $('busy'), png = $('png'), status = $('status'), prov = $('prov');
+  var compared = $('compared'), seasonCard = $('seasonCard'), seasonLink = $('seasonLink');
+  // Everything here comes from the season cards' data (tools/pitcher_card/season.py), under
+  // cards/<level>/seasons/: <season>/types.json has every pitcher's pitch types, a row each;
+  // the card at <season>/<id>.json, the pitcher's title, hand and arm angle; and
+  // <season>/pitches/<id>.json, the pitches behind the plots. ?level=<code> opens on a level,
+  // and ?cards=<url> on a local build, as on the Season Cards page.
+  var params = new URLSearchParams(location.search);
+  var CARDS = new URL(params.get('cards') || 'https://data.blandalytics.com/cards/', location.href).href;
+  var MLB = 'mlb';
+  var LEVELS = [['mlb', 'MLB'], ['aaa', 'Triple-A'], ['afx', 'Single-A'], ['int', 'WBC'], ['lidom', 'LIDOM']];
+  var LOGO = 'PitcherList_Stats_watermark_with_logo.webp';
+  // How many of a type a pitcher must have thrown over a full season for the bars to rank it
+  // against, prorated by the games played: a fifth of the Season Cards page's pitch thresholds
+  var FULL_MIN = {mlb: 200, aaa: 100, afx: 100, int: 10, lidom: 40};
+  // the pitch the page opens on: Adrian Morejon's Sinker
+  var OPENING = {id: 670970, type: 'SI'};
+  var level = MLB;
+  var levelIx = {};                   // each level's seasons index, for the levels with season cards
+  var season = null;                  // the chosen season's index
+  var rows = [], byId = {};           // its pitch types ({id, code, n, <stat>: value}), and by pitcher
+  var listed = [], picked = null;     // its pitchers (the index's entries), and the one chosen
+  var shown = null, wanted = null;    // the card on the stage ({key, card, svg}), and the one loading
+  var cache = {};
+
+  function seasonsUrl(code) { return new URL(code + '/seasons/index.json', CARDS).href; }
+  function levelName(code) { return LEVELS.filter(function (l) { return l[0] === code; })[0][1]; }
+  function getJson(url) {             // once a visit; a failure is asked for again
+    if (!cache[url]) {
+      cache[url] = fetch(url, {cache: 'no-cache'})
+        .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
+      cache[url].catch(function () { delete cache[url]; });
+    }
+    return cache[url];
+  }
+  function seasonFile(name) { return getJson(new URL(season.season + '/' + name, seasonsUrl(level)).href); }
+  function fill(sel, items) {         // items: [[value, label], ...]
+    sel.innerHTML = '';
+    items.forEach(function (it) {
+      var o = document.createElement('option');
+      o.value = it[0]; o.textContent = it[1];
+      sel.appendChild(o);
+    });
+    sel.disabled = items.length === 0;
+  }
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; });
+  }
+  function lastName(name) { return name.split(' ').slice(-1)[0].toLowerCase(); }
+  function thousands(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  function niceDate(iso) { var d = new Date(iso + 'T12:00:00'); return MONTHS[d.getMonth()] + ' ' + d.getDate(); }
+  function typeName(code) { return PitcherCard.PITCH_NAMES[code] || code; }
+  // a file's rows of `keys` as objects
+  function objects(keys, list) {
+    return list.map(function (r) { var o = {}; keys.forEach(function (k, i) { o[k] = r[i]; }); return o; });
+  }
+
+  function defaultMin() {
+    return Math.max(1, Math.round((FULL_MIN[level] || FULL_MIN[MLB]) * Math.min(1, season.team_games / season.full_games)));
+  }
+  function minThrown() {
+    var v = parseInt(minIn.value, 10);
+    return isFinite(v) && v >= 1 ? v : defaultMin();
+  }
+
+  // the state in the URL: #<season>/<pitcher id>/<pitch type>, and the minimum when not the default
+  function saveState() {
+    var q = new URLSearchParams(location.search);
+    if (season && minThrown() !== defaultMin()) q.set('min', minThrown()); else q.delete('min');
+    if (level !== MLB) q.set('level', level); else q.delete('level');
+    var s = q.toString();
+    var hash = season && picked && typeSel.value ? '#' + season.season + '/' + picked.id + '/' + typeSel.value : '';
+    history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + hash);
+  }
+
+  // ---- choosing a pitcher and a pitch type ----
+  // his most thrown type unless he throws `code`
+  function pick(e, code) {
+    picked = e;
+    var types = e ? byId[e.id] : [];
+    fill(typeSel, types.map(function (r) { return [r.code, typeName(r.code) + '  ·  ' + thousands(r.n)]; }));
+    if (types.some(function (r) { return r.code === code; })) typeSel.value = code;
+    showPicked(e);
+    onType();
+  }
+  // where a season opens with no pitcher asked for: OPENING if he threw it then, else the best
+  // four-seamer by PLV+ among those the bars compare
+  function opening() {
+    if (entry(OPENING.id) && byId[OPENING.id].some(function (r) { return r.code === OPENING.type; })) return OPENING;
+    var best = null, min = minThrown();
+    listed.forEach(function (e) {
+      byId[e.id].forEach(function (r) {
+        if (r.code === 'FF' && r.n >= min && r['PLV+'] != null && (!best || r['PLV+'] > best['PLV+'])) best = r;
+      });
+    });
+    return {id: best ? best.id : listed.length ? listed[0].id : null, type: 'FF'};
+  }
+  function entry(id) { return listed.filter(function (e) { return e.id === +id; })[0] || null; }
+
+  // ---- the card ----
+  function clearStage(text) {
+    shown = null; wanted = null; busy.hidden = true;
+    cardEl.hidden = true; cardEl.innerHTML = '';
+    empty.hidden = false; png.hidden = true; seasonCard.hidden = true;
+    compared.textContent = '';
+    empty.textContent = text;
+  }
+  function draw() {
+    shown.svg = PitchCard.draw(cardEl, shown.card, {logo: LOGO});
+  }
+  // the bars' ranks at the minimum on show, and the note that says what they rank against
+  function rank(card, row) {
+    var min = minThrown(), c = PitchCard.compare(rows, row, min);
+    card.ranks = c.ranks;
+    var what = levelName(level) + ' pitcher' + (c.n === 1 ? '' : 's') + ' who threw ' + thousands(min) + '+ ' + typeName(row.code)
+      + ' pitches in ' + season.season;
+    compared.innerHTML = c.ranked
+      ? '<b>Pitch Characteristics</b> bars fill to this pitch’s percentile among the ' + thousands(c.n) + ' ' + esc(what)
+        + (row.n < min ? ' (it was thrown ' + thousands(row.n) + ' times, so it is ranked alongside them)' : '')
+        + '; the dashed line is their median. '
+      : '<b>Pitch Characteristics</b> has no percentile bars here: only ' + c.n + ' ' + esc(what) + '. ';
+  }
+  function onType() {
+    saveState();
+    var code = typeSel.value;
+    var row = picked && byId[picked.id].filter(function (r) { return r.code === code; })[0];
+    if (!row) { clearStage(season ? 'Pick a pitcher.' : 'No season cards yet.'); document.title = 'PLV Pitch Type Card'; return; }
+    document.title = picked.name + ' ' + typeName(code) + ' — ' + season.season + (level === MLB ? '' : ' ' + levelName(level)) + ' — PLV Pitch Type Card';
+    var id = level + ':' + season.season + '/' + picked.id + '/' + code;
+    if (wanted === id) return;
+    // back to the card on the stage: one still loading must not replace it
+    if (shown && shown.key === id) { wanted = null; return; }
+    wanted = id;
+    Promise.all([seasonFile(picked.id + '.json'), seasonFile('pitches/' + picked.id + '.json')]).then(function (got) {
+      if (wanted !== id) return;       // a later pick has superseded this one
+      wanted = null;
+      var c = got[0], pitches = [];
+      got[1].games.forEach(function (g) {
+        objects(got[1].keys, g.pitches).forEach(function (p) {
+          if (p.t === code) pitches.push({t: p.t, hb: p.hb, ivb: p.ivb, x: p.x, z: p.z, stand: p.stand});
+        });
+      });
+      var card = {name: c.name, hand: c.hand, season: c.season, title: c.title, level: c.level, code: code, n: row.n,
+        values: row, arm_angle: c.arm_angle, chart_lim: c.chart_lim, plots: plotCache[id] || null};
+      rank(card, row);
+      shown = {key: id, card: card, row: row};
+      draw();
+      cardEl.hidden = false; empty.hidden = true; png.hidden = !card.plots; seasonCard.hidden = false;
+      var q = new URLSearchParams(location.search);
+      q.delete('min');
+      seasonLink.href = 'season.html' + (q.toString() ? '?' + q : '') + '#' + season.season + '/' + picked.id;
+      if (card.plots) busy.hidden = true; else requestPlots(id, pitches, code);
+    }).catch(function () {
+      if (wanted === id) clearStage('Could not load this card.');
+    });
+  }
+
+  // ---- the plots' KDE regions, worked out in kde-worker.js; the card has none until they
+  // come (half a second or so), then is drawn again. A newer card's request stops an older one.
+  var plotCache = {}, kdeWorker = null, kdeFor = null;
+  function setPlots(id, plots) {
+    plotCache[id] = plots;
+    if (!shown || shown.key !== id) return;
+    shown.card.plots = plots;
+    draw();
+    busy.hidden = true; png.hidden = false;
+  }
+  function requestPlots(id, pitches, code) {
+    busy.hidden = false;
+    // on the page's own thread if a worker can't be had
+    var here = function () { setPlots(id, SeasonRange.typeRegions(pitches, code)); };
+    if (kdeWorker && kdeFor && kdeFor !== id) { kdeWorker.terminate(); kdeWorker = null; }
+    try { kdeWorker = kdeWorker || new Worker('kde-worker.js?v=7'); } catch (err) { here(); return; }
+    kdeWorker.onmessage = function (ev) {
+      kdeFor = null;
+      if (ev.data.plots) setPlots(ev.data.id, ev.data.plots); else here();
+    };
+    kdeWorker.onerror = function () { kdeFor = null; kdeWorker = null; here(); };
+    kdeFor = id;
+    kdeWorker.postMessage({id: id, pitches: pitches, type: code});
+  }
+
+  // ---- choosing a level and a season ----
+  function openSeason(year, min, id, code) {
+    var lvl = level;
+    seasonSel.value = String(year);
+    var url = function (name) { return new URL(year + '/' + name, seasonsUrl(lvl)).href; };
+    Promise.all([getJson(url('index.json')), getJson(url('types.json'))]).then(function (got) {
+      if (seasonSel.value !== String(year) || level !== lvl) return;
+      season = got[0];
+      rows = objects(got[1].keys, got[1].rows);
+      byId = {};
+      rows.forEach(function (r) { (byId[r.id] = byId[r.id] || []).push(r); });
+      // a traded pitcher's whole season, by last name
+      listed = season.pitchers.filter(function (e) { return !e.stint && byId[e.id]; }).sort(function (a, b) {
+        return lastName(a.name).localeCompare(lastName(b.name)) || a.name.localeCompare(b.name) || a.id - b.id;
+      });
+      minIn.disabled = false;
+      minIn.placeholder = String(defaultMin());
+      minIn.value = min != null ? min : defaultMin();
+      status.textContent = season.season + ' ' + (level === MLB ? '' : levelName(level) + ' ') + (level === 'int' ? '' : 'regular season ')
+        + 'through ' + niceDate(season.through) + ' · ' + thousands(rows.length) + ' pitch types';
+      var e = entry(id), first = e ? {type: code || 'FF'} : opening();
+      pick(e || entry(first.id), first.type);
+    }).catch(function () {
+      if (seasonSel.value !== String(year) || level !== lvl) return;
+      season = null; rows = []; byId = {}; listed = [];
+      minIn.disabled = true;
+      pick(null);
+      status.textContent = '';
+      clearStage('Pitch type cards aren’t available for ' + year + ' ' + levelName(lvl) + ' yet.');
+    });
+  }
+  // a level, at `year` if it has that season, else its latest
+  function openLevel(code, year, min, id, type) {
+    level = code;
+    levelSel.value = code;
+    prov.hidden = code === MLB;
+    var years = Object.keys(levelIx[code].seasons).map(Number).sort(function (a, b) { return b - a; });
+    fill(seasonSel, years.map(function (y) { return [y, y]; }));
+    openSeason(years.indexOf(year) >= 0 ? year : years[0], min, id, type);
+  }
+
+  levelSel.addEventListener('change', function () { openLevel(levelSel.value, +seasonSel.value, null, picked && picked.id, typeSel.value); });
+  seasonSel.addEventListener('change', function () { openSeason(+seasonSel.value, null, picked && picked.id, typeSel.value); });
+  typeSel.addEventListener('change', onType);
+  var minTimer = null;
+  minIn.addEventListener('input', function () {
+    clearTimeout(minTimer);
+    minTimer = setTimeout(function () {
+      if (!season) return;
+      saveState();
+      if (shown) { rank(shown.card, shown.row); draw(); }
+    }, 250);
+  });
+
+  // ---- the Pitcher box: Model Drilldown's name entry over the season's
+  // pitchers. Typing ranks full-name starts, then
+  // last-name starts, then anything containing it or an MLBAM id starting with it, most
+  // pitches first within each; arrows and Enter pick, Escape closes, and leaving it empty
+  // puts the pitcher on stage back.
+  var suggested = [], active = -1, committed = false;
+  function normalize(t) {
+    return t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      .replace(/[^a-z0-9 ]/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function showPicked(e) {             // the box shows the pitcher on stage, unless being typed in
+    pitcherQ.disabled = !listed.length;
+    if (document.activeElement === pitcherQ && !committed) return;
+    pitcherQ.value = e ? e.name : '';
+    committed = true;
+  }
+  function suggestions(query) {
+    var q = normalize(query);
+    if (!q) return listed.slice();
+    var scored = [];
+    listed.forEach(function (e) {
+      var full = normalize(e.name), last = full.slice(full.lastIndexOf(' ') + 1), score;
+      if (full.indexOf(q) === 0) score = 0;
+      else if (last.indexOf(q) === 0) score = 1;
+      else if (full.indexOf(q) >= 0 || String(e.id).indexOf(q) === 0) score = 2;
+      else return;
+      scored.push([score, e]);
+    });
+    scored.sort(function (a, b) { return a[0] - b[0] || b[1].n - a[1].n; });
+    return scored.map(function (x) { return x[1]; });
+  }
+  function showSuggestions() {
+    suggested = suggestions(pitcherQ.value).slice(0, 400);
+    active = -1;
+    pitcherList.innerHTML = suggested.map(function (e, i) {
+      var on = e === picked ? ' aria-selected="true"' : '';
+      return '<li role="option" data-index="' + i + '"' + on + '><span>' + esc(e.name) + '</span><small>'
+        + esc((e.hand ? e.hand + 'HP - ' : '') + e.team) + '</small></li>';  // e.team: his teams, '/'-joined
+    }).join('');
+    pitcherList.hidden = !suggested.length;
+    pitcherQ.setAttribute('aria-expanded', suggested.length ? 'true' : 'false');
+  }
+  function hideSuggestions() {
+    pitcherList.hidden = true;
+    pitcherQ.setAttribute('aria-expanded', 'false');
+    suggested = []; active = -1;
+  }
+  function setActive(i) {
+    active = i;
+    [].forEach.call(pitcherList.children, function (li, k) { li.classList.toggle('active', k === i); });
+    if (i >= 0) pitcherList.children[i].scrollIntoView({block: 'nearest'});
+  }
+  function startSearch() {
+    if (committed) { pitcherQ.value = ''; committed = false; }
+    showSuggestions();
+  }
+  function pickSuggested(e) {
+    hideSuggestions();
+    committed = true;
+    pick(e, typeSel.value);
+    pitcherQ.blur();
+  }
+  pitcherQ.addEventListener('input', function () { committed = false; showSuggestions(); });
+  pitcherQ.addEventListener('focus', startSearch);
+  pitcherQ.addEventListener('click', function () { if (pitcherList.hidden) startSearch(); });
+  pitcherQ.addEventListener('blur', function () {
+    setTimeout(function () {
+      hideSuggestions();
+      if (!committed || !pitcherQ.value.trim()) { committed = false; showPicked(picked); }
+    }, 150);
+  });
+  pitcherQ.addEventListener('keydown', function (ev) {
+    if (ev.key === 'Escape') { hideSuggestions(); pitcherQ.blur(); return; }  // even with nothing listed
+    if (pitcherList.hidden) {
+      if (ev.key === 'ArrowDown') { ev.preventDefault(); showSuggestions(); if (suggested.length) setActive(0); }
+      return;
+    }
+    if (ev.key === 'ArrowDown') { ev.preventDefault(); setActive((active + 1) % suggested.length); }
+    else if (ev.key === 'ArrowUp') { ev.preventDefault(); setActive((active - 1 + suggested.length) % suggested.length); }
+    else if (ev.key === 'Enter') {
+      ev.preventDefault();
+      if (active >= 0) pickSuggested(suggested[active]);
+      else if (suggested.length === 1) pickSuggested(suggested[0]);
+    }
+  });
+  pitcherList.addEventListener('pointerdown', function (ev) {
+    var li = ev.target.closest('li');
+    if (!li) return;
+    ev.preventDefault();
+    pickSuggested(suggested[+li.getAttribute('data-index')]);
+  });
+  pitcherList.addEventListener('pointermove', function (ev) {
+    var li = ev.target.closest('li');
+    if (li) setActive(+li.getAttribute('data-index'));
+  });
+
+  // Share image (shared/share-image.js): the card at 3000 x 3320
+  var sharedCard = null;
+  ShareImage.image(png, function () {
+    if (!shown) throw new Error('no card');
+    sharedCard = shown.card;
+    return PitcherCard.png(shown.svg);
+  }, function () { return sharedCard ? PitchCard.filename(sharedCard) : 'card.png'; });
+
+  // #<season>/<pitcher id>/<pitch type> in the URL picks that card (the type may be left off)
+  function fromHash() {
+    var m = /^#(\d{4})\/(\d+)(?:\/(\w+))?$/.exec(location.hash);
+    return m ? {year: +m[1], id: +m[2], type: m[3]} : {};
+  }
+  window.addEventListener('hashchange', function () {
+    var h = fromHash();
+    if (h.id) openLevel(level, h.year, minThrown(), h.id, h.type);
+  });
+
+  // ---- the levels with season cards, then the one asked for ----
+  Promise.all(LEVELS.map(function (l) {
+    return getJson(seasonsUrl(l[0])).then(function (ix) {
+      if (Object.keys(ix.seasons || {}).length) levelIx[l[0]] = ix;
+    }, function () {});
+  })).then(function () {
+    var have = LEVELS.filter(function (l) { return levelIx[l[0]]; });
+    if (!have.length) { status.textContent = ''; clearStage('Could not load the season cards.'); return; }
+    fill(levelSel, have);
+    var asked = params.get('level'), h = fromHash(), min = parseInt(params.get('min'), 10);
+    openLevel(levelIx[asked] ? asked : have[0][0], h.year, isFinite(min) && min >= 1 ? min : null, h.id, h.type);
+  });
+})();
+</script>
+</body>
+</html>

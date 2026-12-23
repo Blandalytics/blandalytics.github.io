@@ -4,776 +4,96 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="dark">
-<title>PLV Pitcher Game Card</title>
+<title>PLV Pitcher Cards</title>
+<meta name="description" content="Pitcher List Stats cards for a pitcher's game, a whole season, or a single pitch type: Stuff, Location and PLV, with movement, locations, and usage.">
+<script>
+/* The Game Cards page was at this address, so its links go on to where it is now: a card's
+   #<gamePk>-<pitcherId>, and the query it keeps (?level=, ?league=, and a local build's
+   ?index= and ?live=) */
+(function () {
+  function forward() {
+    if (/^#\d+-\d+$/.test(location.hash) || /[?&](level|league|index|live)=/.test(location.search)) {
+      location.replace('game' + location.search + location.hash);
+    }
+  }
+  forward();
+  window.addEventListener('hashchange', forward);
+})();
+</script>
 <link rel="icon" href="https://res.cloudinary.com/dduabusaf/image/upload/v1772839606/teal_letter_logo_owufaj.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700;9..40,900&family=Work+Sans:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="/shared/plpd.css?v=3">
 <style>
-/* the picker on the PLPD design system (/shared/plpd.css): a surface-2 bar of PLPD fields over the
-   card, which keeps its own card-bg (#292C42, the system's card-card-bg) */
+/* the three card pages, a tile each, under the bar they share */
 *{box-sizing:border-box}
-html,body{height:100%}
-body.plpd{display:flex; flex-direction:column}
-
-/* ---------- picker bar ---------- */
-.bar{
-  display:flex; flex-wrap:wrap; align-items:flex-end; gap:var(--space-300) var(--space-400);
-  padding:16px var(--layout-page-content-gutter); border-bottom:1px solid var(--surface-border-card); background:var(--surfaces-surface-2);
-}
-.brand{margin-right:auto; display:flex; align-items:center; gap:var(--space-300); align-self:center}
+.bar{padding:16px var(--layout-page-content-gutter); border-bottom:1px solid var(--surface-border-card); background:var(--surfaces-surface-2)}
+.brand{display:flex; align-items:center; gap:var(--space-300)}
 .brand img{height:34px; width:auto}
-.brand div{display:flex; flex-direction:column; gap:2px}
-/* the title as PageTitleHeading's (DM Sans 900 24 in cyan), the status as its stamp */
 .brand h1{margin:0; font-family:var(--font-display); font-size:24px; font-weight:900; line-height:1.2; color:var(--brand-brand-cyan)}
-.brand .sub{font-family:var(--font-display); font-size:12px; line-height:1.25; letter-spacing:.36px; color:var(--text-text-zero); font-variant-numeric:tabular-nums}
-.field select.plpd-filter-dropdown{width:auto; min-width:150px; font-variant-numeric:tabular-nums}
-#pitcher{min-width:280px}
-#year{min-width:110px}
-.check.off{opacity:.4; cursor:default}
-.open[hidden],.btn[hidden]{display:none}
-a.plpd-btn{text-decoration:none; color:var(--base-white)}
 
-/* ---------- the day's grades: every pitcher the Pitcher list offers ---------- */
-.grades{flex:none; padding:var(--space-300) var(--layout-page-content-gutter) 0}
-.grades[hidden]{display:none}
-.grades summary{cursor:pointer; width:max-content; padding:2px 0 8px; font-family:var(--font-display); font-size:14px;
-  font-weight:600; line-height:20px; color:var(--text-text-cell)}
-.grades summary .n{color:var(--text-text-nav); font-weight:500}
-.grades .plpd-table-wrap{max-height:min(34vh, 380px)}
-#gradesTable{width:100%}
-#gradesTable th,#gradesTable td{padding:6px 10px; text-align:center}
-#gradesTable thead th{position:sticky; top:0; z-index:2; font-size:13px}
-/* the group labels over the columns, then the columns: the second row sticks below the first */
-#gradesTable thead tr.group th{height:26px; padding-block:4px; color:var(--text-text-nav); font-weight:500}
-#gradesTable thead tr.cols th{top:26px}
-#gradesTable th button{all:unset; cursor:pointer}
-#gradesTable th button:focus-visible{outline:2px solid var(--brand-brand-cyan); outline-offset:2px}
-#gradesTable thead th:hover{color:var(--data-table-pl-data-table-cell-text)}
-#gradesTable td{font-size:14px; background:var(--data-table-pl-data-table-scroll-base-bg)}
-#gradesTable .who{position:sticky; left:0; z-index:1; text-align:left}
-#gradesTable thead .who{z-index:3}
-#gradesTable td.who{max-width:300px; overflow:hidden; text-overflow:ellipsis}
-#gradesTable td.who a{color:var(--brand-brand-cyan); text-decoration:none; font-family:var(--font-display); font-weight:600}
-#gradesTable td.who a:hover,#gradesTable td.who a:focus-visible{text-decoration:underline}
-#gradesTable td.who .meta{margin-left:8px; color:var(--text-text-nav); font-size:13px}
-#gradesTable td.g{font-family:var(--font-display); font-weight:700}
-#gradesTable td.n{font-variant-numeric:tabular-nums}
-#gradesTable .first{border-left:1px solid var(--data-table-pl-data-table-header-border)}
-#gradesTable tbody tr[data-key]{cursor:pointer} /* the whole row opens its card */
-#gradesTable tbody tr:hover td{background:var(--data-table-pl-data-table-row-hover-bg)}
-#gradesTable tbody tr.on td{background:var(--data-table-pl-data-table-row-open-bg)}
-#gradesTable tbody tr:last-child td{border-bottom:0}
-
-/* ---------- the table and the card ---------- */
-.split{flex:1; min-height:0; display:flex; flex-direction:column}
-/* with the table open, the two split the window below the picker, the table scrolling in its own
-   box (its height less the padding and the summary's 30px). The page scrolls only below the split's
-   520px floor. */
-@media (min-width:761px){
-  .split:has(.grades:not([hidden]) #gradesBox[open]){container-type:size; min-height:520px}
+.cards{
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:var(--space-600);
+  max-width:1360px; margin:0 auto; padding:var(--space-800) var(--layout-page-content-gutter);
 }
-/* landscape: the table on the left, the card on the right at the split's height and as wide as that
-   makes it (its 3:4 at 100cqh, less the stage's padding, is 75cqh + 18px wide with it) */
-@media (min-width:761px) and (orientation:landscape){
-  .split:has(.grades:not([hidden]) #gradesBox[open]){flex-direction:row}
-  .split:has(.grades:not([hidden]) #gradesBox[open]) .grades{flex:1 1 0; min-width:0;
-    padding:var(--space-300) var(--space-300) var(--space-300) var(--layout-page-content-gutter)}
-  .split:has(.grades:not([hidden]) #gradesBox[open]) .plpd-table-wrap{max-height:calc(100cqh - 54px)}
-  .split:has(.grades:not([hidden]) #gradesBox[open]) .stage{flex:none; width:min(75cqh + 18px, 60cqw);
-    padding-right:var(--layout-page-content-gutter)}
+.plpd .tile{
+  display:flex; flex-direction:column; overflow:hidden; border:1px solid var(--surface-border-card); border-radius:var(--radius-xl);
+  background:var(--card-card-bg); color:var(--text-text-cell); text-decoration:none; transition:border-color .15s, transform .15s;
 }
-/* portrait: the table on top, at most half the split's height, and the card below in the rest */
-@media (min-width:761px) and (orientation:portrait){
-  .split:has(.grades:not([hidden]) #gradesBox[open]) .plpd-table-wrap{max-height:calc(50cqh - 42px)}
-}
-
-/* ---------- the card ---------- */
-.stage{flex:1; min-height:0; position:relative; display:flex; justify-content:center; overflow:auto; padding:var(--space-300)}
-.card,iframe{border:0; background:var(--card-card-bg); height:100%; aspect-ratio:3/4; max-width:100%; border-radius:var(--radius-xl); display:block; overflow:hidden;
-  box-shadow:var(--shadow-pl-data-table-wrap-shadow)}
-.card svg{display:block; width:100%; height:100%}
-.card[hidden],iframe[hidden]{display:none}
-.empty{
-  position:absolute; inset:0; display:flex; align-items:center; justify-content:center;
-  color:var(--text-text-nav); font-size:15px; text-align:center; padding:0 20px;
-}
-.empty[hidden]{display:none}
-.note,.prov{padding:8px var(--layout-page-content-gutter); color:var(--text-text-nav); font-size:13px; line-height:1.45;
-  border-top:1px solid var(--surface-border-card); background:var(--surfaces-surface-2)}
-.note{padding-bottom:12px}
-.note b,.prov b{font-family:var(--font-display); color:var(--text-text-cell); font-weight:600}
-.prov[hidden]{display:none}
-.note a{color:var(--brand-brand-cyan)}
-
-@media (max-width:760px){
-  .bar{padding:12px 12px 12px; gap:10px 12px}
-  .brand{flex-basis:100%; margin:0}
-  .brand h1{font-size:20px}
-  /* two fields to a row, the pitcher's alone; each select fills its field */
-  .field{flex:1 1 40%; min-width:0}
-  .field.wide{flex-basis:100%}
-  /* the date sizes to its options (the Live entry is the widest) and the level takes the rest of
-     the row, at least 110px: half each cut the Live entry short */
-  .field:has(#date){flex:0 1 auto}
-  .field:has(#level){flex:1 1 0; min-width:110px}
-  .field:has(#game){flex-basis:100%}   /* its own row, also while the dates load */
-  .field select.plpd-filter-dropdown{width:100%; min-width:0}
-  #pitcher{min-width:0}
+.plpd .tile:hover{border-color:var(--brand-brand-cyan); transform:translateY(-3px)}
+.tile .about{padding:18px 20px 16px; border-bottom:1px solid var(--surface-border-card); background:var(--surfaces-surface-2)}
+.tile h2{display:flex; justify-content:space-between; gap:var(--space-300); margin:0; font-family:var(--font-display); font-size:22px;
+  font-weight:900; line-height:1.2; color:var(--brand-brand-cyan-header)}
+.tile p{margin:6px 0 0; font-size:15px; line-height:1.45; color:var(--text-text-nav)}
+/* the previews are the pages' share images; the taller two are cut to the third's shape, fading out */
+.tile img{display:block; width:100%; height:auto; aspect-ratio:1500/1660; object-fit:cover; object-position:top}
+.tile img.tall{-webkit-mask-image:linear-gradient(#000 84%,transparent); mask-image:linear-gradient(#000 84%,transparent)}
+@media (max-width:980px){
+  .cards{grid-template-columns:minmax(0,1fr); max-width:600px; padding:var(--space-500) 14px; gap:var(--space-500)}
+  .bar{padding:12px 14px}
   .brand img{height:26px}
-  /* the year (four digits) shares the compare checkbox's row, so the buttons share the next one */
-  .field:has(#year){flex:1 1 90px}
-  /* the pickers fill most of a phone screen, so a one-screen layout left the card a sliver to scroll
-     in: the page scrolls as a whole instead, the card at full width with the notes after it */
-  html,body{height:auto}
-  .stage{flex:none; overflow:visible; display:block; padding:8px; min-height:160px}
-  .card,iframe{width:100%; height:auto}
-  .note,.prov{padding-inline:12px}
-  .grades{padding:8px 8px 0}
-  .grades .plpd-table-wrap{max-height:55vh}
-  #gradesTable th,#gradesTable td{padding:6px 8px}
-  #gradesTable td.who{max-width:190px}
 }
-@media (max-width:359px){
-  .field:has(#date){flex:1 1 100%}     /* too narrow for both: the date takes the row, the level the next */
+@media (min-width:981px){
+  .cards{grid-template-rows:auto 1fr}
+  .tile{grid-row:span 2; display:grid; grid-template-rows:subgrid; gap:0}
 }
-h1,h2,h3{text-wrap:balance}
-p,li,.note,.prov{text-wrap:pretty}
-/* the note's links (Bluesky, Twitter) as 40px taps on a touch screen, the text unmoved */
-@media (pointer:coarse){.note a{display:inline-block; padding:12px 0; margin:-12px 0}}
+@media (prefers-reduced-motion:reduce){
+  .plpd .tile{transition:none}
+  .plpd .tile:hover{transform:none}
+}
 </style>
 </head>
 <body class="plpd">
-
 <header class="bar">
   <div class="brand">
     <img src="PitcherList_Stats_watermark_with_logo.webp" alt="Pitcher List Stats">
-    <div>
-      <h1>PLV Pitcher Game Card</h1>
-      <span class="sub" id="status">Loading cards…</span>
-    </div>
+    <h1>PLV Pitcher Cards</h1>
   </div>
-  <div class="field plpd-filter-field">
-    <label class="plpd-filter-field__label" for="date">Game date</label>
-    <select id="date" class="plpd-filter-dropdown" disabled></select>
-  </div>
-  <div class="field plpd-filter-field">
-    <label class="plpd-filter-field__label" for="level">Level</label>
-    <select id="level" class="plpd-filter-dropdown" disabled></select>
-  </div>
-  <div class="field plpd-filter-field">
-    <label class="plpd-filter-field__label" for="game">Game</label>
-    <select id="game" class="plpd-filter-dropdown" disabled></select>
-  </div>
-  <div class="field wide plpd-filter-field">
-    <label class="plpd-filter-field__label" for="pitcher">Pitcher</label>
-    <select id="pitcher" class="plpd-filter-dropdown" disabled></select>
-  </div>
-  <label class="check off plpd-check" id="compareWrap"><input type="checkbox" id="compare" checked disabled>Compare to previous stats?</label>
-  <div class="field plpd-filter-field">
-    <label class="plpd-filter-field__label" for="year">Year for comparison</label>
-    <select id="year" class="plpd-filter-dropdown" disabled></select>
-  </div>
-  <button class="btn plpd-btn" id="png" type="button" hidden>Share image ▾</button>
-  <a class="open plpd-btn" id="open" href="#" target="_blank" rel="noopener" hidden>Open full page ↗</a>
 </header>
 
-<div class="split" id="split">
-<section class="grades" id="grades" hidden>
-  <details id="gradesBox" open>
-    <summary id="gradesSum">Grades</summary>
-    <div class="plpd-table-wrap"><table class="plpd-table" id="gradesTable"></table></div>
-  </details>
-</section>
-
-<main class="stage" id="stage">
-  <div class="card" id="card" hidden></div>
-  <iframe id="frame" title="PLV Pitcher Game Card" hidden></iframe>
-  <div class="empty" id="empty">Pick a date, a game and a pitcher.</div>
+<main class="cards">
+  <a class="tile" href="game">
+    <div class="about">
+      <h2>Game Cards <span aria-hidden="true">→</span></h2>
+      <p>One pitcher’s outing: the line, usage, movement and locations, with Stuff, Location and PLV grades. Updates live during games.</p>
+    </div>
+    <img class="tall" src="preview-game.webp?v=1" width="900" height="1200" alt="A game card: Jacob Misiorowski, June 12, 2026">
+  </a>
+  <a class="tile" href="season">
+    <div class="about">
+      <h2>Season Cards <span aria-hidden="true">→</span></h2>
+      <p>The same card for a pitcher’s whole season, or any range of dates in it, with a sortable table of every pitcher’s grades.</p>
+    </div>
+    <img class="tall" src="preview-season.webp?v=1" width="900" height="1200" alt="A season card: Tarik Skubal, 2026">
+  </a>
+  <a class="tile" href="pitch-type">
+    <div class="about">
+      <h2>Pitch Type Cards <span aria-hidden="true">→</span></h2>
+      <p>One pitch from a pitcher’s season: where it goes, how it moves, and how its velocity, shape, Stuff+, Location+ and PLV+ rank.</p>
+    </div>
+    <img src="preview-pitch-type.webp?v=1" width="900" height="996" alt="A pitch type card: Adrian Morejon’s Sinker, 2026">
+  </a>
 </main>
-</div>
-
-<div class="prov" id="prov" hidden><b>PLV and Location are provisional below MLB</b> (the models aren't yet calibrated to minor-league strike zones and parks).</div>
-<footer class="note">Data (especially pitch types) are subject to change.</footer>
-
-<script src="/shared/share-image.js?v=2"></script>
-<script src="card.js?v=32"></script>
-<script>
-(function () {
-  var $ = function (id) { return document.getElementById(id); };
-  var levelSel = $('level'), dateSel = $('date'), gameSel = $('game'), pitcherSel = $('pitcher');
-  var prov = $('prov');
-  var compare = $('compare'), compareWrap = $('compareWrap'), yearSel = $('year');
-  var cardEl = $('card'), frame = $('frame'), empty = $('empty'), open = $('open'), png = $('png');
-  var status = $('status');
-  var index = {days: {}, games: {}};   // dates built at each level, and where each game is
-  var day = {};                        // the selected date's games: gamePk -> {home, away, pitchers}
-  var dayCache = {}, dataCache = {};
-  // the cards and their manifests live in the bucket, not the repo: the index, the day
-  // manifests beside it, and each day's card dicts in data/<date>.json beside those. The
-  // cards are drawn here, by card.js. ?index=<url> points at a local build while
-  // developing (python tools/pitcher_card/build_site.py --out pitcher-cards, then
-  // ?index=cards/index.json)
-  var params = new URLSearchParams(location.search);
-  var INDEX = new URL(params.get('index') || 'https://data.blandalytics.com/cards/index.json', location.href).href;
-  // cards for the games in progress, rebuilt by the live poller as each pitcher's count
-  // moves; ?live=<url> likewise
-  var LIVE = new URL(params.get('live') || 'https://data.blandalytics.com/live/cards/index.json', location.href).href;
-  var LIVE_KEY = 'live';
-  // a level is a Stats API sport code; its cards are under <code>/ beside the index (an
-  // index from before the levels has MLB's alone, at days/ and data/). ?level=<code> opens
-  // on one; MLB otherwise
-  var MLB = 'mlb';
-  var LEVELS = [['mlb', 'MLB'], ['aaa', 'Triple-A'], ['afx', 'Single-A'], ['win', 'Winter Leagues'],
-    ['rok', 'Rookie'], ['bbc', 'College'], ['int', 'International'], ['hsb', 'High School']];
-  var level = params.get('level') || MLB;
-  // a level whose games come from more than one league (the winter leagues: the Arizona Fall
-  // League and the Dominican league) is offered as each of its leagues with cards on the
-  // date, from the index's league_days; ?league=<name> opens on one
-  var league = params.get('league') || '';
-  var LEAGUE_NAMES = {'Liga de Beisbol Dominicano': 'LIDOM'};  // the Level list's name, if not the API's
-  function leagueName(lg) { return LEAGUE_NAMES[lg] || lg; }
-  var LIVE_POLL_MS = 20000;
-  var LOGO = 'PitcherList_Stats_watermark_with_logo.webp';
-  var live = {games: {}};              // the live index as last fetched
-  var liveTimer = null;
-  var shown = null;                    // what is on the stage: {key, card, svg} or {key, framed}
-  var wanted = null;                   // the card the latest load is for
-
-  var MONTHS = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  function niceDate(iso) {              // 2026-09-17 -> Thu, Sep 17 2026
-    var d = new Date(iso + 'T12:00:00');
-    var dow = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()];
-    return dow + ', ' + MONTHS[d.getMonth()] + ' ' + d.getDate() + ' ' + d.getFullYear();
-  }
-  function fill(sel, items, keep) {     // items: [[value, label], ...]
-    var prev = keep ? sel.value : null;
-    sel.innerHTML = '';
-    items.forEach(function (it) {
-      var o = document.createElement('option');
-      o.value = it[0]; o.textContent = it[1];
-      sel.appendChild(o);
-    });
-    if (prev !== null && [].some.call(sel.options, function (o) { return o.value === prev; })) {
-      sel.value = prev;
-    }
-    sel.disabled = items.length === 0;
-  }
-  function lastName(name) { return name.split(' ').slice(-1)[0].toLowerCase(); }
-  function isLive() { return dateSel.value === LIVE_KEY; }
-  function levelKey(kind, date) {       // a day's manifest or card data at the chosen level
-    return new URL((index.levels ? level + '/' : '') + kind + '/' + date + '.json', INDEX).href;
-  }
-  function levelDays(code) {
-    if (!index.levels) return code === MLB ? index.days || {} : {};
-    return (index.levels[code] || {}).days || {};
-  }
-  // every level in the index, in LEVELS order (any other after, by code)
-  function allLevels() {
-    var have = index.levels ? Object.keys(index.levels) : [MLB];
-    var order = LEVELS.map(function (l) { return l[0]; });
-    return order.filter(function (c) { return have.indexOf(c) >= 0; })
-      .concat(have.filter(function (c) { return order.indexOf(c) < 0; }).sort());
-  }
-  // the levels with cards on a date; the games in progress are MLB's
-  function levelsOn(date) {
-    if (date === LIVE_KEY) return [MLB];
-    return allLevels().filter(function (c) { return levelDays(c)[date]; });
-  }
-  // a level with one league is named for it (the Florida State League, for Single-A)
-  function levelLabel(code) {
-    var leagues = ((index.levels || {})[code] || {}).leagues || [];
-    var named = LEVELS.filter(function (l) { return l[0] === code; })[0];
-    return leagues.length === 1 && code !== MLB ? leagueName(leagues[0]) : named ? named[1] : code.toUpperCase();
-  }
-  function leagueDays(code) { return ((index.levels || {})[code] || {}).league_days || {}; }
-  function split(code) { return Object.keys(leagueDays(code)).length > 1; }
-  // the Level list's entries on a date: [value, label], the value '<code>|<league>' for a
-  // league of a split level
-  function levelItems(date) {
-    var items = [];
-    levelsOn(date).forEach(function (c) {
-      if (!split(c)) { items.push([c, levelLabel(c)]); return; }
-      var lds = leagueDays(c);
-      Object.keys(lds).sort().forEach(function (lg) { if (lds[lg][date]) items.push([c + '|' + lg, leagueName(lg)]); });
-    });
-    return items;
-  }
-  function inLeague(d) {                // a day's games, narrowed to the chosen league
-    if (!league) return d;
-    var out = {};
-    Object.keys(d).forEach(function (pk) { if (d[pk].league === league) out[pk] = d[pk]; });
-    return out;
-  }
-  function liveCount() { return Object.keys(live.games || {}).length; }
-  function liveLabel() {
-    var n = liveCount(), t = live.updated ? live.updated.slice(11, 16) + ' UTC' : '';
-    return 'Live · ' + n + ' game' + (n === 1 ? '' : 's') + (t ? ' · ' + t : '');
-  }
-  function team(g, p) { return p.side === 'home' ? g.home : g.away; }
-  // a manifest's file is relative to the manifest (the live one uses full URLs; both work)
-  function fileUrl(p) { return new URL(p.file, isLive() ? LIVE : INDEX).href; }
-  function opp(g, p) { return p.side === 'home' ? 'vs ' + g.away : '@ ' + g.home; }
-  function getJson(url) {
-    return fetch(url, {cache: 'no-cache'})
-      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); });
-  }
-
-  // ---- the game list for a date, and the pitcher list for a game (or the whole day) ----
-  function pks() {
-    return Object.keys(day).sort(function (a, b) {
-      return (day[a].away + day[a].home).localeCompare(day[b].away + day[b].home) || (a - b);
-    });
-  }
-  function fillGames() {
-    fill(gameSel, [['', 'All games']].concat(pks().map(function (pk) {
-      var g = day[pk];
-      return [pk, g.away + ' @ ' + g.home + (g.status && isLive() ? '  ·  ' + g.status : '')];
-    })), true);
-  }
-  // the pitchers on offer, for the Pitcher list and the grades table alike: a game's in the
-  // card order (starters first), or every pitcher that day by last name
-  function oneGame() { return gameSel.value && day[gameSel.value] ? gameSel.value : null; }
-  function matchup(r) { return team(r.game, r.p) + ' ' + opp(r.game, r.p); }
-  function pitcherRows() {
-    var rows = [];
-    (oneGame() ? [oneGame()] : pks()).forEach(function (k) {
-      day[k].pitchers.forEach(function (p) { rows.push({pk: k, game: day[k], p: p, key: k + '-' + p.id}); });
-    });
-    if (!oneGame()) {
-      rows.sort(function (a, b) {
-        return lastName(a.p.name).localeCompare(lastName(b.p.name))
-          || (a.p.name + matchup(a)).localeCompare(b.p.name + matchup(b));
-      });
-    }
-    return rows;
-  }
-  function pitcherItems() {
-    return pitcherRows().map(function (r) {
-      return [r.key, oneGame() ? r.p.name + ' (' + team(r.game, r.p) + (r.p.start ? ', SP' : '') + ')'
-        : r.p.name + '  ·  ' + matchup(r)];
-    });
-  }
-  // a new date, level or game opens on the top of the Stuff leaderboard (A+ down, ties in the
-  // Pitcher list's order), once the day's grades are in
-  function fillPitchers() {
-    fill(pitcherSel, pitcherItems(), false);
-    var rows = pitcherRows(), date = dateSel.value, lvl = levelSel.value, game = gameSel.value;
-    (isLive() ? Promise.resolve(null) : loadData(date)).then(function (data) {
-      if (dateSel.value !== date || levelSel.value !== lvl || gameSel.value !== game) return;
-      var top = topByStuff(rows, data);
-      if (top) pitcherSel.value = top;
-      onPitcher();
-      renderGrades();
-    });
-  }
-
-  // ---- the card itself: a day's are in one data file, a live one in its own, versioned
-  // by the pitch count it was built at. A day the nightly build has not yet written as
-  // data still has its old pages, which are framed as before.
-  function loadData(date) {
-    var key = level + ':' + date;
-    if (!(key in dataCache)) {
-      dataCache[key] = getJson(levelKey('data', date)).catch(function () { return null; });
-    }
-    return dataCache[key];
-  }
-  function loadCard(sel) {
-    var p = sel.pitcher;
-    if (isLive()) {
-      if (!/\.json$/.test(p.file || '')) return Promise.resolve(null);
-      return getJson(fileUrl(p) + '?v=' + p.pitches).catch(function () { return null; });
-    }
-    return loadData(dateSel.value).then(function (d) { return d ? d[sel.pk + '-' + p.id] || null : null; });
-  }
-
-  // ---- showing a card ----
-  function selected() {
-    var v = pitcherSel.value.split('-');
-    var g = day[v[0]];
-    if (!g) return null;
-    var p = g.pitchers.filter(function (x) { return String(x.id) === v[1]; })[0];
-    return p ? {pk: v[0], game: g, pitcher: p} : null;
-  }
-  function cmpYear() {
-    return compare.checked && !yearSel.disabled ? yearSel.value : '0';
-  }
-  function clearStage(text) {
-    shown = null; wanted = null;
-    cardEl.hidden = true; cardEl.innerHTML = '';
-    frame.hidden = true; frame.removeAttribute('src');
-    empty.hidden = false; open.hidden = true; png.hidden = true;
-    empty.textContent = text;
-  }
-  function onStage(key, framed) {
-    cardEl.hidden = framed; frame.hidden = !framed;
-    if (framed) cardEl.innerHTML = ''; else frame.removeAttribute('src');
-    empty.hidden = true; open.hidden = false; png.hidden = false;
-  }
-  function drawCard(key, card, sel) {
-    var svg = PitcherCard.draw(cardEl, card, {logo: LOGO});
-    PitcherCard.show(svg, +cmpYear());
-    shown = {key: key, card: card, svg: svg};
-    open.href = 'card.html' + location.search + '#' + sel.pk + '-' + sel.pitcher.id;
-    onStage(key, false);
-  }
-  function frameCard(key, sel) {
-    var p = sel.pitcher;
-    frame.src = fileUrl(p) + (p.pitches ? '?v=' + p.pitches : '') + '#cmp=' + cmpYear();
-    shown = {key: key, framed: true};
-    open.href = fileUrl(p);
-    onStage(key, true);
-  }
-  function onPitcher() {
-    var sel = selected();
-    markGradeRow();
-    if (!sel) {
-      clearStage('No cards match.');
-      document.title = 'PLV Pitcher Game Card';
-      return;
-    }
-    var p = sel.pitcher, years = p.years || [];
-    fill(yearSel, years.map(function (y) { return [String(y), String(y)]; }), true);
-    compare.disabled = years.length === 0;
-    compareWrap.classList.toggle('off', years.length === 0);
-    yearSel.disabled = years.length === 0 || !compare.checked;
-    document.title = p.name + ' — ' + p.line.split(' - ')[0] + ' — PLV Pitcher Game Card';
-    var hash = '#' + sel.pk + '-' + p.id;
-    if (location.hash !== hash) history.replaceState(null, '', hash);
-    // a rebuilt live card has moved on a pitch; anything else on stage already is this one
-    var key = dateSel.value + ':' + sel.pk + '-' + p.id + ':' + (p.pitches || '');
-    if (shown && shown.key === key) { onCompare(); return; }
-    if (wanted === key) return;
-    wanted = key;
-    loadCard(sel).then(function (card) {
-      if (wanted !== key) return;      // a later pick has superseded this one
-      wanted = null;
-      if (card) drawCard(key, card, sel);
-      else if (p.file) frameCard(key, sel);
-      else clearStage('Could not load this card.');
-    });
-  }
-  function onCompare() {
-    if (!shown) return;
-    yearSel.disabled = compare.disabled || !compare.checked;
-    if (shown.svg) PitcherCard.show(shown.svg, +cmpYear());
-    // an old page comes from the bucket, another origin, so it is asked by message
-    else frame.contentWindow.postMessage({type: 'cmp', year: cmpYear()}, '*');
-  }
-
-  // ---- the grades table: every pitcher the Pitcher list offers, with his Stuff, Locations,
-  // PLV and box-score letters and each pitch type's Stuff+, as his card has them. A day's
-  // come from its card data (fetched for the card on stage anyway), a live game's from the
-  // live index. A name opens that card; a column header sorts by it.
-  var gradesEl = $('grades'), gradesBox = $('gradesBox'), gradesSum = $('gradesSum'), gradesTable = $('gradesTable');
-  var SKILLS = [['stuff', 'Stuff'], ['loc', 'Locations'], ['plv', 'PLV']];
-  var PITCH_ORDER = ['FF', 'SI', 'FC', 'SL', 'ST', 'CU', 'CH', 'FS', 'KN', 'UN'];
-  var sortBy = 'stuff', sortAsc = false; // Stuff, A+ down to F (ties in the Pitcher list's order), until a header is picked
-  var gradesDrawn = null;               // the rows and data last drawn, for a re-sort
-  var rowShown = null;                  // the pitcher whose row was last scrolled into view
-  var OPEN_KEY = 'pitcherCards.gradesOpen';
-
-  function esc(s) {
-    return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; });
-  }
-  // the box score's count, from the card line ('... 96 Pitches'); a live entry without one has its own
-  function pitchCount(p) {
-    var m = /(\d+) Pitches/.exec(p.line || '');
-    return m ? +m[1] : p.pitches != null ? +p.pitches : null;
-  }
-  function gradesOf(r, data) {
-    var card = data && data[r.key];
-    var g = {n: pitchCount(r.p), game: r.p.grade || '-', pitches: {}};
-    SKILLS.forEach(function (s) {
-      g[s[0]] = card ? PitcherCard.skill(card, s[0]) : r.p.skills ? PitcherCard.letter(r.p.skills[s[0]], s[0]) : '-';
-    });
-    if (card) card.types.forEach(function (t) { g.pitches[t.code] = t.values['plvStuff+']; });
-    else if (r.p.stuff) g.pitches = r.p.stuff;
-    return g;
-  }
-  function sortKey(x, col) {                // null sorts last either way
-    if (col === 'who') return lastName(x.r.p.name) + ' ' + x.r.p.name;
-    if (col === 'n') return x.g.n;
-    if (col.indexOf('pt:') === 0) {
-      var v = x.g.pitches[col.slice(3)];
-      return v == null ? null : v;
-    }
-    var i = PitcherCard.LETTERS.indexOf(x.g[col]);
-    return i < 0 ? null : i;
-  }
-  // the pitcher the Stuff column ranks first; the list's first when no one has a grade
-  function topByStuff(rows, data) {
-    var best = null, bestK = -1;
-    rows.forEach(function (r) {
-      var k = sortKey({r: r, g: gradesOf(r, data)}, 'stuff');
-      if (k !== null && k > bestK) { best = r.key; bestK = k; }
-    });
-    return best || (rows[0] ? rows[0].key : null);
-  }
-  function sorted(list) {
-    if (!sortBy) return list;
-    return list.map(function (x, i) { return {x: x, i: i, k: sortKey(x, sortBy)}; }).sort(function (a, b) {
-      if (a.k === null || b.k === null) return (a.k === null) - (b.k === null) || a.i - b.i;
-      var c = typeof a.k === 'string' ? a.k.localeCompare(b.k) : a.k - b.k;
-      return (sortAsc ? c : -c) || a.i - b.i;
-    }).map(function (y) { return y.x; });
-  }
-  function headCell(col, label, cls, title) {
-    var sort = sortBy === col ? (sortAsc ? 'ascending' : 'descending') : 'none';
-    return '<th scope="col" class="' + (cls || '') + '" aria-sort="' + sort + '"' + (title ? ' title="' + esc(title) + '"' : '')
-      + '><button type="button" data-sort="' + col + '">' + label + '</button></th>';
-  }
-  function letterCell(l, cls) {
-    return '<td class="g' + (cls ? ' ' + cls : '') + '" style="color:' + (PitcherCard.GRADE_COLORS[l] || '') + '">' + esc(l) + '</td>';
-  }
-  function drawGrades(rows, data) {
-    gradesDrawn = {rows: rows, data: data};
-    var list = rows.map(function (r) { return {r: r, g: gradesOf(r, data)}; });
-    var codes = PITCH_ORDER.filter(function (c) { return list.some(function (x) { return c in x.g.pitches; }); });
-    var head = '<thead><tr class="group"><th class="who"></th><th></th><th colspan="4" class="first">Grades</th>'
-      + (codes.length ? '<th colspan="' + codes.length + '" class="first">Stuff+ by pitch type</th>' : '') + '</tr>'
-      + '<tr class="cols">' + headCell('who', 'Pitcher', 'who') + headCell('n', '#', 'n', 'Pitches')
-      + SKILLS.map(function (s, i) { return headCell(s[0], s[1], i ? '' : 'first'); }).join('')
-      + headCell('game', 'Box Score')
-      + codes.map(function (c, i) {
-        return headCell('pt:' + c, '<span style="color:' + PitcherCard.MARKER_COLORS[c] + '">' + c + '</span>',
-          i ? '' : 'first', PitcherCard.PITCH_NAMES[c] + ' Stuff+');
-      }).join('') + '</tr></thead>';
-    var body = sorted(list).map(function (x) {
-      var r = x.r, g = x.g;
-      return '<tr data-key="' + r.key + '"' + (r.key === pitcherSel.value ? ' class="on"' : '') + '>'
-        + '<td class="who"><a href="#' + r.key + '" data-key="' + r.key + '">' + esc(r.p.name) + '</a>'
-        + '<span class="meta">' + esc(matchup(r)) + (r.p.start ? ' · SP' : '') + '</span></td>'
-        + '<td class="n">' + (g.n == null ? '' : g.n) + '</td>'
-        + SKILLS.map(function (s, i) { return letterCell(g[s[0]], i ? '' : 'first'); }).join('')
-        + letterCell(g.game)
-        + codes.map(function (c, i) {
-          var cls = i ? '' : ' class="first"';
-          if (!(c in g.pitches)) return '<td' + cls + '></td>';
-          var cell = PitcherCard.statCell(c, 'plvStuff+', g.pitches[c]);
-          return '<td' + cls + ' style="color:' + cell.color + '">' + esc(cell.text) + '</td>';
-        }).join('') + '</tr>';
-    }).join('');
-    var wrap = gradesTable.parentNode, top = wrap.scrollTop, left = wrap.scrollLeft;
-    gradesTable.innerHTML = head + '<tbody>' + body + '</tbody>';
-    wrap.scrollTop = top; wrap.scrollLeft = left;
-    gradesSum.innerHTML = 'Grades and Stuff+ <span class="n">· ' + rows.length + ' pitcher' + (rows.length === 1 ? '' : 's') + '</span>';
-    gradesEl.hidden = false;
-    showGradeRow();
-  }
-  function renderGrades() {
-    var rows = pitcherRows();
-    if (!rows.length) { gradesEl.hidden = true; gradesDrawn = null; return; }
-    var date = dateSel.value, lvl = levelSel.value;
-    (isLive() ? Promise.resolve(null) : loadData(date)).then(function (data) {
-      if (dateSel.value === date && levelSel.value === lvl) drawGrades(rows, data);
-    });
-  }
-  function markGradeRow() {
-    [].forEach.call(gradesTable.querySelectorAll('tbody tr'), function (tr) {
-      tr.classList.toggle('on', tr.getAttribute('data-key') === pitcherSel.value);
-    });
-    showGradeRow();
-  }
-  // a newly picked pitcher's row, scrolled into the table's own box (never the page) clear of its
-  // sticky head; once a pick, so a live redraw doesn't undo the reader's own scrolling
-  function showGradeRow() {
-    var tr = gradesTable.querySelector('tbody tr.on'), wrap = gradesTable.parentNode;
-    if (!tr || !gradesBox.open || rowShown === pitcherSel.value) return;
-    rowShown = pitcherSel.value;
-    var head = gradesTable.tHead.offsetHeight, top = tr.offsetTop, bottom = top + tr.offsetHeight;
-    if (top - head < wrap.scrollTop) wrap.scrollTop = top - head;
-    else if (bottom > wrap.scrollTop + wrap.clientHeight) wrap.scrollTop = bottom - wrap.clientHeight;
-  }
-  gradesTable.addEventListener('click', function (e) {
-    var b = e.target.closest('button[data-sort]');
-    if (b && gradesDrawn) {
-      var col = b.getAttribute('data-sort');
-      if (sortBy === col) sortAsc = !sortAsc;
-      else { sortBy = col; sortAsc = col === 'who'; }  // names A-Z, grades best first, most pitches first
-      drawGrades(gradesDrawn.rows, gradesDrawn.data);
-      return;
-    }
-    // a plain click anywhere in a row opens its card here; with a modifier the name's link opens
-    // a new tab as usual, and a drag that selects text in the row isn't a click
-    var tr = e.target.closest('tbody tr[data-key]');
-    if (!tr || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    if (!e.target.closest('a[data-key]') && String(window.getSelection && window.getSelection()).trim()) return;
-    e.preventDefault();
-    pitcherSel.value = tr.getAttribute('data-key');
-    onPitcher();
-    // on a phone the card is below the table, out of view: bring it up (in a desktop split it shows)
-    var r = $('stage').getBoundingClientRect();
-    if (Math.min(r.bottom, window.innerHeight) - Math.max(r.top, 0) < r.height / 2) $('stage').scrollIntoView({behavior: 'smooth'});
-  });
-  try { if (localStorage.getItem(OPEN_KEY) === '0') gradesBox.open = false; } catch (e) {}
-  gradesBox.addEventListener('toggle', function () {
-    try { localStorage.setItem(OPEN_KEY, gradesBox.open ? '1' : '0'); } catch (e) {}
-    showGradeRow();
-  });
-
-  // ---- loading a date ----
-  function loadLive() {
-    return getJson(LIVE).then(function (d) { live = d; return d.games || {}; });
-  }
-  function loadDay(date) {
-    if (date === LIVE_KEY) return loadLive();
-    var key = level + ':' + date;
-    if (dayCache[key]) return Promise.resolve(dayCache[key]);
-    return getJson(levelKey('days', date)).then(function (d) { dayCache[key] = d; return d; });
-  }
-  function onDate() {
-    var date = dateSel.value;
-    loadDay(date).then(function (d) {
-      if (dateSel.value !== date) return;
-      day = inLeague(d);
-      prov.hidden = level === MLB;
-      fillGames();
-      fillPitchers();
-      watchLive();
-    }).catch(function () {
-      day = {};
-      fillGames(); fillPitchers();
-      empty.textContent = date === LIVE_KEY ? 'No live cards right now.'
-        : 'Could not load the cards for ' + niceDate(date) + '.';
-    });
-  }
-  // while the live entry is showing, pick up new pitchers and rebuilt cards
-  function watchLive() {
-    if (liveTimer) { clearInterval(liveTimer); liveTimer = null; }
-    if (!isLive()) return;
-    liveTimer = setInterval(function () {
-      if (document.hidden || !isLive()) return;
-      loadLive().then(function (d) {
-        if (!isLive()) return;
-        day = d;
-        dateSel.options[0].textContent = liveLabel();
-        fillGames();
-        fill(pitcherSel, pitcherItems(), true);
-        onPitcher();                   // redraws only if the pitcher's count has moved
-        renderGrades();
-      }).catch(function () {});
-    }, LIVE_POLL_MS);
-  }
-
-  // every date with cards at any level, most recent first, with the live entry at the head
-  function fillDates() {
-    var levels = allLevels(), seen = {}, n = 0;
-    levels.forEach(function (c) {
-      var days = levelDays(c);
-      Object.keys(days).forEach(function (d) { seen[d] = 1; n += days[d]; });
-    });
-    var dates = Object.keys(seen).sort().reverse();
-    var items = dates.map(function (d) { return [d, niceDate(d)]; });
-    if (liveCount()) items.unshift([LIVE_KEY, liveLabel()]);
-    fill(dateSel, items);
-    status.textContent = n + ' card' + (n === 1 ? '' : 's') + ' across ' + dates.length + ' date'
-      + (dates.length === 1 ? '' : 's') + (levels.length > 1 ? ' and ' + levels.length + ' levels' : '')
-      + (index.built ? ' · updated ' + index.built.slice(0, 10) : '')
-      + (liveCount() ? ' · ' + liveCount() + ' live' : '');
-    return items;
-  }
-  // the levels (a split level's leagues) with cards on the chosen date: the current one if it
-  // has some, else another league of its level, else MLB, else the first
-  function fillLevels() {
-    var items = levelItems(dateSel.value), values = items.map(function (it) { return it[0]; });
-    var cur = league ? level + '|' + league : level;
-    var same = values.filter(function (v) { return v.split('|')[0] === level; })[0];
-    var pick = values.indexOf(cur) >= 0 ? cur : same || (values.indexOf(MLB) >= 0 ? MLB : values[0] || MLB);
-    fill(levelSel, items);
-    setLevel(pick);
-  }
-  function setLevel(value) {            // a level's code, or '<code>|<league>'
-    var bar = value.indexOf('|');
-    level = bar < 0 ? value : value.slice(0, bar);
-    league = bar < 0 ? '' : value.slice(bar + 1);
-    levelSel.value = value;
-    var q = new URLSearchParams(location.search);
-    if (level === MLB) q.delete('level'); else q.set('level', level);
-    if (league) q.set('league', league); else q.delete('league');
-    var s = q.toString();
-    history.replaceState(null, '', location.pathname + (s ? '?' + s : '') + location.hash);
-  }
-
-  levelSel.addEventListener('change', function () { setLevel(levelSel.value); gameSel.value = ''; onDate(); });
-  dateSel.addEventListener('change', function () { gameSel.value = ''; fillLevels(); onDate(); });
-  gameSel.addEventListener('change', fillPitchers);
-  pitcherSel.addEventListener('change', onPitcher);
-  compare.addEventListener('change', onCompare);
-  yearSel.addEventListener('change', onCompare);
-
-  // Share image (shared/share-image.js): the card at 3000 x 4000, drawn here when the card is
-  // drawn here; an old framed page renders it and hands it back.
-  var pendingPng = null, framedName = 'card.png', sharedCard = null;
-  function framedBlob() {
-    var p = new Promise(function (resolve, reject) {
-      pendingPng = resolve;
-      setTimeout(function () { reject(new Error('the card did not answer')); }, 15000);
-    });
-    frame.contentWindow.postMessage({type: 'png'}, '*');
-    return p.then(function (x) { framedName = x.filename; return x.blob; });
-  }
-  ShareImage.image(png, function () {
-    if (!shown) throw new Error('no card');
-    sharedCard = shown;
-    return shown.svg ? PitcherCard.png(shown.svg) : framedBlob();
-  }, function () {
-    return sharedCard && sharedCard.svg ? PitcherCard.filename(sharedCard.card) : framedName;
-  });
-  window.addEventListener('message', function (e) {
-    var d = e.data || {};
-    if (d.type !== 'png' || !d.blob || !pendingPng) return;
-    pendingPng({blob: d.blob, filename: d.filename || 'card.png'});
-    pendingPng = null;
-  });
-
-  // a #gamePk-pitcherId in the URL selects that card directly
-  function selectFromHash() {
-    var m = /^#(\d+)-(\d+)$/.exec(location.hash);
-    if (!m) return false;
-    var at = (index.level_games || {})[m[1]];
-    var date = at ? at[1] : index.games[m[1]] || (live.games && live.games[m[1]] ? LIVE_KEY : null);
-    if (!date) return false;
-    level = at ? at[0] : MLB;
-    league = '';
-    dateSel.value = date;
-    loadDay(date).then(function (d) {
-      if (split(level) && d[m[1]]) league = d[m[1]].league || '';  // the game's league
-      fillLevels();
-      day = inLeague(d);
-      prov.hidden = level === MLB;
-      fillGames();
-      gameSel.value = m[1];
-      fill(pitcherSel, pitcherItems(), false);
-      pitcherSel.value = m[1] + '-' + m[2];
-      onPitcher();
-      renderGrades();
-      watchLive();
-    });
-    return true;
-  }
-  window.addEventListener('hashchange', selectFromHash);
-
-  Promise.all([getJson(INDEX), loadLive().catch(function () { return {}; })])
-    .then(function (both) {
-      index = both[0];
-      var items = fillDates();
-      if (!items.length && !location.hash) { empty.textContent = 'No cards built yet.'; return; }
-      if (selectFromHash()) return;
-      // land on the games in progress if there are any, else the most recent day; a ?level=
-      // link (with ?league=), on that level's (league's) most recent day
-      var days = level !== MLB ? (league && leagueDays(level)[league]) || levelDays(level) : null;
-      var first = days ? items.filter(function (it) { return days[it[0]]; })[0] : null;
-      dateSel.value = (first || items[0])[0];
-      fillLevels();
-      onDate();
-    })
-    .catch(function () {
-      status.textContent = 'Could not load the card index';
-      empty.textContent = 'The card index is missing from the bucket. Run tools/pitcher_card/build_site.py to create it.';
-    });
-})();
-</script>
 </body>
 </html>

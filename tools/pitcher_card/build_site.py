@@ -24,7 +24,7 @@ the MLB-only ``days`` and ``games`` beside ``levels`` and ``level_games``, for t
 and the Worker that read those today; the reindex copies any MLB day built only at the
 old keys to cards/mlb/.
 
-The picker page in pitcher-cards/ reads them from there and draws the card itself with
+The picker page, pitcher-cards/game.html, reads them from there and draws the card itself with
 pitcher-cards/card.js, so nothing is committed to the repo, a whole season fits, and a
 change to how the card is drawn needs no rebuild (only a change to the data does). A
 day's pitches come from the data files in the same bucket once the day has settled, else
