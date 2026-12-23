@@ -11,6 +11,7 @@
 //   SeasonRange.statsUrl(file, from, to)      the Stats API request for the range's lines
 //   SeasonRange.lines(response)               its lines by team id (null: the total)
 //   SeasonRange.build(file, games, opts)      the card dict; opts: {from, to, lines, scale, stint}
+//   SeasonRange.typeRegions(pitches, code)    one pitch type's plots for the Pitch Type Card
 //
 // A classic <script> after card.js defines window.SeasonRange; require() returns the same.
 
@@ -504,6 +505,24 @@
     return out;
   }
 
+  // One pitch type's plots for the Pitch Type Card (pitch-card.js), shaped as regions' are:
+  // Movement as its three tiers and the locations against each side ("L", "R") as the inner two
+  // of three (a 95% one would run well off the plate), or its pitches when there are fewer than
+  // LOCATION_MIN. Movement's kernel is widened as regions' is; the locations' is Scott's own, as
+  // the season card's location plots have it.
+  function typeRegions(pitches, code) {
+    const layer = (ps, xk, yk, unit, digits, bw, skip = 0) => {
+      const xy = pointsOf(ps, xk, yk, code, unit);
+      if (!xy.length) return [];
+      const c = xy.length >= LOCATION_MIN ? kernel(xy) : null;
+      if (!c) return [{ code, points: xy.map(([x, y]) => [num(x, digits), num(y, digits)]) }];
+      const wide = c.map((v) => v * bw * bw);
+      return [{ code, tiers: tiers(xy, PC.pyRound(MOVEMENT_SHARE * xy.length), wide).slice(skip) }];
+    };
+    const side = (s) => layer(pitches.filter((p) => p.stand === s), "x", "z", 12, 1, 1, 1);
+    return { min: LOCATION_MIN, movement: layer(pitches, "hb", "ivb", 1, 2, MOVEMENT_BW), L: side("L"), R: side("R") };
+  }
+
   // ---- the grades table over a range (season.py's entry, from games_file's rows) ---------
   // board(file, from, to, scale): the season index's fields for the range: its `pitchers`
   // (each pitcher's range as the index lists his season, a traded one's teams as stints
@@ -574,5 +593,5 @@
     return { pitchers, team_games: file.teams ? num((2 * played) / file.teams, 2) : 0, full_games: file.full_games };
   }
 
-  return { games, statsUrl, lines, build, stints, regions, board };
+  return { games, statsUrl, lines, build, stints, regions, typeRegions, board };
 });

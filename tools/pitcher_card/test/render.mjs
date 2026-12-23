@@ -12,6 +12,9 @@
 // --update is for an intentional change to the card's drawing: look at the cards it says
 // changed, then commit the new goldens with the change. Each card is also checked to be
 // well-formed XML with nothing like "undefined" or "NaN" leaking into it.
+//
+// The Pitch Type Card (pitch-card.js) has no golden: its percentiles and when its plots turn
+// to scatter are checked, and that it draws with and without them.
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
@@ -21,7 +24,10 @@ import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CARDS = path.join(HERE, "cards");
 const require = createRequire(import.meta.url);
-const PitcherCard = require(path.join(HERE, "..", "..", "..", "pitcher-cards", "card.js"));
+const PAGES = path.join(HERE, "..", "..", "..", "pitcher-cards");
+const PitcherCard = require(path.join(PAGES, "card.js"));
+const PitchCard = require(path.join(PAGES, "pitch-card.js"));
+const SeasonRange = require(path.join(PAGES, "season-range.js"));
 const update = process.argv.includes("--update");
 
 let failed = 0;
@@ -116,6 +122,51 @@ check("filename", PitcherCard.filename(gilbert) === "Logan_Gilbert_2026-09-27_SE
 let threw = false;
 try { PitcherCard.svg({ ...gilbert, version: 1 }); } catch { threw = true; }
 check("a dict of another version is refused", threw);
+
+// ---- the Pitch Type Card --------------------------------------------------------------
+console.log("pitch type card");
+const ff = (id, n, velo) => ({ id, code: "FF", n, ...Object.fromEntries(PitchCard.STATS.map(([k]) => [k, 100])), Velo: velo });
+const pool = [90, 91, 92, 93, 94, 94, 96].map((v, i) => ff(i, 200 + i, v));
+const others = [ff(20, 199, 80), { ...ff(21, 900, 80), code: "SI" }]; // too few; another type
+const velo = (row, min = 200) => PitchCard.compare([...pool, ...others], row, min);
+check("the fastest is at 100%, the slowest at 1 / n", velo(pool[6]).ranks.Velo === 1 && velo(pool[0]).ranks.Velo === 1 / 7);
+check("the middle one of seven is at 4 / 7", velo(pool[3]).ranks.Velo === 4 / 7);
+check("tied values share their average rank", velo(pool[4]).ranks.Velo === 5.5 / 7 && velo(pool[5]).ranks.Velo === 5.5 / 7);
+check("only the type's pitchers over the minimum count", velo(pool[0]).n === 7, velo(pool[0]).n);
+check("one under the minimum is ranked alongside them", velo(others[0]).n === 7 && velo(others[0]).ranks.Velo === 1 / 8);
+check("too few to rank against leaves the bars empty", velo(pool[6], 203).ranks.Velo === null && !velo(pool[6], 203).ranked);
+check("a blank value isn't ranked", velo({ ...pool[2], Velo: null }).ranks.Velo === null);
+
+// 40 pitches around a spot, 21 of them to left-handers and 19 to right-handers
+const thrown = Array.from({ length: 40 }, (_, i) => ({
+  t: "FF", hb: 8 + Math.cos(i * 2.4) * (i % 7) / 3, ivb: 16 + Math.sin(i * 2.4) * (i % 5) / 3,
+  x: Math.cos(i * 1.7) * (i % 9) / 9, z: 2.5 + Math.sin(i * 1.7) * (i % 8) / 8, stand: i < 21 ? "L" : "R",
+}));
+const plots = SeasonRange.typeRegions(thrown, "FF");
+check("20 pitches or more are three tiers of movement, two of location", plots.movement[0].tiers?.length === 3 && plots.L[0].tiers?.length === 2);
+check("fewer are the pitches themselves", plots.R[0].points?.length === 19 && !plots.R[0].tiers);
+const pitch = {
+  name: "Ann O'Hara & Co", hand: "L", season: 2026, title: "2026 MLB Season", level: { code: "mlb", name: "Major League Baseball" },
+  code: "FF", n: 1071, values: { ...pool[3], xSLGcon: null, "Str%": 64.8, HAVAA: -0.04 }, ranks: velo(pool[3]).ranks,
+  arm_angle: 41.2, chart_lim: 29, plots,
+};
+for (const [label, card] of [["with its plots", pitch], ["while they are worked out", { ...pitch, plots: null }], ["without ranks or an arm angle", { ...pitch, ranks: {}, arm_angle: null }]]) {
+  const out = PitchCard.svg(card);
+  check(`draws ${label}`, out.startsWith("<svg") && !/undefined|NaN|null/.test(out) && out.includes("O&#x27;Hara &amp; Co"), out.match(/.{40}(undefined|NaN|null).{20}/)?.[0]);
+}
+// the zone and the plate against left-handers, from the zone's own corner
+function zoneMarks(svg) {
+  const from = svg.indexOf('<g clip-path="url(#locL)">');
+  const marks = [...svg.slice(from).matchAll(/<(rect|line) [^>]*>/g)].slice(0, 15).map((m) => m[0]);
+  const num = (tag, k) => Number(tag.match(new RegExp(` ${k}="([^"]+)"`))?.[1]);
+  const [x0, y0] = [num(marks[8], "x"), num(marks[8], "y")];
+  return marks.map((tag) => tag.replace(/ (x1|x2|x|y1|y2|y)="([^"]+)"/g, (_, k, v) => ` ${k}=${Math.round(v - (k[0] === "x" ? x0 : y0))}`));
+}
+const [ours, theirs] = [zoneMarks(PitchCard.svg(pitch)), zoneMarks(PitcherCard.svg(gilbert))];
+check("its zone and plate are the other cards', line for line", ours.length === 15 && theirs[8].startsWith("<rect") && JSON.stringify(ours) === JSON.stringify(theirs),
+  ours.map((m, i) => (m === theirs[i] ? "" : `${m}  ${theirs[i]}`)).filter(Boolean).slice(0, 3).join("\n        "));
+check("a value that rounds to zero has no sign", PitchCard.svg(pitch).includes(">0.0°<"));
+check("its filename", PitchCard.filename({ ...pitch, name: "Dylan Cease" }) === "Dylan_Cease_2026_Four-Seam_PLV_card.png");
 
 console.log(failed ? `${failed} failed` : update ? "goldens up to date" : "all passed");
 process.exit(failed ? 1 : 0);

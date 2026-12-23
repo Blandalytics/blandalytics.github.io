@@ -44,7 +44,7 @@ HTMLAnchorElement.prototype.click = function () {
 APPS = [
     # name, url, ready condition, the id of the Share image menu's Download PNG item
     # Jacob deGrom, 2026-09-10 (#gamePk-pitcherId)
-    ("pitcher-cards", "https://blandalytics.com/pitcher-cards/#823088-594798",
+    ("pitcher-cards", "https://blandalytics.com/pitcher-cards/game#823088-594798",
      "!document.getElementById('png').hidden && document.title.includes('deGrom')", "png_download"),
     # Jacob Misiorowski, 2026 (#season/pitcherId)
     ("season-cards", "https://blandalytics.com/pitcher-cards/season.html#2026/694819",

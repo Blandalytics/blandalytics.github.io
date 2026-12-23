@@ -1,5 +1,5 @@
-"""Write projections/manifest.json: the version of each projection file the Auction Calculator
-reads, so it fetches <name>?v=<version> (auction-calculator/manifest.js).
+"""Write projections/manifest.json: the version of each projection file, so a page fetches
+<name>?v=<version> (auction-calculator/manifest.js).
 That gets a new upload past Cloudflare's edge cache without a purge.
 
     python tools/auction_calculator/manifest.py              # hash the files in the bucket, upload
@@ -27,9 +27,12 @@ sys.path.append(str(Path(__file__).resolve().parents[1]))  # tools/
 import bucket  # noqa: E402
 
 BUCKET_KEY = "blandalytics-live/projections/manifest.json"
-# every file the page fetches from projections/ (auction-calculator/app.js)
-FILES = ["hitters_preseason.csv", "pitchers_preseason.csv", "hitters_preseason_risk_ev.bin", "pitchers_preseason_risk_ev.bin",
-         "position_eligibility.csv", "pl_lists.json"]  # fmt: skip
+# every file the Auction Calculator fetches from projections/ (auction-calculator/app.js), then the
+# rest-of-season, daily and weekly files, which no page reads yet
+FILES = ["hitters_preseason.csv", "pitchers_preseason.csv", "hitters_preseason_risk.bin", "pitchers_preseason_risk.bin",
+         "position_eligibility.csv", "pl_lists.json",
+         *(f"{side}_{span}.csv" for span in ("ros", "today", "tomorrow", "day_after_tomorrow", "weekly")
+           for side in ("hitters", "pitchers"))]  # fmt: skip
 # the wrangler install beside the site checkouts (website/<checkout>), else in the usual place
 WRANGLER_DIR = next(
     (

@@ -3,9 +3,10 @@
  * tools/pitcher_card/export_scorer.py) as the structures scorer.js and build.js run on.
  *
  * One pack: per chained model and pitch group its thetas, location draws and LightGBM
- * boosters / location / residual models; the count mix, run-value tables, plus scale and
- * 2026 ABS env in its meta; pitch_l1's arm-angle estimator and field; the xSLG model.
- * The arrays are views on the buffer, so loading costs little beyond the header.
+ * boosters / location / residual models; the swing-location layer's model per pitch group;
+ * the count mix, run-value tables, plus scale and 2026 ABS env in its meta; pitch_l1's
+ * arm-angle estimator and field; the xSLG model. The arrays are views on the buffer, so
+ * loading costs little beyond the header.
  */
 
 import { readPack } from "./pack.js";
@@ -28,6 +29,14 @@ function group(pack, stage, name, gm) {
     boosters: models("boosters"),
     loc: models("loc_models"),
     r: models("r_models"),
+  };
+}
+
+/** The swing-location layer: its inputs in order and a model per pitch group. */
+function swingLayer(pack, stage, layer) {
+  return {
+    features: layer.features,
+    groups: Object.fromEntries(layer.groups.map((g) => [g, loadModel(pack, `${stage}/layer/${g}`)])),
   };
 }
 
@@ -55,6 +64,7 @@ export function loadBundle(data) {
     stages: m.stages.map((st) => ({
       name: st.name,
       shift: st.shift,
+      layer: st.layer ? swingLayer(pack, st.name, st.layer) : null, // swing_take's alone
       groups: Object.fromEntries(Object.entries(st.groups).map(([name, gm]) => [name, group(pack, st.name, name, gm)])),
     })),
     mix: m.mix,

@@ -1,0 +1,46 @@
+name: Deploy test site
+
+# test.blandalytics.com: main as it is now, plus the cf-hosting branch, which holds what serving
+# the site from Cloudflare behind a sign-in changes. The merge is made here and never pushed; if it
+# conflicts, the run fails, the test site keeps its last copy, and main has to be merged into
+# cf-hosting by hand. blandalytics.com itself doesn't depend on this.
+on:
+  push:
+    branches: [main, cf-hosting]
+  # these two commit to main with the workflow's own token, which starts no push workflows
+  workflow_run:
+    workflows: ["Build scorecards", "Build swing profile distributions"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: test-site
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: cf-hosting
+          fetch-depth: 0
+
+      - name: Merge main and export the site
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git merge --no-edit origin/main
+          bash cloudflare/export.sh "$RUNNER_TEMP/site"
+
+      - uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: ${{ runner.temp }}/site
+          command: deploy
