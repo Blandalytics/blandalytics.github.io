@@ -272,7 +272,9 @@ h1{text-wrap:balance}
     if (!row) { clearStage(season ? 'Pick a pitcher.' : 'No season cards yet.'); document.title = 'PLV Pitch Type Card'; return; }
     document.title = picked.name + ' ' + typeName(code) + ' — ' + season.season + (level === MLB ? '' : ' ' + levelName(level)) + ' — PLV Pitch Type Card';
     var id = level + ':' + season.season + '/' + picked.id + '/' + code;
-    if (wanted === id || (shown && shown.key === id)) return;
+    if (wanted === id) return;
+    // back to the card on the stage: one still loading must not replace it
+    if (shown && shown.key === id) { wanted = null; return; }
     wanted = id;
     Promise.all([seasonFile(picked.id + '.json'), seasonFile('pitches/' + picked.id + '.json')]).then(function (got) {
       if (wanted !== id) return;       // a later pick has superseded this one

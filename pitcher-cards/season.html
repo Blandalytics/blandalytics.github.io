@@ -457,7 +457,9 @@ p,li,.note,.prov{text-wrap:pretty}
     document.title = e.name + ' — ' + season.season + ' ' + atLevel() + (e.stint ? e.team + ' ' : '')
       + (rangeOn() ? rangeText() + ' ' : '') + '— PLV Pitcher Season Card';
     var id = level + ':' + season.season + '/' + key + (rangeOn() ? '@' + fromIn.value + '~' + toIn.value : '');
-    if ((shown && shown.key === id) || wanted === id) return;
+    if (wanted === id) return;
+    // back to the card on the stage: one still loading must not replace it
+    if (shown && shown.key === id) { wanted = null; return; }
     wanted = id;
     var got = rangeOn() ? loadRangeCard(key, e)
       : loadCard(key).then(function (card) { return card ? {card: card} : {error: 'Could not load this card.'}; });
