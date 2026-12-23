@@ -143,7 +143,7 @@ const thrown = Array.from({ length: 40 }, (_, i) => ({
   x: Math.cos(i * 1.7) * (i % 9) / 9, z: 2.5 + Math.sin(i * 1.7) * (i % 8) / 8, stand: i < 21 ? "L" : "R",
 }));
 const plots = SeasonRange.typeRegions(thrown, "FF");
-check("20 pitches or more are three tiers", plots.movement[0].tiers?.length === 3 && plots.L[0].tiers?.length === 3);
+check("20 pitches or more are three tiers of movement, two of location", plots.movement[0].tiers?.length === 3 && plots.L[0].tiers?.length === 2);
 check("fewer are the pitches themselves", plots.R[0].points?.length === 19 && !plots.R[0].tiers);
 const pitch = {
   name: "Ann O'Hara & Co", hand: "L", season: 2026, title: "2026 MLB Season", level: { code: "mlb", name: "Major League Baseball" },

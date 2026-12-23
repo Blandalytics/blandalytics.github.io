@@ -327,9 +327,10 @@ links a card (`#2026/656302/FF`; `?level=` as on Season Cards, `?min=` the compa
 - the Swing Locations header: the pitcher, the pitch type in its colour, the season and how many
   he threw;
 - the season's Str%, Chase% (swings at pitches outside the zone), SwStr%, CSW% and xSLGcon on it;
-- its locations against each side either side of its Movement with the arm angle, each as three
-  KDE tiers (95%, 63% and 32% of the pitches, as in the season card's Movement; locations' kernels
-  are widened 1.4 times rather than twice), or as its pitches when there are fewer than 20;
+- its locations against each side either side of its Movement with the arm angle: Movement as the
+  season card's three KDE tiers (95%, 63% and 32% of the pitches), the locations as the inner two,
+  their kernels widened 1.4 times rather than twice, and each as its pitches when there are fewer
+  than 20;
 - its characteristics: velocity, release extension, induced vertical break, arm-side break
   (negative to the glove side), height-adjusted vertical approach angle, Stuff+, Location+ and
   PLV+, the last three on the season scale.

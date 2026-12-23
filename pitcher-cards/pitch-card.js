@@ -4,8 +4,9 @@
 //
 //   the header    the pitcher, the pitch type in its colour, the season and pitches thrown
 //   the summary   the season's Str%, Chase%, SwStr%, CSW% and xSLGcon on it
-//   the plots     its locations against each side around its movement and the arm angle, each
-//                 as the season card's three KDE tiers (its pitches when there are under 20)
+//   the plots     its locations against each side around its movement and the arm angle:
+//                 Movement as the season card's three KDE tiers, the locations as the inner
+//                 two (each as its pitches when there are under 20)
 //   the bars      its characteristics, each filled to its percentile among the season's
 //                 pitch types of that kind (see `compare`), the dashed line their median
 //
@@ -25,7 +26,7 @@
 })(typeof self !== "undefined" ? self : this, (PC) => {
   "use strict";
   const { W, H, PT, Axes, text, line, rect, esc, fmt, thousands, isNum, segments, frame, rings, ringLabels, armLines, armLabel,
-    zone, seasonMarks, BACKGROUND, WHITE, TEXT, LINE, LINE_ALPHA, LOGO_ASPECT } = PC.kit;
+    zone, seasonMarks, BACKGROUND, WHITE, TEXT, LINE_ALPHA, LOGO_ASPECT } = PC.kit;
 
   // ---- the layout, in the card's units from its top left ------------------------------
   const HEIGHT = 1660;
@@ -157,6 +158,10 @@
     ];
   }
 
+  // The locations' two regions, washed to the shades Movement's have around the same shares of
+  // the pitches: 50% and 75% of the type's colour
+  const LOCATION_WASHES = [0.5, 0.5];
+
   // The locations against one side, from the pitcher's view as the season card has them; the
   // zone goes over them, since here one type covers most of it.
   function location(card, side) {
@@ -164,7 +169,7 @@
     const ax = axes(x1, PLOT[0], x2, PLOT[1], [-2, 2], [-0.5, 5.5]);
     return [
       ax.clip(`loc${side}`), `<g clip-path="url(#loc${side})">`,
-      ...seasonMarks(ax, layers(card, side), { unit: 1 / 12, edge: 2.4 }),
+      ...seasonMarks(ax, layers(card, side), { unit: 1 / 12, alphas: LOCATION_WASHES, edge: 2.4 }),
       ...zone(ax),
       "</g>",
       ...(side === "L" ? scatterNote(card, side, x1 + 12, "left") : scatterNote(card, side, x2 - 12, "right")),
@@ -201,7 +206,7 @@
       const v = card.values[stat];
       const rank = card.ranks[stat];
       const top = TRACK[1] - (isNum(rank) ? rank : 0) * (TRACK[1] - TRACK[0]);
-      out.push(text(x, LABELS, label, 20, { color: LINE }));
+      out.push(text(x, LABELS, label, 20));
       out.push(line(x - BAR_W / 2, RULE, x + BAR_W / 2, RULE, { color: TEXT, width: 2, alpha: LINE_ALPHA }));
       out.push(bar(x - BAR_W / 2, TRACK[0], TRACK_FILL));
       if (isNum(rank)) {
