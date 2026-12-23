@@ -70,6 +70,8 @@ bucket's cards/<level>/seasons/:
                         what his cards are pooled from, for a card over a date range
     <year>/games.json   every pitcher's games, a row each (games_file): what the page's
                         grades table sums over a date range
+    <year>/types.json   every pitcher's pitch types, a row each (pitch_types.py): what the
+                        Pitch Type Card page (pitcher-cards/pitch.html) shows and ranks
     index.json          the seasons built"""
 
 from __future__ import annotations
@@ -373,33 +375,42 @@ def season_scale(s: requests.Session) -> Scale:
     return out
 
 
+TYPE_DIGITS = {"xSLGcon": 3, "plvStuff+": 0, "Loc+": 0, "PLV+": 0}  # the decimals shown, if not 1
+
+
+def type_stats(ps: list[dict], hand: str, scale: Scale) -> dict[str, float | None]:
+    """The metrics table's stats (TYPE_STATS) of one pitch type's pitches, unrounded, with
+    Stuff+ and PLV+ on the season ``scale``."""
+    sign = 1 if hand == "R" else -1
+    desc = [_desc(p) for p in ps]
+    swing = ("swinging_strike", "foul_strike", "in_play")
+    values = {
+        "Velo": _mean(p.get("velo") for p in ps),
+        "IVB": _mean(p.get("ivb") for p in ps),
+        "HB": _mean(p["hb"] * sign if p.get("hb") is not None else None for p in ps),
+        "Str%": 100 * sum(d in ("called_strike", *swing) for d in desc) / len(ps),
+        "SwStr%": 100 * sum(d == "swinging_strike" for d in desc) / len(ps),
+        "CSW%": 100 * sum(d in ("called_strike", "swinging_strike") for d in desc) / len(ps),
+        "xSLGcon": _mean(p.get("xSLGcon") for p in ps),
+        "plvStuff+": _mean(p.get("plvStuff+") for p in ps),
+        "PLV+": _mean(p.get("PLV+") for p in ps),
+    }
+    for stat, (a, b) in scale.items():
+        values[stat] = None if values[stat] is None else a + b * values[stat]
+    return values
+
+
 def type_rows(pitches: list[dict], hand: str, scale: Scale) -> list[dict]:
     """The usage panel's and metrics table's rows, most thrown first (alphabetical on a
     tie), as prep.game_table makes them from a game's pitches, with Stuff+ and PLV+ on the
     season ``scale``."""
-    sign = 1 if hand == "R" else -1
     by = defaultdict(list)
     for p in pitches:
         by[p["t"]].append(p)
     sides = {s: sum(p["stand"] == s for p in pitches) for s in "LR"}
     rows = []
     for code, ps in sorted(by.items(), key=lambda kv: (-len(kv[1]), kv[0])):
-        desc = [_desc(p) for p in ps]
-        swing = ("swinging_strike", "foul_strike", "in_play")
-        values = {
-            "Velo": _mean(p.get("velo") for p in ps),
-            "IVB": _mean(p.get("ivb") for p in ps),
-            "HB": _mean(p["hb"] * sign if p.get("hb") is not None else None for p in ps),
-            "Str%": 100 * sum(d in ("called_strike", *swing) for d in desc) / len(ps),
-            "SwStr%": 100 * sum(d == "swinging_strike" for d in desc) / len(ps),
-            "CSW%": 100 * sum(d in ("called_strike", "swinging_strike") for d in desc) / len(ps),
-            "xSLGcon": _mean(p.get("xSLGcon") for p in ps),
-            "plvStuff+": _mean(p.get("plvStuff+") for p in ps),
-            "PLV+": _mean(p.get("PLV+") for p in ps),
-        }
-        for stat, (a, b) in scale.items():
-            values[stat] = None if values[stat] is None else a + b * values[stat]
-        digits = {"xSLGcon": 3, "plvStuff+": 0, "PLV+": 0}
+        values = type_stats(ps, hand, scale)
         rows.append(
             {
                 "code": code,
@@ -407,7 +418,7 @@ def type_rows(pitches: list[dict], hand: str, scale: Scale) -> list[dict]:
                 "usage": _pct(len(ps), len(pitches)),
                 "vsR": _pct(sum(p["stand"] == "R" for p in ps), sides["R"]),
                 "vsL": _pct(sum(p["stand"] == "L" for p in ps), sides["L"]),
-                "values": {k: _num(v, digits.get(k, 1)) for k, v in values.items()},
+                "values": {k: _num(v, TYPE_DIGITS.get(k, 1)) for k, v in values.items()},
             }
         )  # fmt: skip
     return rows
@@ -902,6 +913,47 @@ def games_file(by: dict[int, list[dict]], sched: dict[int, Game], year: int, lev
     }  # fmt: skip
 
 
+TYPES_VERSION = 1  # types.json's shape; a season whose index has another is built again
+TYPE_FILE_STATS = ("Velo", "Ext", "IVB", "HB", "HAVAA", "plvStuff+", "Loc+", "PLV+", "Str%",
+                   "Chase%", "SwStr%", "CSW%", "xSLGcon")  # fmt: skip
+TYPE_FILE_DIGITS = 5
+
+
+def measured_types(s: requests.Session, level: Level, sched: dict[int, Game], cache: str) -> dict:
+    """The stats of each (pitcher, pitch type) the game cards don't carry (pitch_types.py)."""
+    import pitch_types  # the scraper and the models come with it: only a build needs them
+
+    return pitch_types.measured(s, level, sched, os.path.join(cache, "data"))
+
+
+def _type_num(stat: str, v) -> float | None:
+    """A type's stat for types.json: past the decimals shown, for the page to rank and round.
+    One that would then round the other way (a mean a hair under 1.85, kept as 1.85) is left
+    whole, so the page shows what the season card does."""
+    short, shown = _num(v, TYPE_FILE_DIGITS), TYPE_DIGITS.get(stat, 1)
+    return short if _num(short, shown) == _num(v, shown) else _num(v)
+
+
+def types_file(by: dict[int, list[dict]], more: dict, scale: Scale, meta: dict) -> dict:
+    """Every pitcher's pitch types over the season at a level, a row of ``keys`` each (his by
+    id, the most thrown first): the season table's stats, from the same pitches, and ``more``
+    (measured_types). What the Pitch Type Card page shows, and ranks against the others."""
+    rows = []
+    for pid, games in by.items():
+        types = defaultdict(list)
+        for p in (p for g in games for p in g["pitches"]):
+            types[p["t"]].append(p)
+        for code, ps in sorted(types.items(), key=lambda kv: (-len(kv[1]), kv[0])):
+            v = {**type_stats(ps, games[-1]["hand"], scale), **more.get((pid, code), {})}
+            stats = [_type_num(k, v.get(k)) for k in TYPE_FILE_STATS]
+            rows.append([pid, code, len(ps), *stats])
+    return {
+        "version": TYPES_VERSION, "season": meta["season"], "level": meta["level"],
+        "through": meta["through"], "plus_scale": SEASON_SCALE,
+        "keys": ["id", "code", "n", *TYPE_FILE_STATS], "rows": rows,
+    }  # fmt: skip
+
+
 def _index(st, key: str) -> dict:
     raw = st.get(key)
     return json.loads(raw) if raw else {}
@@ -927,25 +979,30 @@ def write(st, level: Level, year: int, built: list[tuple[str, dict]], meta: dict
 
 
 def publish(st, s: requests.Session, level: Level, year: int, sched: dict[int, Game],
-            paths: list[str], wanted: list[int], force: bool) -> None:  # fmt: skip
+            paths: list[str], wanted: list[int], force: bool, cache: str) -> None:  # fmt: skip
     """Builds and writes the level's season's cards (``wanted``'s alone, if any); every
     pitcher's only when the game cards have moved since the last build, or ``force``."""
     by = by_pitcher(paths, sched)
     through = max(g["date"] for games in by.values() for g in games)
     meta = {"season": year, "level": level.code, "through": through, "days": len(paths),
             "games": sum(map(len, by.values())), "team_games": team_games(sched, through),
-            "full_games": level.full_games, "plus_scale": SEASON_SCALE}  # fmt: skip
+            "full_games": level.full_games, "plus_scale": SEASON_SCALE,
+            "types": TYPES_VERSION}  # fmt: skip
     old = _index(st, f"{level.seasons}/{year}/index.json")
-    if not (wanted or force) and all(old.get(k) == meta[k] for k in ("through", "days", "games")):
+    same = ("through", "days", "games", "types")
+    if not (wanted or force) and all(old.get(k) == meta[k] for k in same):
         print(f"{year}: up to date (through {through})", file=sys.stderr)
         return
-    org = orgs(s, year, level)
-    # every pitcher's games, even when only some cards are built: the page's range table
+    org, scale = orgs(s, year, level), season_scale(s)
+    # every pitcher's pitch types and games, even when only some cards are built: what the
+    # Pitch Type Card ranks a type against, and the page's range table
+    types = types_file(by, measured_types(s, level, sched, cache), scale, meta)
+    st.put(f"{level.seasons}/{year}/types.json", _json(types), "application/json", INDEX_CACHE)
     st.put(f"{level.seasons}/{year}/games.json", _json(games_file(by, sched, year, level, org)),
            "application/json", INDEX_CACHE)  # fmt: skip
     if wanted:
         by = {pid: by[pid] for pid in wanted if pid in by}
-    info, scale = people(s, list(by), year, level), season_scale(s)
+    info = people(s, list(by), year, level)
     built = build_all(by, sched, year, level, info, scale, org)
     # the line from the game scale's Stuff+ and PLV+ to the season's, for the page's
     # date-range cards (each [a, b]: season value = a + b x a mean of the pitches')
@@ -1049,7 +1106,7 @@ def main(argv=None) -> int:
     if a.cuts:
         fit_cuts(paths, season_scale(s))
     else:
-        publish(store(a.out), s, level, year, sched, paths, a.pitchers, a.force)
+        publish(store(a.out), s, level, year, sched, paths, a.pitchers, a.force, a.cache)
     return 0
 
 

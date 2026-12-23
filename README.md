@@ -152,7 +152,8 @@ one SVG in the original figure's 1500 × 2000 coordinate system, so every panel 
 matplotlib layout, with every format and colour decided there. So a change to how the card
 looks is a commit to `card.js` and needs no rebuild; only a change to the data does. The
 pages load it as `card.js?v=N` (Cloudflare holds scripts for hours under their exact URL):
-bump N in `index.html`, `card.html` and `season.html` with each change.
+bump N in `index.html`, `card.html`, `season.html`, `pitch.html` and `kde-worker.js` with each
+change.
 The picker in [`pitcher-cards/index.html`](pitcher-cards/index.html) draws the card in the
 page, and [`pitcher-cards/card.html`](pitcher-cards/card.html)`#<gamePk>-<pitcherId>` shows
 one full size (`&cmp=<year>` picks the comparison season, `&cmp=0` none). A card can be
@@ -287,6 +288,8 @@ the bucket under the level's game cards (LIDOM's under `cards/lidom/`):
   (rows of `keys`), each game's team, skill means and their weights, arm angle and fastball:
   what a card is pooled from, so a card over a date range can be pooled in the browser. A
   stint's is its pitcher's, split by `team_id`;
+- `.../seasons/<season>/types.json` — every pitcher's pitch types, a row each: what the Pitch
+  Type Card (below) shows and ranks;
 - `.../seasons/<season>/games.json` — every pitcher's games, a row each (team, starter, outs,
   each skill mean and its weight, and by pitch type its pitches and game-scale Stuff+ sum),
   with the final games each day: what the page's grades table sums over a date range.
@@ -304,13 +307,47 @@ reproduces the index), the threshold prorated by the games each team played in t
 without pitch files (no `scale` in its index) has the dates disabled.
 
 This season's are pooled from the Game Cards page's day files by the workflow's last job, at
-each level each morning that they have moved (about six minutes for MLB's whole season); one
+each level each morning that they have moved (about eight minutes for MLB's whole season); one
 level failing doesn't stop the others. A past season's MLB game cards are built for its season
 cards alone: the same pipeline, into a folder, without
 comparison seasons, and kept in `cards/mlb/archive/<date>.json`, which the Game Cards page
 doesn't list, so the season cards can be pooled again without building them again. Run the
 workflow with `past_seasons` (`2023`, or `2020-2025`) to build them; see *Backfilling or
 rebuilding*.
+
+### Pitch type cards
+
+[blandalytics.com/pitcher-cards/pitch.html](https://blandalytics.com/pitcher-cards/pitch.html)
+— one of a pitcher's pitch types over a season, at every level and season with season cards. Pick
+a level, a season, a pitcher and a pitch type; `pitch.html#<season>/<pitcher id>/<pitch type>`
+links a card (`#2026/656302/FF`; `?level=` as on Season Cards, `?min=` the comparison's minimum).
+[`pitcher-cards/pitch-card.js`](pitcher-cards/pitch-card.js) draws it with `card.js`'s pieces
+(`PitcherCard.kit`), 1500 × 1660, top to bottom:
+
+- the Swing Locations header: the pitcher, the pitch type in its colour, the season and how many
+  he threw;
+- the season's Str%, Chase% (swings at pitches outside the zone), SwStr%, CSW% and xSLGcon on it;
+- its locations against each side either side of its Movement with the arm angle, each as three
+  KDE tiers (95%, 63% and 32% of the pitches, as in the season card's Movement; locations' kernels
+  are widened 1.4 times rather than twice), or as its pitches when there are fewer than 20;
+- its characteristics: velocity, release extension, induced vertical break, arm-side break
+  (negative to the glove side), height-adjusted vertical approach angle, Stuff+, Location+ and
+  PLV+, the last three on the season scale.
+
+Each bar fills to the pitch's percentile, from the lowest value to the highest, among the level's
+pitchers who threw that type at least **Min thrown** times that season; the dashed line is their
+median. The minimum starts at 200 over a full MLB season, 100 in Triple-A and Single-A, 40 in LIDOM
+and 10 in the World Baseball Classic (a fifth of the Season Cards thresholds), prorated by the games
+played; a pitch thrown less often is ranked alongside them. A traded pitcher's card is his whole
+season at the level.
+
+The numbers are `types.json`'s. What the season card's table also shows is pooled there by the same
+code, so the two cards agree. Extension, approach angle, Chase% and Location+ aren't in the game
+cards' pitches: [`tools/pitcher_card/pitch_types.py`](tools/pitcher_card/pitch_types.py) takes them
+from the season's pitches in the data files, scoring the whole season's locations (about 90 seconds
+for MLB's). A season pooled before this file existed has no pitch type cards until it is pooled
+again: this season's are on the next morning's run, an earlier one's with the workflow's
+`pool_seasons`.
 
 ### Live cards
 
@@ -361,13 +398,14 @@ The pipeline lives in [`tools/pitcher_card/`](tools/pitcher_card/):
 | `grades.py` | pitch-type maps, letter grades and both game-score formulas |
 | `grade_cuts.py` | fits the Stuff / Locations / PLV letter cuts (`card.js`'s `GRADE_CUTS`) to a target grade distribution |
 | `season.py` | the season cards and their index at each level (MLB, Triple-A, Single-A, World Baseball Classic, LIDOM), pooled from the game cards; a past season's game cards into the archive; the season letter cuts and colour bins |
+| `pitch_types.py` | the season's extension, approach angle, Chase% and Location+ by pitch type, for `season.py`'s `types.json` |
 | `build_data.py` | assembles all of that into one card dict (numbers; `card.js` formats them) |
 | `render.py` | a standalone page around one card dict, drawn by `card.js` |
 | `build_site.py` | builds a date range into the bucket (or a folder with `--out`) and maintains the manifests; `--reindex` rebuilds the index alone; `--prune-pages` retires the old per-card pages |
 | `packs.py` | the live Worker's pitcher packs and arm angles |
 | `export_scorer.py`, `model_pack.py` | the live Worker's scorer bundle, and the pack format it is in |
 | `parity.py` | real games, carded here, for the Worker's port to be checked against |
-| `test/render.mjs` | `card.js` against the SVG the Python renderer drew for three real cards |
+| `test/render.mjs` | `card.js` against the SVG the Python renderer drew for three real cards; the Pitch Type Card's percentiles and plots |
 
 ### The models
 

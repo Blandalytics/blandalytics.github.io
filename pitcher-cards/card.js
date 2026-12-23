@@ -21,7 +21,7 @@
 //                                        (opts.interactive false: not); returns the <svg>
 //   PitcherCard.show(el, year)           one comparison layer (0 for none)
 //   PitcherCard.comparisonYear(card, y)  y if the card has that season, else its latest
-//   PitcherCard.png(svgEl)               the card as a 3000 x 4000 PNG blob
+//   PitcherCard.png(svgEl)               the card as a PNG blob, 3000 x 4000
 //   PitcherCard.copyPng(svgEl, name)     ...onto the clipboard, else downloaded
 //   PitcherCard.filename(card)           the name to save it under
 //   PitcherCard.letter(value, grade)     the letter for a mean Stuff, Location or PLV
@@ -29,6 +29,7 @@
 //   PitcherCard.statCell(code, stat, v)  a table stat's text and colour, as the card shows it
 //                                        (a 4th argument, SEASON_TYPE_BINS, for the season scale)
 //   PitcherCard.SEASON_SCALE, SEASON_TYPE_BINS, GRADE_COLORS, PITCH_NAMES, MARKER_COLORS, LETTERS
+//   PitcherCard.kit                      the drawing pieces pitch-card.js builds its card from
 //
 // A season card (tools/pitcher_card/season.py: a dict with `season`, the year) draws the
 // same card for a pitcher's whole season: its letters on SEASON_GRADE_CUTS, one Skills tile
@@ -529,22 +530,24 @@
   // same room either side of every one, ruled between in the box's colour. A text's width
   // is the sum of DM Sans Bold's advances at this size, in em, as Chromium sets the variable
   // font the page loads (its optical size follows the font size); kerning moves a segment's
-  // by a pixel or so. A character not listed counts as 0.6.
+  // by a pixel or so. A character not listed counts as 0.6. `down` moves the line down the
+  // page by that much, for a card that has its box elsewhere (pitch-card.js).
   const SEGMENT_SIZE = 28;
   const ADVANCE = {
     0: 0.694, 1: 0.318, 2: 0.539, 3: 0.567, 4: 0.621, 5: 0.563, 6: 0.593, 7: 0.528, 8: 0.59, 9: 0.593,
     ".": 0.236, "%": 0.887, "-": 0.579, " ": 0.202, I: 0.228, P: 0.581, E: 0.539, R: 0.581, A: 0.676,
     W: 0.995, H: 0.669, K: 0.615, s: 0.482, B: 0.605, C: 0.722, S: 0.565,
+    G: 0.756, L: 0.506, a: 0.544, c: 0.56, e: 0.558, h: 0.575, n: 0.57, o: 0.563, r: 0.362, t: 0.367, w: 0.79, x: 0.548,
   };
-  function segments(stats) {
+  function segments(stats, down = 0) {
     const widths = stats.map((st) => [...st].reduce((w, c) => w + get(ADVANCE, c, 0.6), 0) * SEGMENT_SIZE * PT);
     const room = (fx(0.98) - widths.reduce((a, w) => a + w, 0)) / stats.length;
-    const top = fy(0.883);
+    const top = fy(0.883) + down;
     const out = [];
     let x = fx(0.01);
     stats.forEach((st, i) => {
       if (i) out.push(line(x, top + 16, x, top + 86 - 16, { color: TEXT, width: 2, alpha: LINE_ALPHA }));
-      out.push(text(x + (widths[i] + room) / 2, fy(0.8425 + 0.037 / 2), st, SEGMENT_SIZE, { color: LINE_TEXT }));
+      out.push(text(x + (widths[i] + room) / 2, fy(0.8425 + 0.037 / 2) + down, st, SEGMENT_SIZE, { color: LINE_TEXT }));
       x += widths[i] + room;
     });
     return out;
@@ -1043,9 +1046,15 @@
       ...metrics(card),
       ...(card.season ? SEASON_BORDERS : BORDERS).map((b) => border(...b)),
     ];
+    return frame(body, H, `PLV pitcher ${card.season ? "season" : "game"} card`);
+  }
+
+  // a card's marks in its <svg>, `height` units tall, with the font, the name's gradient and
+  // the pitch marker they use
+  function frame(body, height, label) {
     return (
-      `<svg id="card" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" ` +
-      `role="img" aria-label="PLV pitcher ${card.season ? "season" : "game"} card">` +
+      `<svg id="card" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${height}" ` +
+      `role="img" aria-label="${esc(label)}">` +
       "<style>text{font-family:'DM Sans',system-ui,sans-serif;font-weight:700}</style>" +
       '<defs><linearGradient id="name" x1="0" y1="1" x2="0" y2="0">' +
       `<stop offset="0" stop-color="${NAME_GRADIENT[0]}"/>` +
@@ -1257,7 +1266,8 @@
         .catch(() => im.remove())));
   }
 
-  // the card's <svg> as a PNG blob at 3000 x 4000, with the layer that is showing
+  // a card's <svg> as a PNG blob at twice its viewBox (3000 x 4000 for a game or season
+  // card), with the layer that is showing
   function png(svgEl) {
     const clone = svgEl.cloneNode(true);
     clone.querySelectorAll("[data-cmp]").forEach((node) => {
@@ -1268,16 +1278,17 @@
       const style = document.createElementNS(SVG_NS, "style");
       style.textContent = css + " text{font-family:'DM Sans',sans-serif;font-weight:700}";
       clone.insertBefore(style, clone.firstChild);
-      clone.setAttribute("width", "1500");
-      clone.setAttribute("height", "2000");
+      const [w, h] = svgEl.getAttribute("viewBox").split(" ").slice(2).map(Number);
+      clone.setAttribute("width", w);
+      clone.setAttribute("height", h);
       const xml = new XMLSerializer().serializeToString(clone);
       const url = URL.createObjectURL(new Blob([xml], { type: "image/svg+xml;charset=utf-8" }));
       return new Promise((resolve, reject) => {
         const img = new Image();
         img.onload = () => {
           const c = document.createElement("canvas");
-          c.width = 3000;
-          c.height = 4000;
+          c.width = 2 * w;
+          c.height = 2 * h;
           c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
           URL.revokeObjectURL(url);
           c.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("no PNG"))), "image/png");
@@ -1323,5 +1334,9 @@
   return {
     VERSION, LOGO, GRADE_CUTS, SEASON_GRADE_CUTS, svg, draw, show, comparisonYear, png, download, copyPng, filename, letter,
     skill, statCell: cell, SEASON_SCALE, SEASON_TYPE_BINS, GRADE_COLORS, PITCH_NAMES, MARKER_COLORS, LETTERS, fixed, pyRound,
+    kit: {
+      W, H, PT, Axes, text, line, rect, circle, esc, fmt, thousands, isNum, segments, frame, rings, ringLabels, armLines, armLabel,
+      zone, seasonMarks, BACKGROUND, WHITE, TEXT, LINE, LINE_ALPHA, LOGO_ASPECT,
+    },
   };
 });
