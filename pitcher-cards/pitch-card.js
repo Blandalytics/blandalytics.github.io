@@ -51,8 +51,8 @@
     ["IVB", "Induced\nVertical\nBreak", 1, '"'],
     ["HB", "Arm-Side\nBreak", 1, '"'],
     ["HAVAA", "Adj. Vert.\nApproach\nAngle", 1, "°"],
-    ["plvStuff+", "Stuff+", 0, ""],
-    ["Loc+", "Location+", 0, ""],
+    ["plvStuff+", "PLV\nStuff+", 0, ""],
+    ["Loc+", "PLV\nLocation+", 0, ""],
     ["PLV+", "PLV+", 0, ""],
   ];
   // the summary line's, worded as the season card's are (34.9% K)
