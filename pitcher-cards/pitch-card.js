@@ -40,7 +40,8 @@
   const LABELS = 1163; // the bars' labels' middle
   const RULE = 1229; // the rule under each
   const TRACK = [1287, 1627]; // the bars, top to bottom (the 100th percentile to 0)
-  const BAR_W = 130;
+  const BAR_W = 146; // a three-digit velocity's width (100.0mph, 134) and a little either side
+  const OVERHANG = 10; // the median line's reach past a bar
   const TRACK_FILL = "#3d4159"; // card.js's LINE at 20% on the card
 
   // the bars: [value key, label, decimals, unit]
@@ -217,7 +218,7 @@
         // that sits on it, where a dash would read as its minus sign.
         const gap = Math.abs(y - median) < 20 ? textWidth(value, 20) / 2 + 16 : 0;
         for (const side of [-1, 1]) {
-          const end = BAR_W / 2 + 12;
+          const end = BAR_W / 2 + OVERHANG;
           if (gap < end) out.push(line(x + side * end, median, x + side * gap, median, { width: 2, dashed: true }));
         }
       }
