@@ -1,5 +1,5 @@
 """What a season's pitch types need that its game cards don't carry, for the Pitch Type Card
-page (pitcher-cards/pitch.html): season.py pools the rest of a type's stats from the game
+page (pitcher-cards/pitch-type.html): season.py pools the rest of a type's stats from the game
 cards, as the season card's table has them, and writes both to the season's types.json.
 
 From the season's pitches in the data files, for each pitcher and pitch type:

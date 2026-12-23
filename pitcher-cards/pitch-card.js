@@ -1,5 +1,5 @@
 // The PLV Pitch Type Card: one of a pitcher's pitch types over a season, for the page beside
-// it (pitch.html). It is built from the season cards' data and drawn with card.js's pieces, in
+// it (pitch-type.html). It is built from the season cards' data and drawn with card.js's pieces, in
 // its coordinate system (1500 units wide), under the Swing Locations header:
 //
 //   the header    the pitcher, the pitch type in its colour, the season and pitches thrown
@@ -184,8 +184,8 @@
 
   function plots(card) {
     const mid = (a, b) => (a + b) / 2;
-    const titles = [ // [centre, title, its width]
-      [mid(LEFT, SPLIT[0]), "Locations vs LHB", 278], [mid(...SPLIT), "Movement", 178], [mid(SPLIT[1], RIGHT), "Locations vs RHB", 280],
+    const titles = [ // [centre, title, its width: between the page's font and the share image's, a little wider]
+      [mid(LEFT, SPLIT[0]), "Locations vs LHB", 290], [mid(...SPLIT), "Movement", 184], [mid(SPLIT[1], RIGHT), "Locations vs RHB", 292],
     ];
     return [
       ...location(card, "L"), ...movement(card), ...location(card, "R"),
@@ -204,7 +204,7 @@
   }
 
   function bars(card) {
-    const out = [box(...BARS, [[W / 2, 392]]), text(W / 2, BARS[0], "Pitch Characteristics", 30)];
+    const out = [box(...BARS, [[W / 2, 420]]), text(W / 2, BARS[0], "Pitch Characteristics", 30)];
     const step = (RIGHT - LEFT) / STATS.length;
     const median = (TRACK[0] + TRACK[1]) / 2;
     STATS.forEach(([stat, label, digits, unit], i) => {

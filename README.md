@@ -7,9 +7,9 @@ Source for [blandalytics.com](https://blandalytics.com).
 [blandalytics.com](https://blandalytics.com) — a tile for each tool, built on the
 [Phantom](https://html5up.net/phantom) template by HTML5 UP (CCA 3.0; the footer carries the
 credit) with the site's dark palette. Each tile's picture is real output from its tool.
-Model Drilldown leads the Baseball tiles, the menu and the footer's tool list. PLV Pitcher Game
-Cards is hidden from all three for now: its tile and links are commented out in `index.html`, and
-`/pitcher-cards/` itself is still live.
+Model Drilldown leads the Baseball tiles, the menu and the footer's tool list. The PLV Pitcher
+Cards are hidden from all three for now: their tiles and links are commented out in `index.html`,
+and `/pitcher-cards/` itself is still live.
 
 | file | role |
 |---|---|
@@ -125,9 +125,25 @@ Details in [`tools/data/README.md`](tools/data/README.md).
 the Worker on any push that touches `tools/live/`. Setup and local testing are in
 [`tools/live/README.md`](tools/live/README.md).
 
+## PLV Pitcher Cards
+
+[blandalytics.com/pitcher-cards/](https://blandalytics.com/pitcher-cards/) is the way in to the three
+card pages, a tile each, and each page's logo leads back to it:
+
+| page | file | the card |
+|---|---|---|
+| [`/pitcher-cards/game`](https://blandalytics.com/pitcher-cards/game) | `game.html` | a pitcher's game (*PLV Pitcher Game Cards*) |
+| [`/pitcher-cards/season`](https://blandalytics.com/pitcher-cards/season) | `season.html` | his season, or a range of dates in it (*Season cards*) |
+| [`/pitcher-cards/pitch-type`](https://blandalytics.com/pitcher-cards/pitch-type) | `pitch-type.html` | one of his pitch types over a season (*Pitch type cards*) |
+
+GitHub Pages serves each file with or without its `.html`. The Game Cards page was at
+`/pitcher-cards/` before, so [`pitcher-cards/index.html`](pitcher-cards/index.html) sends its links
+(`#<gamePk>-<pitcherId>`, `?level=`) on to `game`. The tiles' pictures (`preview-<page>.webp`) are the
+pages' own share images, 900 px wide; bump their `?v=` there when one is replaced.
+
 ## PLV Pitcher Game Cards
 
-[blandalytics.com/pitcher-cards/](https://blandalytics.com/pitcher-cards/) — the Pitcher List
+[blandalytics.com/pitcher-cards/game](https://blandalytics.com/pitcher-cards/game) — the Pitcher List
 Stats game card for every pitcher in every game with Statcast tracking: MLB, Triple-A, the
 Florida State League's Hawk-Eye parks, the Arizona Fall League's MLB-park games, the Dominican
 league and the rest (see *Levels*). Pick a date, then a level (those with cards that day; the
@@ -152,12 +168,12 @@ one SVG in the original figure's 1500 × 2000 coordinate system, so every panel 
 matplotlib layout, with every format and colour decided there. So a change to how the card
 looks is a commit to `card.js` and needs no rebuild; only a change to the data does. The
 pages load it as `card.js?v=N` (Cloudflare holds scripts for hours under their exact URL):
-bump N in `index.html`, `card.html`, `season.html`, `pitch.html` and `kde-worker.js` with each
+bump N in `game.html`, `card.html`, `season.html`, `pitch-type.html` and `kde-worker.js` with each
 change.
-The picker in [`pitcher-cards/index.html`](pitcher-cards/index.html) draws the card in the
+The picker in [`pitcher-cards/game.html`](pitcher-cards/game.html) draws the card in the
 page, and [`pitcher-cards/card.html`](pitcher-cards/card.html)`#<gamePk>-<pitcherId>` shows
 one full size (`&cmp=<year>` picks the comparison season, `&cmp=0` none). A card can be
-linked in the picker as `pitcher-cards/#<gamePk>-<pitcherId>`, at any level (the index's
+linked in the picker as `pitcher-cards/game#<gamePk>-<pitcherId>`, at any level (the index's
 `level_games` finds it); `?level=<code>` opens the picker on a level, MLB otherwise, and
 `&league=<name>` on one of its leagues. A level whose games come from more than one league
 (`win`: the Arizona Fall League and the Dominican league, listed as LIDOM) is listed as each
@@ -205,7 +221,7 @@ the window again, and remembers it.
 
 ### Season cards
 
-[blandalytics.com/pitcher-cards/season.html](https://blandalytics.com/pitcher-cards/season.html)
+[blandalytics.com/pitcher-cards/season](https://blandalytics.com/pitcher-cards/season)
 — the same card for a pitcher's whole regular season, for every MLB pitcher since 2020 (the
 first season the models' plus scale covers), for every Triple-A and Single-A pitcher from
 2026 (Single-A's Statcast is the Florida State League's alone, so its cards are FSL pitchers'),
@@ -317,10 +333,12 @@ rebuilding*.
 
 ### Pitch type cards
 
-[blandalytics.com/pitcher-cards/pitch.html](https://blandalytics.com/pitcher-cards/pitch.html)
+[blandalytics.com/pitcher-cards/pitch-type](https://blandalytics.com/pitcher-cards/pitch-type)
 — one of a pitcher's pitch types over a season, at every level and season with season cards. Pick
-a level, a season, a pitcher and a pitch type; `pitch.html#<season>/<pitcher id>/<pitch type>`
+a level, a season, a pitcher and a pitch type; `pitch-type#<season>/<pitcher id>/<pitch type>`
 links a card (`#2026/656302/FF`; `?level=` as on Season Cards, `?min=` the comparison's minimum).
+It opens on Adrian Morejon's Sinker (`OPENING` in the page), or, in a level or season without it, on
+the best four-seamer by PLV+.
 [`pitcher-cards/pitch-card.js`](pitcher-cards/pitch-card.js) draws it with `card.js`'s pieces
 (`PitcherCard.kit`), 1500 × 1660, top to bottom:
 

@@ -71,7 +71,7 @@ bucket's cards/<level>/seasons/:
     <year>/games.json   every pitcher's games, a row each (games_file): what the page's
                         grades table sums over a date range
     <year>/types.json   every pitcher's pitch types, a row each (pitch_types.py): what the
-                        Pitch Type Card page (pitcher-cards/pitch.html) shows and ranks
+                        Pitch Type Card page (pitcher-cards/pitch-type.html) shows and ranks
     index.json          the seasons built"""
 
 from __future__ import annotations

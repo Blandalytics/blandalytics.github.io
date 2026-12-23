@@ -24,6 +24,7 @@ body.plpd{display:flex; flex-direction:column}
 }
 .brand{margin-right:auto; display:flex; align-items:center; gap:var(--space-300); align-self:center}
 .brand img{height:34px; width:auto}
+.brand a{flex:none; display:flex}
 .brand div{display:flex; flex-direction:column; gap:2px}
 .brand h1{margin:0; font-family:var(--font-display); font-size:24px; font-weight:900; line-height:1.2; color:var(--brand-brand-cyan)}
 .brand .sub{font-family:var(--font-display); font-size:12px; line-height:1.25; letter-spacing:.36px; color:var(--text-text-zero); font-variant-numeric:tabular-nums}
@@ -89,7 +90,7 @@ h1{text-wrap:balance}
 
 <header class="bar">
   <div class="brand">
-    <img src="PitcherList_Stats_watermark_with_logo.webp" alt="Pitcher List Stats">
+    <a href="./" title="All PLV pitcher cards"><img src="PitcherList_Stats_watermark_with_logo.webp" alt="Pitcher List Stats: all PLV pitcher cards"></a>
     <div>
       <h1>PLV Pitch Type Card</h1>
       <span class="sub" id="status">Loading cards…</span>
@@ -156,6 +157,8 @@ h1{text-wrap:balance}
   // How many of a type a pitcher must have thrown over a full season for the bars to rank it
   // against, prorated by the games played: a fifth of the Season Cards page's pitch thresholds
   var FULL_MIN = {mlb: 200, aaa: 100, afx: 100, int: 10, lidom: 40};
+  // the pitch the page opens on: Adrian Morejon's Sinker
+  var OPENING = {id: 670970, type: 'SI'};
   var level = MLB;
   var levelIx = {};                   // each level's seasons index, for the levels with season cards
   var season = null;                  // the chosen season's index
@@ -225,15 +228,17 @@ h1{text-wrap:balance}
     showPicked(e);
     onType();
   }
-  // the season's best four-seamer by PLV+ among those the bars compare, where the page opens
+  // where a season opens with no pitcher asked for: OPENING if he threw it then, else the best
+  // four-seamer by PLV+ among those the bars compare
   function opening() {
+    if (entry(OPENING.id) && byId[OPENING.id].some(function (r) { return r.code === OPENING.type; })) return OPENING;
     var best = null, min = minThrown();
     listed.forEach(function (e) {
       byId[e.id].forEach(function (r) {
         if (r.code === 'FF' && r.n >= min && r['PLV+'] != null && (!best || r['PLV+'] > best['PLV+'])) best = r;
       });
     });
-    return best ? best.id : listed.length ? listed[0].id : null;
+    return {id: best ? best.id : listed.length ? listed[0].id : null, type: 'FF'};
   }
   function entry(id) { return listed.filter(function (e) { return e.id === +id; })[0] || null; }
 
@@ -338,8 +343,8 @@ h1{text-wrap:balance}
       minIn.value = min != null ? min : defaultMin();
       status.textContent = season.season + ' ' + (level === MLB ? '' : levelName(level) + ' ') + (level === 'int' ? '' : 'regular season ')
         + 'through ' + niceDate(season.through) + ' · ' + thousands(rows.length) + ' pitch types';
-      var e = entry(id);
-      pick(e || entry(opening()), e && code || 'FF');
+      var e = entry(id), first = e ? {type: code || 'FF'} : opening();
+      pick(e || entry(first.id), first.type);
     }).catch(function () {
       if (seasonSel.value !== String(year) || level !== lvl) return;
       season = null; rows = []; byId = {}; listed = [];
