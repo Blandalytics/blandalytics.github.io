@@ -153,7 +153,7 @@ export default {
     if (url.pathname === "/sign-in") return signIn(request, env, url);
     if (!open && !url.pathname.startsWith(PREFIX)) return page(request, env, url);
     if (request.method !== "GET" && request.method !== "HEAD") return refuse(405, "Read only", { allow: "GET, HEAD" });
-    if (!open && !(await signedIn(request, env))) return refuse(403, "Sign in to read this file");
+    if (!open && !(await signedIn(request, env))) return refuse(401, "Sign in to read this file");
 
     let key;
     try { key = decodeURIComponent(url.pathname.slice((open ? OPEN_PREFIX : PREFIX).length)); } catch { return refuse(400, "Bad path"); }
