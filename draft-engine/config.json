@@ -3,5 +3,6 @@
   "version": "2026-12-20",
   "bestBall": true,
   "customBestBall": true,
-  "oneWin": true
+  "oneWin": true,
+  "auction": true
 }
