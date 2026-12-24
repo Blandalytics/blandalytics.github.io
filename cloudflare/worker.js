@@ -92,26 +92,38 @@ function nextPath(value) {
 
 const esc = (s) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
+// Design to Reduce Eye Strain, Wine theme, as on the homepage: the values are that system's tokens
 function signInPage(status, next, message = "") {
+  const face = (file, weight) => `@font-face{font-family:"Atkinson Hyperlegible Next";src:url("/assets/fonts/atkinson/AtkinsonHyperlegibleNext-${file}.woff2") format("woff2");font-weight:${weight};font-display:swap}`;
   const html = `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex"><meta name="color-scheme" content="dark"><title>Sign in · Blandalytics</title>
-<link rel="stylesheet" href="/shared/plpd.css"><style>
-body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--surfaces-surface-1,#13152a);color:#f0f1f5;font:16px/1.5 "Work Sans",system-ui,sans-serif}
-main{box-sizing:border-box;width:min(92vw,380px);padding:28px;border:1px solid #2e3a5e;border-radius:12px;background:#21243a}
-h1{margin:0 0 6px;font-size:24px;line-height:1.25}p{margin:0 0 18px;color:#cbd7fd}label{display:block;margin-bottom:6px;font-weight:600}
-input{box-sizing:border-box;width:100%;padding:11px 12px;border:1px solid #81ace480;border-radius:8px;background:#13152a;color:#fff;font:inherit}
-button{width:100%;margin-top:14px;padding:11px;border:0;border-radius:8px;background:#55e8ff;color:#0a1430;font:inherit;font-weight:700;cursor:pointer}
-input:focus-visible,button:focus-visible,a:focus-visible{outline:2px solid #ffc277;outline-offset:2px}
-.error{margin:12px 0 0;color:#ff8a8a}.home{display:inline-block;margin-top:18px;color:#73efff}
+<meta name="robots" content="noindex"><meta name="color-scheme" content="dark"><meta name="theme-color" content="#1C0D0F"><title>Sign in · Blandalytics</title>
+<link rel="preload" as="font" type="font/woff2" href="/assets/fonts/atkinson/AtkinsonHyperlegibleNext-Regular.woff2" crossorigin><style>
+${face("Regular", 400)}${face("Medium", 500)}${face("SemiBold", 600)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;min-height:100svh;display:grid;place-items:center;padding:24px 20px;background:#1C0D0F;color:#E4DFDF;font:400 1.125rem/1.6 "Atkinson Hyperlegible Next",Verdana,system-ui,sans-serif}
+main{width:100%;max-width:26rem;padding:32px;border-radius:18px;background:#2B181B}
+h1{margin:0 0 .25em;color:#87B7E1;font-size:2.25rem;font-weight:600;line-height:1.2}
+p{margin:0}form{margin-top:24px}
+label{display:block;margin-bottom:8px;color:#C9C2C3;font-size:.9375rem;font-weight:500;line-height:1.4}
+input,button{width:100%;min-height:48px;border-radius:10px;font:inherit;color:#E4DFDF}
+input{padding:8px 14px;border:1px solid #918788;background:#351F22}
+input:hover{border-color:#C9C2C3}input[aria-invalid]{border-color:#FDA19E}
+button{margin-top:16px;padding:8px 14px;border:1px solid #87B7E1;background:#236192;font-weight:600;cursor:pointer}
+button:hover{border-color:#E4DFDF}
+:focus-visible{outline:2.5px solid #FBD530;outline-offset:2px}
+.error{display:flex;gap:8px;margin-top:12px;color:#FDA19E;font-size:1rem;line-height:1.5}.error svg{flex:none;width:20px;height:20px;margin-top:2px}
+a{display:inline-block;margin-top:16px;padding:8px 0;color:#87B7E1;text-decoration:underline;text-underline-offset:.18em}
+@media(max-width:600px){main{padding:24px}h1{font-size:1.875rem}}
+@media(max-width:400px){body{padding:24px 16px}}
 </style></head><body><main><h1>Sign in</h1><p>This page needs an access code.</p>
 <form method="post" action="/sign-in"><input type="hidden" name="next" value="${esc(next)}">
-<label for="code">Access code</label><input id="code" name="code" type="password" autocomplete="current-password" required autofocus${message ? ' aria-describedby="error"' : ""}>
-${message ? `<p class="error" id="error" role="alert">${esc(message)}</p>` : ""}<button>Open the page</button></form>
-<a class="home" href="/">Back to the homepage</a></main></body></html>`;
+<label for="code">Access code</label><input id="code" name="code" type="password" autocomplete="current-password" required autofocus${message ? ' aria-invalid="true" aria-describedby="error"' : ""}>
+${message ? `<p class="error" id="error" role="alert"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="8"/><path d="M10 6v4.5M10 13.75v.01"/></svg><span>${esc(message)}</span></p>` : ""}<button>Open the page</button></form>
+<a href="/">Back to the homepage</a></main></body></html>`;
   return new Response(html, { status, headers: {
     "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "same-origin", "x-content-type-options": "nosniff",
-    "content-security-policy": "default-src 'none'; style-src 'self' 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
+    "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; font-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'",
   } });
 }
 
