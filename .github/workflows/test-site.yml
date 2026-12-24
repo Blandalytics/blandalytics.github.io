@@ -1,9 +1,10 @@
-name: Deploy test site
+name: Deploy site
 
-# test.blandalytics.com: main as it is now, plus the cf-hosting branch, which holds what serving
-# the site from Cloudflare behind a sign-in changes. The merge is made here and never pushed; if it
-# conflicts, the run fails, the test site keeps its last copy, and main has to be merged into
-# cf-hosting by hand. blandalytics.com itself doesn't depend on this.
+# blandalytics.com and test.blandalytics.com: main as it is now, plus the cf-hosting branch, which
+# holds what serving the site from Cloudflare behind a sign-in changes. The merge is made here and
+# never pushed; if it conflicts, the run fails, both sites keep their last copy, and main has to be
+# merged into cf-hosting by hand. A push to cf-hosting updates the test site only: the live site
+# takes it with the next change to main, or when this is run by hand from main.
 on:
   push:
     branches: [main, cf-hosting]
@@ -17,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: test-site
+  group: site-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -37,10 +38,21 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git merge --no-edit origin/main
           bash cloudflare/export.sh "$RUNNER_TEMP/site"
+          bash cloudflare/export.sh "$RUNNER_TEMP/live-site" blandalytics.com
 
-      - uses: cloudflare/wrangler-action@v4
+      - name: Deploy test.blandalytics.com
+        uses: cloudflare/wrangler-action@v4
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: ${{ runner.temp }}/site
           command: deploy
+
+      - name: Deploy blandalytics.com
+        if: github.ref == 'refs/heads/main'
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: ${{ runner.temp }}/live-site
+          command: deploy --env production
