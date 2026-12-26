@@ -24,6 +24,7 @@ single-player and chart scripts) live outside the repo, in
     python -I <repo>/tools/swing_locations/build.py daily --out out             # build to a folder
     python -I <repo>/tools/swing_locations/build.py daily --out out --upload <site_logistics>\tools\live
                                                    # and upload with that folder's wrangler login
+    ... --rates-only                               # just <season>/rates.json, the percentiles' league rates
 
 Regular season only. Keep the pipeline's pace (4 workers, a 0.25 s pause after each request):
 the endpoints are undocumented and Savant's, not ours.
