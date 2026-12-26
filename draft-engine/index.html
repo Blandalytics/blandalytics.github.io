@@ -8,8 +8,74 @@
     <meta name="color-scheme" content="dark" />
     <title>Draft Engine (beta)</title>
     <link rel="icon" href="data:," />
-    <script type="module" crossorigin src="./assets/index-BZAph1mN.js"></script>
-    <link rel="stylesheet" crossorigin href="./assets/index-vQMpoVrS.css">
+    <script>
+      // When the page's own script does not load, only this code runs. It asks again under an
+      // address that no cache knows, after each of the pauses that the page's workers use too
+      // (packages/worker/src/start.ts).
+      (() => {
+        const pauses = [1000, 2000, 4000, 8000];
+        let tries = 0;
+        const say = (kind, text, retry) => {
+          const main = document.createElement("main");
+          main.className = "setup waiting";
+          const title = document.createElement("h1");
+          title.textContent = "Draft Engine (beta)";
+          const line = document.createElement("p");
+          line.className = kind;
+          line.setAttribute("role", kind === "notice" ? "alert" : "status");
+          line.textContent = text;
+          main.append(title, line);
+          if (retry) {
+            const button = document.createElement("button");
+            button.id = "again";
+            button.textContent = "Try again";
+            button.onclick = retry;
+            main.append(button);
+          }
+          document.querySelector("#app").replaceChildren(main);
+        };
+        const load = (failed) => {
+          say("status", "The page has not loaded yet. Trying again…");
+          const address = new URL(failed.src);
+          address.searchParams.set("again", Date.now());
+          const script = document.createElement("script");
+          script.type = "module";
+          script.crossOrigin = failed.crossOrigin;
+          script.src = address;
+          document.head.append(script);
+        };
+        const failed = async ({ target }) => {
+          if (!(target instanceof HTMLScriptElement)) return;
+          // The event does not say why, and an expired sign-in needs a reload.
+          const status = await fetch(target.src, { cache: "no-store" }).then(
+            (response) => response.status,
+            () => null,
+          );
+          if (status === 401) {
+            say(
+              "notice",
+              "Your sign-in has expired. Reload the page to sign in again.",
+            );
+            return;
+          }
+          const pause = pauses[tries++];
+          if (pause !== undefined) {
+            say("status", "The page has not loaded yet. Trying again…");
+            setTimeout(load, pause, target);
+            return;
+          }
+          tries = 0;
+          say(
+            "notice",
+            "The page did not load. Check your internet connection, then try again.",
+            () => load(target),
+          );
+        };
+        addEventListener("error", (event) => void failed(event), true);
+      })();
+    </script>
+    <script type="module" crossorigin src="./assets/index-CIGV2so8.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Cu0OVrb_.css">
   </head>
   <body>
     <div id="app"></div>
