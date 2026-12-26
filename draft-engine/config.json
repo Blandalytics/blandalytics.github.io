@@ -4,5 +4,6 @@
   "bestBall": true,
   "customBestBall": true,
   "oneWin": true,
-  "auction": true
+  "auction": true,
+  "mockAuction": true
 }
