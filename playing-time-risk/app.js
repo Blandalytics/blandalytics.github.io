@@ -13,6 +13,7 @@ const CAUSES = {
   perf_roster: ['Demotion, release or unsigned', SHARED_CAUSES.perf_roster[1]],
   perf_bench: ['Bench or platoon', SHARED_CAUSES.perf_bench[1]],
   perf_bullpen: ['Bullpen instead of starting', SHARED_CAUSES.perf_bullpen[1]],
+  light: ['Lighter workload', '#2EC4B6', 'Less playing time than a full season in his role, with no other cause'],
 };
 // pt_risk.json carries no date, and meta.json's is the older data's: change this with each upload
 const DATA_NOTE = 'Data of 2026-12-24; from 3,000 simulated 2027 seasons per player.';
@@ -41,6 +42,8 @@ init().catch((e) => {
 
 async function init() {
   DATA = await load('pt_risk.json');
+  // usage is signed the other way from the causes: below 0 is playing time lost, above 0 is extra, not shown
+  for (const x of Object.values(DATA.rows).flat()) if (x.usage < 0) x.light = -x.usage;
   $('#to-dd').href = link('../projection-drilldown/');
   $('#to-promo').href = link('../promotion-timelines/');
   const q = new URLSearchParams(location.search);
@@ -84,7 +87,7 @@ function render() {
     sel.dataset.r = r;
     state.team = '';
   }
-  $('#legend').innerHTML = causes.map((c) => `<span><i style="background:${CAUSES[c][1]}"></i>${esc(CAUSES[c][0])}</span>`).join('');
+  $('#legend').innerHTML = causes.map((c) => `<span title="${esc(CAUSES[c][2])}"><i style="background:${CAUSES[c][1]}"></i>${esc(CAUSES[c][0])}</span>`).join('');
   const norm = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   let rows = DATA.rows[r].map((x) => ({ ...x, lost: causes.reduce((s, c) => s + (x[c] ?? 0), 0) }));
   if (state.min > 0) rows = rows.filter((x) => (x.healthy ?? 0) >= state.min);
