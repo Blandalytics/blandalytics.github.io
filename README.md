@@ -690,6 +690,26 @@ wraps onto two lines pushes the whole Bat Speed panel down a line. After any cha
 JavaScript, bump the `?v=` query on the three script tags in `index.html` so browsers fetch
 the new files.
 
+## Hitter Heatmaps
+
+[blandalytics.com/hitter-heatmaps/](https://blandalytics.com/hitter-heatmaps/) shows where a
+hitter adds value around the strike zone, as four maps, together or one at a time: Aggression,
+Decisions, Contact and Power, each against what pitch-level models expect MLB hitters to do with
+the same pitches. Seasons 2023 to 2026, hitters with 250 or more pitches seen from one side of the
+plate. A view is linkable as `hitter-heatmaps/#<season>/<mlbam id>/<L|R>/<all or a value>`. Share
+image saves all four maps on one sheet.
+
+The page and its build script come from Blandalytics/pitch-modeling (`site/hitter-heatmaps`); change
+them there and copy the four page files here. The data is `hitter-heatmaps/index.json` and one
+`<season>.bin` in the bucket, about 2 MB for all four seasons; a view reads one 845-byte record with
+a Range request. It is not updated nightly. For a new season, in that repo, with the season's
+`data/mlb` pitches from the bucket (join the months of a season that isn't closed yet):
+
+```bash
+python hitter_response.py 2026.parquet --out response_2026.parquet    # once per season, about 2 minutes
+python site/hitter-heatmaps/build.py response_*.parquet --out OUT_DIR --check
+```
+
 ## Batted Ball Charts
 
 [blandalytics.com/batted-balls/](https://blandalytics.com/batted-balls/) — where a hitter's batted
