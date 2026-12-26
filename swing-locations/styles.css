@@ -28,6 +28,9 @@
 .val span{font-family:var(--font-display); font-size:12px; color:var(--text-text-meta)}
 .val b{font-family:var(--font-display); font-size:20px; font-weight:700; color:var(--base-white); font-variant-numeric:tabular-nums}
 .val i{font-style:normal; font-size:12px; color:var(--text-text-nav)}
+.rank{margin-top:6px; font-size:12px; color:var(--base-white); font-variant-numeric:tabular-nums}
+.rank-bar{height:6px; margin-bottom:4px; border-radius:3px; background:var(--navy-500); overflow:hidden}
+.rank-bar div{height:100%; border-radius:3px}
 .mix{width:100%}
 .mix th,.mix td{padding:9px 8px; text-align:right; font-size:14px}
 .mix th:first-child,.mix td:first-child{padding-left:12px}
