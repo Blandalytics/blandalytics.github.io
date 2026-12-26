@@ -89,7 +89,7 @@
   }
   // where the shown player's rates sit in the season among everyone in the same role with enough swings
   // in the same view (opponent hand; a hitter's pitch group, a pitcher's pitch type). High is good for
-  // the player shown: a pitcher wants fewer swings centered, lined up and on time, so his are flipped.
+  // the player shown: a pitcher wants fewer swings centered, lined up and on time, so those are flipped.
   function ranks(rates, s) {
     const pool = rates && ((rates.pools[state.role] || {})[state.hand] || {})[state.pitch];
     if (!pool) return null;
@@ -101,8 +101,9 @@
       const p = 100 * (below + same / 2) / list.length;
       return Math.min(99, Math.max(1, Math.round(state.role === "p" ? 100 - p : p)));
     };
+    const of = (list, rate) => ({ p: rank(list, rate), list, rate });
     return { min: rates.min, of: pool[0].length,
-      centered: rank(pool[0], s.centered), linedup: rank(pool[1], s.linedup), ontime: rank(pool[2], s.ontime) };
+      centered: of(pool[0], s.centered), linedup: of(pool[1], s.linedup), ontime: of(pool[2], s.ontime) };
   }
   // a view is offered only with enough located swings to chart (P.MIN_SWINGS)
   const MIN = P.MIN_SWINGS;
@@ -159,11 +160,31 @@
 
   // ---- tiles and table --------------------------------------------------------------------------------
   const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
-  // the bar's color: gold for good, teal for bad, white in the middle (Model Drilldown's scale)
+  // the fill's color: gold for good, teal for bad, white in the middle (Model Drilldown's scale)
   const shade = (p) => `color-mix(in oklab, ${p >= 50 ? "#ffc277" : "#55e8ff"} ${Math.abs(p - 50) * 2}%, #FFFFFF)`;
-  function tile(label, value, note, p) {
+  // the league's rates as a density curve (Gaussian KDE, Scott's bandwidth), filled from the bad end up
+  // to the player's own rate, so the filled share is the percentile. Good is on the right for both
+  // roles: a pitcher's axis runs from high rates to low.
+  const KDE_W = 200, KDE_H = 40, KDE_STEPS = 120;
+  function kdePlot({ p, list, rate }) {
+    const n = list.length, bw = Math.max(d3.deviation(list) * n ** -0.2, 0.005);
+    const lo = Math.max(0, list[0] - 2 * bw), hi = Math.min(1, list[n - 1] + 2 * bw);
+    const flip = state.role === "p";
+    const dens = (v) => { let t = 0; for (const r of list) t += Math.exp(-0.5 * ((v - r) / bw) ** 2); return t; };
+    const at = (f) => (flip ? hi - f * (hi - lo) : lo + f * (hi - lo));       // 0 (bad end) to 1 -> a rate
+    const mine = (flip ? hi - rate : rate - lo) / (hi - lo);
+    const stops = d3.range(KDE_STEPS + 1).map((i) => i / KDE_STEPS);
+    const top = d3.max(stops, (f) => dens(at(f)));
+    const pt = (f) => `${(f * KDE_W).toFixed(2)},${(KDE_H - 1 - (KDE_H - 4) * dens(at(f)) / top).toFixed(2)}`;
+    const area = (fs) => `M${(fs[0] * KDE_W).toFixed(2)},${KDE_H}L${fs.map(pt).join("L")}L${(fs[fs.length - 1] * KDE_W).toFixed(2)},${KDE_H}Z`;
+    const x = (mine * KDE_W).toFixed(2);
+    return `<svg class="kde" viewBox="0 0 ${KDE_W} ${KDE_H}" preserveAspectRatio="none" aria-hidden="true">`
+      + `<path class="all" d="${area(stops)}"/><path d="${area(stops.filter((f) => f < mine).concat(mine))}" fill="${shade(p)}"/>`
+      + `<path class="line" d="M${stops.map(pt).join("L")}"/><path class="mark" d="M${x},0V${KDE_H}"/></svg>`;
+  }
+  function tile(label, value, note, r) {
     return `<div class="val"><span>${esc(label)}</span><b>${value}</b>${note ? `<i>${esc(note)}</i>` : ""}`
-      + (p ? `<div class="rank"><div class="rank-bar"><div style="width:${p}%;background:${shade(p)}"></div></div>${ordinal(p)} percentile</div>` : "")
+      + (r ? `<div class="rank">${kdePlot(r)}${ordinal(r.p)} percentile</div>` : "")
       + "</div>";
   }
   // who the percentiles compare with, and which way is good
@@ -173,7 +194,7 @@
     const what = state.pitch === "all" ? "" : state.role === "b" ? ` at ${GROUP_PLURAL[state.pitch]}` : ` on the ${P.pitchName(state.pitch)}`;
     const vs = vsName(state.role, state.hand);
     return `Percentiles are among the ${r.of} ${roleWord(state.role).toLowerCase()}s with ${r.min}+ swings${what}${vs ? ` vs ${vs}` : ""} in ${state.season}. `
-      + (state.role === "b" ? "Higher is better: more swings Centered, Lined Up or On Time." : "Higher is better for the pitcher: fewer swings Centered, Lined Up or On Time.");
+      + (state.role === "b" ? "Higher is better: more swings Centered, Lined Up or On Time." : "Higher is better for the pitcher: fewer swings Centered, Lined Up or On Time, so these curves run from high rates on the left to low on the right.");
   }
   const GROUP_PLURAL = { FB: "fastballs", BB: "breaking balls", OS: "offspeed pitches" };
   function fillVals(s, r) {
