@@ -697,12 +697,14 @@ hitter adds value around the strike zone, as four maps, together or one at a tim
 Decisions, Contact and Power, each against what pitch-level models expect MLB hitters to do with
 the same pitches. Seasons 2023 to 2026, hitters with 250 or more pitches seen from one side of the
 plate. A view is linkable as `hitter-heatmaps/#<season>/<mlbam id>/<L|R>/<all or a value>`. Share
-image saves all four maps on one sheet.
+image saves all four maps on one sheet. A leaderboard under the maps ranks the season's hitters by
+Process, which is Decisions, Contact and Power added together (runs per 100 pitches, a switch
+hitter's two sides counted together); Aggression counts swings, so it is a column but not in the sum.
 
 The page and its build script come from Blandalytics/pitch-modeling (`site/hitter-heatmaps`); change
 them there and copy the four page files here. The data is `hitter-heatmaps/index.json` and one
 `<season>.bin` in the bucket, about 2 MB for all four seasons; a view reads one 845-byte record with
-a Range request. It is not updated nightly. For a new season, in that repo, with the season's
+a Range request. The leaderboard is `leaders-<season>.json`, about 15 KB a season. It is not updated nightly. For a new season, in that repo, with the season's
 `data/mlb` pitches from the bucket (join the months of a season that isn't closed yet):
 
 ```bash
