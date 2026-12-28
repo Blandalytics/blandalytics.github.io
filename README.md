@@ -712,6 +712,17 @@ python hitter_response.py 2026.parquet --out response_2026.parquet    # once per
 python site/hitter-heatmaps/build.py response_*.parquet --out OUT_DIR --check
 ```
 
+## Swing Grades
+
+[blandalytics.com/swing-grades/](https://blandalytics.com/swing-grades/) grades a hitter's bat path: a
+leaderboard of Swing+, Contact+, Power+, HR Power+ and the outcomes they predict, beside a card of the
+hitter picked. A view is linkable as `swing-grades/#<season>/<mlbam id>/<L|R>`, with `?team=`, `?bats=`
+and `?min=` for the leaderboard's filters.
+
+The page and its build script come from Blandalytics/pitch-modeling (`site/swing-grades`); change them
+there and copy the six page files here. The data is `swing-grades/index.json` and one `<season>.json` per
+season in R2, built by hand from Statcast Search exports.
+
 ## Batted Ball Charts
 
 [blandalytics.com/batted-balls/](https://blandalytics.com/batted-balls/) — where a hitter's batted

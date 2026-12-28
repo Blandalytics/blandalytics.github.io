@@ -39,6 +39,7 @@ CROPS = {
     "swing-profiles": None,          # padded: a square crop cuts the axis label and the wordmark
     "swing-locations": None,         # square already: the share image's title, wordmark and legend sit at the edges
     "hitter-heatmaps": (0.0, 0.0),      # the header over the top two maps of the four
+    "swing-grades": None,            # square already: the top of the card: name, grades, the first two charts
     "pull-air-pred": None,           # square already: the title, wordmark and legends sit at the edges
     "batted-balls": None,            # padded, not cropped: the wordmark and data credit sit at the edges
     "release-angles": (0.5, 0.0),   # the figure with its title; trims the footer
