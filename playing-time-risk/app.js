@@ -1,17 +1,27 @@
 // Playing-Time Risk: the playing-time part of the factor ledger (src/ledger.py, the PT sticks of the
 // missed-time component model), one row per player: PA or batters faced lost per cause against a full
-// season (capacity), and the auction value of his playing time against a regular's (the calculator's
-// full-time target for his role).
+// season (capacity), and the auction value of his playing time against a regular's (a typical healthy
+// season in his role).
 
-import { CAUSES, esc, fmtDelta, link, load } from '../projection-drilldown/data.js?v=1';
+import { CAUSES as SHARED_CAUSES, esc, fmtDelta, link, load } from '../projection-drilldown/data.js?v=1';
 
 const $ = (s) => document.querySelector(s);
+// This page's data is newer than the Projection Drilldown's, and its performance causes cover more, so
+// their names differ here; the shared names stay for the pages on the older data.
+const CAUSES = {
+  ...SHARED_CAUSES,
+  perf_roster: ['Demotion, release or unsigned', SHARED_CAUSES.perf_roster[1]],
+  perf_bench: ['Bench or platoon', SHARED_CAUSES.perf_bench[1]],
+  perf_bullpen: ['Bullpen instead of starting', SHARED_CAUSES.perf_bullpen[1]],
+  light: ['Lighter workload', '#2EC4B6', 'Less playing time than a full season in his role, with no other cause'],
+};
+// pt_risk.json carries no date, and meta.json's is the older data's: change this with each upload
+const DATA_NOTE = 'Data of 2026-12-24; from 3,000 simulated 2027 seasons per player.';
 // min: the least healthy-season playing time listed (PA or batters faced), so the page opens on
 // players with a real role rather than every fringe name in the pool
 const MIN_HEALTHY = 100;
 const state = { r: 'h', sort: 'usd', dir: 1, shown: 60, q: '', team: '', pos: '', min: MIN_HEALTHY };
 let DATA;
-let META;
 
 const COLS = [
   ['n', 'Player'],
@@ -31,7 +41,9 @@ init().catch((e) => {
 });
 
 async function init() {
-  [DATA, META] = await Promise.all([load('pt_risk.json'), load('meta.json')]);
+  DATA = await load('pt_risk.json');
+  // usage is signed the other way from the causes: below 0 is playing time lost, above 0 is extra, not shown
+  for (const x of Object.values(DATA.rows).flat()) if (x.usage < 0) x.light = -x.usage;
   $('#to-dd').href = link('../projection-drilldown/');
   $('#to-promo').href = link('../promotion-timelines/');
   const q = new URLSearchParams(location.search);
@@ -75,7 +87,7 @@ function render() {
     sel.dataset.r = r;
     state.team = '';
   }
-  $('#legend').innerHTML = causes.map((c) => `<span><i style="background:${CAUSES[c][1]}"></i>${esc(CAUSES[c][0])}</span>`).join('');
+  $('#legend').innerHTML = causes.map((c) => `<span title="${esc(CAUSES[c][2])}"><i style="background:${CAUSES[c][1]}"></i>${esc(CAUSES[c][0])}</span>`).join('');
   const norm = (t) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   let rows = DATA.rows[r].map((x) => ({ ...x, lost: causes.reduce((s, c) => s + (x[c] ?? 0), 0) }));
   if (state.min > 0) rows = rows.filter((x) => (x.healthy ?? 0) >= state.min);
@@ -123,7 +135,7 @@ function render() {
   $('#foot').innerHTML =
     `${rows.length.toLocaleString()} ${r === 'h' ? 'hitters' : 'pitchers'}${state.min > 0 ? ` with ${state.min}+ healthy ${unit}` : ''}. Expected: the projection's playing time with the injury risk; ` +
     `healthy: a healthy season in his role; capacity: a full season. Injury risk: 1 − expected / healthy. ` +
-    `$ cost: the auction value of his expected playing time against a regular's, the calculator's full-time target for his role; ` +
+    `$ cost: the auction value of his expected playing time against a typical healthy season for a regular in his role; ` +
     `below it, the calculator fills the missing time with replacement-level production. ` +
-    `Data of ${esc(META.generated.replace('T', ' '))}${META.tag ? ' (test runs)' : ''}; the missed-time component model.`;
+    DATA_NOTE;
 }

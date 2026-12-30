@@ -22,8 +22,8 @@
  * games; these files only need to be good enough to render "right now".
  *
  * `scheduled` is the cron entry point. `fetch` serves live/ and data/ (the
- * completed-games Parquet from tools/data) read-only, for `wrangler dev` and as a
- * *.workers.dev fallback beside the bucket's own domain.
+ * completed-games Parquet from tools/data) read-only, for `wrangler dev`
+ * only: the deployed Worker has no public address (wrangler.jsonc).
  */
 
 import { CARD_FIELDS } from "./cards/build.js";

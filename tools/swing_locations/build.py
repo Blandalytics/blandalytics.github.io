@@ -12,6 +12,12 @@ what the page loads, keys under swing-locations/ in the data bucket:
                                   b / p: swings with a location as a batter / as a pitcher
   <season>/<role>/<shard>.json    role b (batters) or p (pitchers); shard = id % SHARDS
                                   {"<id>": {"types": [codes], "n": swings, columns...}}
+  <season>/rates.json             {"season", "min", "pools": {role: {hand: {pitch: [[centered],
+                                  [lined up], [on time]]}}}}: the league the page's percentiles rank
+                                  a player in. hand is the opponent's (A all, L, R); pitch is "all",
+                                  a hitter's pitch group or a pitcher's pitch type. Each list is the
+                                  sorted rate of every player with `min`+ scored swings in that view;
+                                  views with fewer than MIN_POOL such players are left out
 
 Each player's columns hold one entry per scored swing (bunts are never scored):
   x, z    tenths of an inch (the location's best estimate: exact, or the middle of Savant's bin),
@@ -32,6 +38,7 @@ picked up within the hour and never mixes builds in an edge cache.
   python tools/swing_locations/build.py DAILY_DIR --out OUT_DIR           # build to a folder
   python tools/swing_locations/build.py DAILY_DIR --out OUT_DIR --upload WRANGLER_DIR
         # and upload OUT_DIR's files with npx wrangler run from WRANGLER_DIR (its login)
+  add --rates-only to write (and upload) just the rates.json files of a build that is already live
 """
 from __future__ import annotations
 
@@ -60,6 +67,11 @@ CAT_DIGIT = {
     "y_cat": {"Late": "0", "OnTime": "1", "Early": "2"},
     "z_cat": {"Over": "0", "Linedup": "1", "Under": "2"},
 }
+# a hitter's pitch groups, as swing-locations/plot.js GROUPS has them (after FOLD)
+GROUP_OF = {**dict.fromkeys(("FF", "SI", "FC", "FA"), "FB"), **dict.fromkeys(("SL", "ST", "CU", "KC"), "BB"),
+            **dict.fromkeys(("CH", "FS", "FO", "SC", "KN"), "OS")}
+# rates.json: under about 50 swings a player's rates barely repeat from one half of them to the other
+MIN_RATED, MIN_POOL = 50, 15
 COLS = ["swing_id", "game_date", "batter", "pitcher", "stand", "p_throws", "pitch_type", "contact_code",
         "x_in_est", "z_in_est", "x_in_lo", "x_in_hi", "z_in_lo", "z_in_hi", "x_cat", "y_cat", "z_cat",
         "miss_distance"]
@@ -135,6 +147,27 @@ def dumps(obj) -> bytes:
     return json.dumps(obj, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
 
 
+def rates_doc(df: pd.DataFrame, season: int) -> dict:
+    """Each view's sorted league rates, counted as the page counts a player's own (app.js summary)."""
+    d = df.assign(centered=[CAT_DIGIT["x_cat"].get(v, "1") == "1" for v in df["x_cat"]],
+                  linedup=[CAT_DIGIT["z_cat"].get(v, "1") == "1" for v in df["z_cat"]],
+                  ontime=[CAT_DIGIT["y_cat"].get(v, "1") == "1" for v in df["y_cat"]],
+                  group=df["pitch_type"].map(GROUP_OF))
+    metrics = ["centered", "linedup", "ontime"]
+    pools: dict = {}
+    for role, who, opp, kind in (("b", "batter", "p_throws", "group"), ("p", "pitcher", "stand", "pitch_type")):
+        for hand in "ALR":
+            h = d if hand == "A" else d[d[opp] == hand]
+            views = {"all": h, **{k: g for k, g in h.groupby(kind)}}
+            for pitch, g in views.items():
+                by = g.groupby(who)[metrics]
+                rates = by.mean()[by.size() >= MIN_RATED]
+                if len(rates) >= MIN_POOL:
+                    pools.setdefault(role, {}).setdefault(hand, {})[pitch] = [
+                        sorted(round(float(v), 4) for v in rates[m]) for m in metrics]
+    return {"season": season, "min": MIN_RATED, "pools": pools}
+
+
 def build_season(df: pd.DataFrame, season: int, names: dict[str, dict]) -> dict[str, bytes]:
     files: dict[str, bytes] = {}
     located = df["x_in_est"].notna() & df["z_in_est"].notna()
@@ -147,6 +180,7 @@ def build_season(df: pd.DataFrame, season: int, names: dict[str, dict]) -> dict[
                         "throws": info.get("throws"),
                         "b": int(counts["b"].get(i, 0)), "p": int(counts["p"].get(i, 0))})
     files[f"{PREFIX}/{season}/players.json"] = dumps({"season": season, "players": players})
+    files[f"{PREFIX}/{season}/rates.json"] = dumps(rates_doc(df, season))
     for role, col in (("b", "batter"), ("p", "pitcher")):
         shards: dict[int, dict] = {}
         for pid, g in df.groupby(col):
@@ -175,6 +209,7 @@ def main() -> None:
     ap.add_argument("--out", required=True, help="folder to write the bucket keys into")
     ap.add_argument("--seasons", help="comma-separated seasons (default: every season in DAILY)")
     ap.add_argument("--upload", metavar="WRANGLER_DIR", help="upload the built files with wrangler run here")
+    ap.add_argument("--rates-only", action="store_true", help="only the rates.json files, for the build already live")
     a = ap.parse_args()
     daily, out = Path(a.daily), Path(a.out).resolve()   # absolute: wrangler runs from WRANGLER_DIR
     found = sorted({int(p.name[7:11]) for p in daily.glob("swings_*.csv")}, reverse=True)
@@ -183,6 +218,9 @@ def main() -> None:
     frames = {s: f for s, f in frames.items() if len(f)}
     if not frames:
         raise SystemExit("no scored swings found")
+    if a.rates_only:
+        write(out, {f"{PREFIX}/{s}/rates.json": dumps(rates_doc(f, s)) for s, f in frames.items()}, a.upload)
+        return
     ids = sorted({int(i) for f in frames.values() for i in pd.concat([f["batter"], f["pitcher"]]).unique()})
     names = people(ids, daily / "people.json")
     files: dict[str, bytes] = {}
@@ -203,14 +241,18 @@ def main() -> None:
         "format": FORMAT, "v": now.strftime("%Y%m%d%H%M%S"), "built": now.isoformat(timespec="seconds"),
         "seasons": sorted(frames, reverse=True), "default": default,
     })
+    write(out, files, a.upload)
+
+
+def write(out: Path, files: dict[str, bytes], wrangler_dir: str | None) -> None:
     for key, data in files.items():
         p = out / key
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(data)
     total = sum(map(len, files.values()))
     print(f"wrote {len(files)} files ({total / 1e6:.1f} MB) under {out / PREFIX}", file=sys.stderr)
-    if a.upload:
-        upload(out, list(files), a.upload)
+    if wrangler_dir:
+        upload(out, list(files), wrangler_dir)
 
 
 if __name__ == "__main__":

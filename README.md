@@ -690,6 +690,56 @@ wraps onto two lines pushes the whole Bat Speed panel down a line. After any cha
 JavaScript, bump the `?v=` query on the three script tags in `index.html` so browsers fetch
 the new files.
 
+## Mix Changes
+
+[blandalytics.com/mix-changes/](https://blandalytics.com/mix-changes/) lists every pitcher whose pitch
+mix changed since 2021, with filters by season, team, month, role and pitch, beside a chart of any
+pitcher with 200 or more pitches in a season. A view is linkable as `mix-changes/#<season>/<mlbam id>`,
+with the filters in the query (`?season=all&moves=FS.added.10`). Share image saves a square chart.
+
+The page and its build script come from Blandalytics/pitch-modeling (`site/mix-changes`); change them
+there and copy the five page files here (not `build.py` or the tile images, which are in `images/`).
+The data is `mix-changes/index.json` and one 1.2 MB `<season>.bin` in the bucket; a chart reads one
+record of about 2 KB with a Range request. It is not updated nightly. To rebuild one season into a folder
+that has the others, in that repo, with the season's `data/mlb` files and the season before's:
+
+```bash
+python site/mix-changes/build.py 2025.parquet 2026-*.parquet --out OUT_DIR --season 2026 --check
+```
+
+## Hitter Heatmaps
+
+[blandalytics.com/hitter-heatmaps/](https://blandalytics.com/hitter-heatmaps/) shows where a
+hitter adds value around the strike zone, as four maps, together or one at a time: Aggression,
+Decisions, Contact and Power, each against what pitch-level models expect MLB hitters to do with
+the same pitches. Seasons 2023 to 2026, hitters with 250 or more pitches seen from one side of the
+plate. A view is linkable as `hitter-heatmaps/#<season>/<mlbam id>/<L|R>/<all or a value>`. Share
+image saves all four maps on one sheet. A leaderboard under the maps ranks the season's hitters by
+Process, which is Decisions, Contact and Power added together (runs per 100 pitches, a switch
+hitter's two sides counted together); Aggression counts swings, so it is a column but not in the sum.
+
+The page and its build script come from Blandalytics/pitch-modeling (`site/hitter-heatmaps`); change
+them there and copy the four page files here. The data is `hitter-heatmaps/index.json` and one
+`<season>.bin` in the bucket, about 2 MB for all four seasons; a view reads one 845-byte record with
+a Range request. The leaderboard is `leaders-<season>.json`, about 15 KB a season. It is not updated nightly. For a new season, in that repo, with the season's
+`data/mlb` pitches from the bucket (join the months of a season that isn't closed yet):
+
+```bash
+python hitter_response.py 2026.parquet --out response_2026.parquet    # once per season, about 2 minutes
+python site/hitter-heatmaps/build.py response_*.parquet --out OUT_DIR --check
+```
+
+## Swing Grades
+
+[blandalytics.com/swing-grades/](https://blandalytics.com/swing-grades/) grades a hitter's bat path: a
+leaderboard of Swing+, Contact+, Power+, HR Power+ and the outcomes they predict, beside a card of the
+hitter picked. A view is linkable as `swing-grades/#<season>/<mlbam id>/<L|R>`, with `?team=`, `?bats=`
+and `?min=` for the leaderboard's filters.
+
+The page and its build script come from Blandalytics/pitch-modeling (`site/swing-grades`); change them
+there and copy the six page files here. The data is `swing-grades/index.json` and one `<season>.json` per
+season in R2, built by hand from Statcast Search exports.
+
 ## Batted Ball Charts
 
 [blandalytics.com/batted-balls/](https://blandalytics.com/batted-balls/) — where a hitter's batted

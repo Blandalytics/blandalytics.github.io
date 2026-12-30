@@ -64,8 +64,8 @@ the schedule can call a game over a poll before the feed does — and gives up a
 ten polls.
 
 The site reads the bucket's own domain, `https://data.blandalytics.com/live/...`.
-`fetch()` serves the same keys at `https://blandalytics-live.blandalytics.workers.dev/`
-for `wrangler dev` and as a fallback, as HTTP expects: one byte range is a `206` with
+The deployed Worker has no public address, because the bucket is private. `fetch()` serves
+the same keys for `wrangler dev`, as HTTP expects: one byte range is a `206` with
 `Content-Range` (a multi-range request gets the whole object, a range past the end a
 `416`), a matching `If-None-Match` is a `304`, a failed `If-Match` a `412`.
 

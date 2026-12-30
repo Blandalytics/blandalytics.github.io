@@ -41,10 +41,9 @@ def season_pitches(s, level, sched: dict, cache: str) -> pd.DataFrame:
         late = {pk: g for pk, g in late.items() if pk in sched}
         parts.append(backfill.pull(s, level.sport, late, 4)[list(fetch.CARD_COLUMNS)])
     df = fetch._concat(*parts)
-    # a game suspended in one month and finished in another is in both months' files, whole:
-    # kept once, on the date it was finished (as season.schedule has it)
-    df = df[df["game_pk"].isin(sched)].drop_duplicates(list(KEYS), keep="last")
-    return df.reset_index(drop=True)
+    df = df[df["game_pk"].isin(sched)]
+    # a game finished on a later date can be in both dates' files: each pitch counts once
+    return df.drop_duplicates(list(KEYS), keep="last", ignore_index=True)
 
 
 def measured(s, level, sched: dict, cache: str) -> dict[tuple[int, str], dict[str, float]]:
