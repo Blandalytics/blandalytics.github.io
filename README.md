@@ -690,6 +690,23 @@ wraps onto two lines pushes the whole Bat Speed panel down a line. After any cha
 JavaScript, bump the `?v=` query on the three script tags in `index.html` so browsers fetch
 the new files.
 
+## Mix Changes
+
+[blandalytics.com/mix-changes/](https://blandalytics.com/mix-changes/) lists every pitcher whose pitch
+mix changed since 2021, with filters by season, team, month, role and pitch, beside a chart of any
+pitcher with 200 or more pitches in a season. A view is linkable as `mix-changes/#<season>/<mlbam id>`,
+with the filters in the query (`?season=all&moves=FS.added.10`). Share image saves a square chart.
+
+The page and its build script come from Blandalytics/pitch-modeling (`site/mix-changes`); change them
+there and copy the five page files here (not `build.py` or the tile images, which are in `images/`).
+The data is `mix-changes/index.json` and one 1.2 MB `<season>.bin` in the bucket; a chart reads one
+record of about 2 KB with a Range request. It is not updated nightly. To rebuild one season into a folder
+that has the others, in that repo, with the season's `data/mlb` files and the season before's:
+
+```bash
+python site/mix-changes/build.py 2025.parquet 2026-*.parquet --out OUT_DIR --season 2026 --check
+```
+
 ## Hitter Heatmaps
 
 [blandalytics.com/hitter-heatmaps/](https://blandalytics.com/hitter-heatmaps/) shows where a

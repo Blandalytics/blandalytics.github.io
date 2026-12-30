@@ -36,6 +36,7 @@ CROPS = {
     "pitcher-cards": (0.0, 0.0),     # name, grades, usage and movement plots
     "season-cards": (0.0, 0.0),      # the same, for a season
     "sequencing-flow": (0.0, 0.5),   # the Sankey body
+    "mix-changes": None,              # square already: the share image's title, wordmark and data credit sit at the edges
     "swing-profiles": None,          # padded: a square crop cuts the axis label and the wordmark
     "swing-locations": None,         # square already: the share image's title, wordmark and legend sit at the edges
     "hitter-heatmaps": (0.0, 0.0),      # the header over the top two maps of the four
