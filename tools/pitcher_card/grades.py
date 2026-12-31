@@ -88,7 +88,8 @@ def run_diff_bucket(field_score: int, bat_score: int) -> int:
 
 
 def starter_game_score(box: dict) -> float:
-    """Bill James' game score, from the box-score pitching line."""
+    """A start's game score, from the box-score pitching line. The weights are the card's
+    own: neither Bill James' original game score nor Tom Tango's version 2."""
     return (
         30
         + 8 / 3 * box["outs"]
