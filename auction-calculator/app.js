@@ -3,7 +3,7 @@
 // positions come from a third, last season's games by position.
 
 import * as C from "./calc.js?v=26";
-import * as R from "./risk.js?v=4";
+import * as R from "./risk.js?v=5";
 import * as BB from "./bestball.js?v=1";
 import { fetchFile } from "./manifest.js?v=1";
 
@@ -101,23 +101,37 @@ async function loadDefaults() {
 
 // The risk files load only once the risk-aware $ is switched on
 const risk = { state: "idle", files: null, error: null };
+// The risk files: each player's simulated seasons, for the risk-aware $ and the stats' outcome charts.
+// Fetched once, on the first use of either
+let riskLoad = null;
+function riskFiles() {
+  riskLoad ??= (async () => {
+    risk.state = "loading";
+    try {
+      const [h, p] = await Promise.all(["h", "p"].map(async (k) => {
+        const r = await fetchFile(RISK_DATA, RISK_FILES[k], "default");
+        if (!r.ok) throw new Error(`${RISK_FILES[k]}: HTTP ${r.status}`);
+        const file = R.parseRiskFile(await r.arrayBuffer());
+        if (file.side !== k || file.head.basis !== RISK_BASIS) throw new Error(`${RISK_FILES[k]} is for ${file.side}, basis ${file.head.basis}`);
+        return file;
+      }));
+      risk.files = { h, p };
+      risk.state = "ready";
+    } catch (e) {
+      risk.state = "error";
+      risk.error = e.message || String(e);
+    }
+  })();
+  return riskLoad;
+}
+// Risk-aware $ reprices once the files arrive, also when a chart's hover started the fetch: one update
+// however many times the box is switched while they load
+let riskWaiting = false;
 async function loadRisk() {
-  if (risk.state !== "idle") return;
-  risk.state = "loading";
-  try {
-    const [h, p] = await Promise.all(["h", "p"].map(async (k) => {
-      const r = await fetchFile(RISK_DATA, RISK_FILES[k], "default");
-      if (!r.ok) throw new Error(`${RISK_FILES[k]}: HTTP ${r.status}`);
-      const file = R.parseRiskFile(await r.arrayBuffer());
-      if (file.side !== k || file.head.basis !== RISK_BASIS) throw new Error(`${RISK_FILES[k]} is for ${file.side}, basis ${file.head.basis}`);
-      return file;
-    }));
-    risk.files = { h, p };
-    risk.state = "ready";
-  } catch (e) {
-    risk.state = "error";
-    risk.error = e.message || String(e);
-  }
+  if (risk.state === "ready" || risk.state === "error" || riskWaiting) return;
+  riskWaiting = true;
+  await riskFiles();
+  riskWaiting = false;
   update();
 }
 
@@ -746,7 +760,7 @@ const INFO = [
 ];
 // The slot a hitter fills in the league's best lineups (blank: not a starter)
 const SLOT_COL = { key: "slot", label: "Slot", get: (p) => p.slot ?? "", cell: (p) => esc(p.slot ?? ""), cls: "l muted", text: true };
-const POINTS_COL = { key: "points", label: "Points", get: (p) => p.points, cell: (p) => fmt("", p.points) };
+const POINTS_COL = { key: "points", label: "Points", get: (p) => p.points, cell: (p) => fmt("", p.points), dist: "pts" };
 const VALUE_COL = { key: "value", label: "Auction $", frozen: true, get: (p) => p.value, cell: (p) => money(p.value), cls: (p) => "val" + (p.value < result.settings.minBid ? " neg" : "") };
 // The risk-aware $ and its move from the Auction $ (with the Risk setting on)
 const riskValue = (p) => (p.risk ? p.risk.value : NaN);
@@ -860,7 +874,7 @@ function columns() {
   const info = [INFO[0], INFO[1], VALUE_COL, ...(bb ? [STD_COL, SWING_COL] : []), ...(result.ranks ? [PL_CREDIT_COL, PL_RANK_COL] : []), ...(result.risk ? [RISK_COL, RISK_MOVE_COL] : []), INFO[2], INFO[3], SLOT_COL,
     ...(result.settings.style === "Points" ? [POINTS_COL] : []), ...(bb ? [WEEK_COL] : [])];
   const stat = (type, cat, first) => ({
-    key: `${type}:${cat}`, label: cat, group: type, first,
+    key: `${type}:${cat}`, label: cat, group: type, first, dist: `${type}:${cat}`,
     get: (p) => (statsOf(p, type) ? statsOf(p, type)[cat] : NaN), cell: (p) => (statsOf(p, type) ? fmt(cat, statsOf(p, type)[cat]) : ""),
     ...(result.valueCols[type].includes(cat) ? heatOf(type, cat) : {}),
     ...(first && impact() ? { tip: (p) => filledTip(statsOf(p, type), cat) } : {}),
@@ -946,12 +960,15 @@ function render() {
       const aria = c.key === sort.key ? ` aria-sort="${sort.dir < 0 ? "descending" : "ascending"}"` : "";
       return `<th data-key="${esc(c.key)}"${cls ? ` class="${cls}"` : ""}${aria}${c.title ? ` data-tip="${esc(c.title)}"` : ""} scope="col">${esc(c.label)}</th>`;
     }).join("") + `</tr></thead>`;
-  const rowHtml = (p) => `<tr class="${p.type}">` + cols.map((c) => {
+  const dist = distOn();
+  rowOf = new Map(result.players.map((p) => [`${p.type}:${p.row}`, p]));
+  const rowHtml = (p) => `<tr class="${p.type}" data-k="${p.type}:${p.row}">` + cols.map((c) => {
     const cls = [typeof c.cls === "function" ? c.cls(p) : c.cls, c.frozen ? "frz" : "", c.first ? "gp" : ""].filter(Boolean).join(" ");
     const title = c.tip ? c.tip(p) : c.key === "name" ? p.name : c.key === "pos" ? posTip(p)
       : c.key === "value" && !p.drafted ? "Not on a drafted roster" : "";
     const style = c.style ? c.style(p) : "";
-    return `<td${cls ? ` class="${cls}"` : ""}${style ? ` style="${style}"` : ""}${title ? ` data-tip="${esc(title)}"` : ""}>${c.cell(p)}</td>`;
+    const d = dist && c.dist ? ` data-dist="${c.dist}"` : "";
+    return `<td${cls ? ` class="${cls}"` : ""}${style ? ` style="${style}"` : ""}${title ? ` data-tip="${esc(title)}"` : ""}${d}>${c.cell(p)}</td>`;
   }).join("") + `</tr>`;
   // enough rows to fill the box down to where it's scrolled, then more as it scrolls
   const box = $("tbl");
@@ -1068,6 +1085,133 @@ $("download").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 
+// ---- a stat's outcomes, on hover ---------------------------------------------------------------
+
+// Each stat cell of the default projections charts the player's simulated seasons (the risk files'
+// draws, each an equal share of his outcomes): a bar for each range of values and its share of the
+// seasons, the projection's bar outlined, as the Game Sim's box score charts a game's. The Points
+// column charts his points in those seasons. Not under Roster impact, whose cells aren't his own line.
+let rowOf = new Map();   // "h:12" (a row's data-k) -> its player, set by render()
+const distOn = () => !uploads.h && !uploads.p && !impact();
+const DIST_NAME = { PA: "Plate appearances", AB: "At bats", H: "Hits", "1B": "Singles", "2B": "Doubles", "3B": "Triples", HR: "Home runs",
+  R: "Runs", RBI: "RBI", SB: "Stolen bases", CS: "Caught stealing", BB: "Walks", HBP: "Hit by pitch", K: "Strikeouts", SF: "Sacrifice flies",
+  XBH: "Extra-base hits", TB: "Total bases", G: "Games", GS: "Games started", IP: "Innings pitched", TBF: "Batters faced", W: "Wins",
+  L: "Losses", QS: "Quality starts", SV: "Saves", HD: "Holds", "SV+H": "Saves + holds", "W+QS": "Wins + quality starts", BS: "Blown saves",
+  ER: "Earned runs", pts: "Points" };
+const distName = (side, cat) => (side === "p" && ["H", "BB", "HR", "HBP"].includes(cat) ? `${DIST_NAME[cat]} allowed` : side === "p" && cat === "K" ? "Strikeouts" : DIST_NAME[cat] ?? cat);
+
+// the player's draws of the cell's stat (his points: each draw's scored stats at their points), or null
+function distDraws(p, side, cat) {
+  const file = risk.files[side];
+  if (cat !== "pts") return R.playerDraws(file, p.mlbamid, cat);
+  const rows = new Map((side === "h" ? result.settings.hitterPoints : result.settings.pitcherPoints).filter(([c]) => c));
+  const out = new Float64Array(file.draws);
+  for (const [c, w] of rows) {
+    const d = R.playerDraws(file, p.mlbamid, c);
+    if (!d) return null;
+    for (let j = 0; j < out.length; j++) out[j] += w * d[j];
+  }
+  return out;
+}
+// ranges of a round width: about five across the middle 80% of the seasons, so a few outliers don't
+// coarsen them, and no more than fit the tip's width (maxBars); a count's are whole numbers
+function distBins(draws, cat, maxBars) {
+  const v = Array.from(draws).filter(Number.isFinite).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const lo = v[0], hi = v[v.length - 1], whole = v.every((x) => Math.abs(x - Math.round(x)) < 1e-6);
+  const at = (f) => v[Math.round(f * (v.length - 1))];
+  const nice = (raw) => {
+    const mag = 10 ** Math.floor(Math.log10(raw));
+    return [1, 2, 2.5, 5, 10].map((m) => m * mag).find((x) => x >= raw - 1e-12);
+  };
+  const fix = (x) => (whole ? Math.max(1, Math.ceil(x)) : x);
+  let step = fix(nice((at(0.9) - at(0.1)) / 5 || (hi - lo) / 8 || 1));
+  while ((hi - Math.floor(lo / step + 1e-9) * step) / step >= maxBars) step = fix(nice(step * 1.01));
+  const start = Math.floor(lo / step + 1e-9) * step, n = Math.floor((hi - start) / step + 1e-9) + 1;
+  const counts = new Array(n).fill(0);
+  for (const x of v) counts[Math.min(n - 1, Math.floor((x - start) / step + 1e-9))]++;
+  const from = (a) => (whole || step >= 1 ? String(Math.round(a)) : fmt(cat, a));
+  return {
+    start, step, whole, n: v.length,
+    bars: counts.map((c, i) => {
+      const a = start + i * step;
+      return { p: c / v.length, from: from(a), range: whole && step > 1 ? `${a}–${a + step - 1}` : from(a) };
+    }),
+  };
+}
+// Every text is 12px at its size on the page (the SVG draws at 1:1), so the slots are at least 28px,
+// wide enough for a bar's "32%". A range's label ("300–399") shows only when every one fits its slot;
+// else the bars are labeled by their first value, and then only every kth when those don't fit either
+const DIST_FONT = 12, DIST_SLOT = 28;
+const textW = (t) => t.length * 7.2;   // the page's 12px digits and dashes are about 7px wide
+function distSVG(b, mark, unit, maxW) {
+  const n = b.bars.length, top = Math.max(...b.bars.map((x) => x.p));
+  const want = Math.max(40, 240 / n, ...b.bars.map((x) => textW(x.range) + 8));   // room for the ranges' labels when there is any
+  const slot = Math.max(DIST_SLOT, Math.min(want, (maxW - 52) / n)), W = Math.round(40 + n * slot + 12), H = 178;
+  const L = 40, T = 16, B = H - 42;
+  const ranges = b.bars.every((x) => textW(x.range) + 8 <= slot);
+  const labels = b.bars.map((x) => (ranges ? x.range : x.from));
+  const every = Math.ceil((Math.max(...labels.map(textW)) + 8) / slot);
+  const step = [0.02, 0.05, 0.1, 0.2, 0.25].find((st) => top / st <= 4) ?? 0.5, ymax = Math.ceil(top / step - 1e-9) * step;
+  const y = (p) => B - (p / ymax) * (B - T);
+  const text = (x, yy, t, fill, anchor = "middle") => `<text x="${x}" y="${yy}" text-anchor="${anchor}" font-size="${DIST_FONT}" fill="${fill}">${esc(t)}</text>`;
+  let g = "";
+  for (let v = 0; v <= ymax + 1e-9; v += step) {
+    g += `<line x1="${L}" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/>` + text(L - 6, y(v) + 4, `${Math.round(100 * v)}%`, "var(--muted)", "end");
+  }
+  b.bars.forEach((x, i) => {
+    const cx = L + i * slot + slot / 2, bw = Math.min(slot * 0.62, 40);
+    if (x.p > 0) {
+      const yt = Math.min(y(x.p), B - 3);
+      g += `<path d="M${cx - bw / 2},${B} V${yt + 3} q0,-3 3,-3 H${cx + bw / 2 - 3} q3,0 3,3 V${B} Z" fill="var(--accent)"/>`
+        + text(cx, yt - (i === mark ? 7 : 4), `${Math.round(100 * x.p)}%`, "var(--ink)");
+    }
+    // the projection's range: outlined in the highlight, around its bar (or its empty slot)
+    if (i === mark) {
+      const yt = x.p > 0 ? Math.min(y(x.p), B - 3) : B - 3;
+      g += `<rect x="${cx - bw / 2 - 2.5}" y="${yt - 2.5}" width="${bw + 5}" height="${B - yt + 2.5}" rx="4" fill="none" stroke="var(--highlight)" stroke-width="2"/>`;
+    }
+    if (i % every === 0) g += text(cx, B + 16, labels[i], "var(--muted)");
+  });
+  // the axis title stays short enough for a phone; "each bar from its value up" goes in the note below
+  g += text(L + (n * slot) / 2, H - 6, `${unit} in a season`, "var(--muted)");
+  return {
+    svg: `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(unit)} in a season, share of simulated seasons">${g}</svg>`,
+    upward: !ranges || (!b.whole && b.step !== 1),
+  };
+}
+// the tip's HTML for a stat cell; null when there's nothing to show
+function distTip(el) {
+  const p = rowOf.get(el.closest("tr")?.dataset.k);
+  const plain = el.dataset.tip ? esc(el.dataset.tip) : null;
+  if (!p || !distOn()) return plain;
+  if (risk.state !== "ready") {
+    if (risk.state === "error") return plain;
+    riskFiles().then(() => { if (tipFor === el && risk.state === "ready") showTip(el, tipPinned); });
+    return `<small>Loading the simulated seasons…</small>`;
+  }
+  const [side, cat] = el.dataset.dist === "pts" ? [p.type, "pts"] : el.dataset.dist.split(":");
+  const maxW = Math.min(476, document.documentElement.clientWidth - 40);   // the tip's width, less its padding
+  const draws = distDraws(p, side, cat), b = draws && distBins(draws, cat, Math.floor((maxW - 52) / DIST_SLOT));
+  if (!b) return plain;
+  const proj = cat === "pts" ? p.points : statsOf(p, side)?.[cat];
+  const mark = Number.isFinite(proj) ? Math.floor((proj - b.start) / b.step + 1e-9) : -1;
+  const sorted = Array.from(draws).filter(Number.isFinite).sort((x, y) => x - y);
+  const q = (f) => { const i = f * (sorted.length - 1), k = Math.floor(i); return sorted[k] + (sorted[Math.min(k + 1, sorted.length - 1)] - sorted[k]) * (i - k); };
+  const show = (v) => (b.whole ? String(Math.round(v)) : cat === "pts" ? v.toFixed(1) : fmt(cat, v));
+  const projText = !Number.isFinite(proj) ? "none" : cat === "pts" ? proj.toFixed(1) : fmt(cat, proj);
+  const unit = distName(side, cat), name = side === "p" && p.type === "h" && p.twoWay ? `${p.name} (pitching)` : p.name;
+  const inRange = mark >= 0 && mark < b.bars.length;
+  const share = 100 / risk.files[side].draws;
+  const chart = distSVG(b, inRange ? mark : -1, unit, maxW), nw = (t) => `<span class="nw">${t}</span>`;
+  return `<b>${esc(name)} - ${esc(unit)}</b>`
+    + `<small>${nw(`Projection: <strong class="proj">${esc(projText)}</strong>`)} · ${nw(`median ${esc(show(q(0.5)))}`)} · ${nw(`10th-90th ${esc(show(q(0.1)))}-${esc(show(q(0.9)))}`)}</small>`
+    + chart.svg
+    + `<small>${chart.upward ? "Each bar runs from its value up to the next. " : ""}Share of his ${draws.length} simulated seasons, one from each ${share % 1 ? share.toFixed(1) : share}% of his outcomes by value`
+    + `${b.n < draws.length ? ` (${draws.length - b.n} with no ${side === "p" ? "innings" : "at bats"} left out)` : ""}${inRange ? "; outlined: the projection's" : ""}</small>`
+    + (plain ? `<small class="also">${plain}</small>` : "");
+}
+
 // ---- tooltips ------------------------------------------------------------------------------
 
 // One floating box for everything with data-tip: on hover (after a beat, except the ⓘ
@@ -1079,10 +1223,18 @@ function showTip(el, pinned = false) {
   clearTimeout(tipTimer);
   tipFor = el;
   tipPinned = pinned;
-  tipBox.textContent = el.dataset.tip;
+  tipBox.classList.toggle("chart", !!el.dataset.dist);
+  if (el.dataset.dist) {
+    const html = distTip(el);
+    if (html === null) return hideTip();
+    tipBox.innerHTML = html;
+  } else tipBox.textContent = el.dataset.tip;
   tipBox.hidden = false;
+  // measured at the left edge: left where the last tip was, near the right edge, it would wrap narrower
+  tipBox.style.left = "0px";
+  tipBox.style.top = "0px";
   const r = el.getBoundingClientRect(), w = tipBox.offsetWidth, h = tipBox.offsetHeight;
-  const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - 8 - w);
+  const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), document.documentElement.clientWidth - 8 - w);
   const y = r.bottom + 6 + h > innerHeight - 8 ? r.top - 6 - h : r.bottom + 6;
   tipBox.style.left = `${x}px`;
   tipBox.style.top = `${Math.max(8, y)}px`;
@@ -1094,7 +1246,7 @@ function hideTip() {
   tipBox.hidden = true;
 }
 document.addEventListener("mouseover", (e) => {
-  const el = e.target.closest("[data-tip]");
+  const el = e.target.closest("[data-tip],[data-dist]");
   if (el === tipFor || (tipPinned && !el)) return;
   hideTip();
   if (!el || (el.matches("td.name") && el.scrollWidth <= el.clientWidth)) return;   // a name only when it's cut off
@@ -1104,9 +1256,11 @@ document.addEventListener("pointerdown", (e) => { pointer = e.pointerType; });
 document.addEventListener("focusin", (e) => { if (e.target.matches("button.tip")) showTip(e.target, true); });
 document.addEventListener("focusout", (e) => { if (e.target === tipFor) hideTip(); });
 document.addEventListener("click", (e) => {
-  const el = e.target.closest("button.tip");
+  // a tap on a stat cell opens its chart, which stays until a tap elsewhere; a click keeps a hover's
+  const chart = e.target.closest("td[data-dist]");
+  const el = e.target.closest("button.tip") || (pointer !== "mouse" ? chart : null);
   if (el) showTip(el, pointer !== "mouse");   // a mouse's tip goes when the mouse does
-  else hideTip();
+  else if (!chart) hideTip();
 });
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") hideTip(); });
 addEventListener("scroll", hideTip, true);
