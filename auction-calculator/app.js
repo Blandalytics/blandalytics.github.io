@@ -1124,8 +1124,10 @@ function distBins(draws, cat, maxBars) {
   };
   const fix = (x) => (whole ? Math.max(1, Math.ceil(x)) : x);
   let step = fix(nice((at(0.9) - at(0.1)) / 5 || (hi - lo) / 8 || 1));
-  while ((hi - Math.floor(lo / step + 1e-9) * step) / step >= maxBars) step = fix(nice(step * 1.01));
-  const start = Math.floor(lo / step + 1e-9) * step, n = Math.floor((hi - start) / step + 1e-9) + 1;
+  // the bar count, with the same tolerance in the cap and the bins, so a top value on an edge can't add one
+  const bars = (st) => Math.floor((hi - Math.floor(lo / st + 1e-9) * st) / st + 1e-9) + 1;
+  while (bars(step) > maxBars) step = fix(nice(step * 1.01));
+  const start = Math.floor(lo / step + 1e-9) * step, n = bars(step);
   const counts = new Array(n).fill(0);
   for (const x of v) counts[Math.min(n - 1, Math.floor((x - start) / step + 1e-9))]++;
   const from = (a) => (whole || step >= 1 ? String(Math.round(a)) : fmt(cat, a));
