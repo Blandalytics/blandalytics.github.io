@@ -278,6 +278,16 @@ function drawLines(file) {
   return table;
 }
 
+// One player's draws of one stat, for the table's outcome charts: a Float64Array of the file's
+// draws (each one 1/draws of his outcomes), or null when the file lacks the player (by MLBAM id)
+// or the stat. Stats are calc.js's names, counts and rates alike (the draw lines' columns)
+const ROWS = new WeakMap();
+export function playerDraws(file, id, stat) {
+  if (!ROWS.has(file)) ROWS.set(file, new Map(Array.from(file.ids, (v, i) => [v, i])));
+  const i = ROWS.get(file).get(id), col = drawLines(file).data[stat];
+  return i === undefined || !col ? null : col.subarray(i * file.draws, (i + 1) * file.draws);
+}
+
 // wOBA's weights aren't in the projections: a draw's wOBA is FanGraphs-style linear weights scaled
 // so that the player's projected line gives his projected wOBA
 const WOBA = { BB: 0.69, HBP: 0.72, "1B": 0.89, "2B": 1.27, "3B": 1.62, HR: 2.1 };
