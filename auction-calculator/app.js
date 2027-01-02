@@ -122,9 +122,14 @@ function riskFiles() {
   })();
   return riskLoad;
 }
+// Risk-aware $ reprices once the files arrive, also when a chart's hover started the fetch: one update
+// however many times the box is switched while they load
+let riskWaiting = false;
 async function loadRisk() {
-  if (risk.state !== "idle") return;
+  if (risk.state === "ready" || risk.state === "error" || riskWaiting) return;
+  riskWaiting = true;
   await riskFiles();
+  riskWaiting = false;
   update();
 }
 
@@ -1107,55 +1112,71 @@ function distDraws(p, side, cat) {
   return out;
 }
 // ranges of a round width: about five across the middle 80% of the seasons, so a few outliers don't
-// coarsen them, and at most 16 in all; a count's are whole numbers
-function distBins(draws, cat) {
+// coarsen them, and no more than fit the tip's width (maxBars); a count's are whole numbers
+function distBins(draws, cat, maxBars) {
   const v = Array.from(draws).filter(Number.isFinite).sort((a, b) => a - b);
   if (!v.length) return null;
   const lo = v[0], hi = v[v.length - 1], whole = v.every((x) => Math.abs(x - Math.round(x)) < 1e-6);
   const at = (f) => v[Math.round(f * (v.length - 1))];
-  const NICE = [1, 2, 2.5, 5];
   const nice = (raw) => {
     const mag = 10 ** Math.floor(Math.log10(raw));
-    return [...NICE, 10].map((m) => m * mag).find((x) => x >= raw - 1e-12);
+    return [1, 2, 2.5, 5, 10].map((m) => m * mag).find((x) => x >= raw - 1e-12);
   };
-  let step = nice((at(0.9) - at(0.1)) / 5 || (hi - lo) / 8 || 1);
   const fix = (x) => (whole ? Math.max(1, Math.ceil(x)) : x);
-  step = fix(step);
-  while ((hi - Math.floor(lo / step + 1e-9) * step) / step >= 16) step = fix(nice(step * 1.01));
+  let step = fix(nice((at(0.9) - at(0.1)) / 5 || (hi - lo) / 8 || 1));
+  while ((hi - Math.floor(lo / step + 1e-9) * step) / step >= maxBars) step = fix(nice(step * 1.01));
   const start = Math.floor(lo / step + 1e-9) * step, n = Math.floor((hi - start) / step + 1e-9) + 1;
   const counts = new Array(n).fill(0);
   for (const x of v) counts[Math.min(n - 1, Math.floor((x - start) / step + 1e-9))]++;
-  const label = (a) => (whole ? (step === 1 ? String(a) : `${a}–${a + step - 1}`) : step >= 1 ? String(Math.round(a)) : fmt(cat, a));
-  return { start, step, whole, n: v.length, bars: counts.map((c, i) => ({ p: c / v.length, label: label(start + i * step) })) };
+  const from = (a) => (whole || step >= 1 ? String(Math.round(a)) : fmt(cat, a));
+  return {
+    start, step, whole, n: v.length,
+    bars: counts.map((c, i) => {
+      const a = start + i * step;
+      return { p: c / v.length, from: from(a), range: whole && step > 1 ? `${a}–${a + step - 1}` : from(a) };
+    }),
+  };
 }
+// Every text is 12px at its size on the page (the SVG draws at 1:1), so the slots are at least 28px,
+// wide enough for a bar's "32%". A range's label ("300–399") shows only when every one fits its slot;
+// else the bars are labeled by their first value, and then only every kth when those don't fit either
+const DIST_FONT = 12, DIST_SLOT = 28;
+const textW = (t) => t.length * 7.2;   // the page's 12px digits and dashes are about 7px wide
 function distSVG(b, mark, unit, maxW) {
   const n = b.bars.length, top = Math.max(...b.bars.map((x) => x.p));
-  const wide = b.bars.some((x) => x.label.length > 4), min = wide ? 44 : 34;
-  const slot = Math.max(16, Math.min(Math.max(min, 220 / n), (maxW - 52) / n)), W = Math.round(40 + n * slot + 12), H = 168;
-  const tight = slot < (wide ? 40 : 26), L = 40, T = 14, B = H - 38;
+  const want = Math.max(40, 240 / n, ...b.bars.map((x) => textW(x.range) + 8));   // room for the ranges' labels when there is any
+  const slot = Math.max(DIST_SLOT, Math.min(want, (maxW - 52) / n)), W = Math.round(40 + n * slot + 12), H = 178;
+  const L = 40, T = 16, B = H - 42;
+  const ranges = b.bars.every((x) => textW(x.range) + 8 <= slot);
+  const labels = b.bars.map((x) => (ranges ? x.range : x.from));
+  const every = Math.ceil((Math.max(...labels.map(textW)) + 8) / slot);
   const step = [0.02, 0.05, 0.1, 0.2, 0.25].find((st) => top / st <= 4) ?? 0.5, ymax = Math.ceil(top / step - 1e-9) * step;
   const y = (p) => B - (p / ymax) * (B - T);
+  const text = (x, yy, t, fill, anchor = "middle") => `<text x="${x}" y="${yy}" text-anchor="${anchor}" font-size="${DIST_FONT}" fill="${fill}">${esc(t)}</text>`;
   let g = "";
   for (let v = 0; v <= ymax + 1e-9; v += step) {
-    g += `<line x1="${L}" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/>`
-      + `<text x="${L - 6}" y="${y(v) + 3.5}" text-anchor="end" font-size="10.5" fill="var(--faint)">${Math.round(100 * v)}%</text>`;
+    g += `<line x1="${L}" x2="${W - 8}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/>` + text(L - 6, y(v) + 4, `${Math.round(100 * v)}%`, "var(--muted)", "end");
   }
   b.bars.forEach((x, i) => {
-    const cx = L + i * slot + slot / 2, bw = slot * 0.62;
+    const cx = L + i * slot + slot / 2, bw = Math.min(slot * 0.62, 40);
     if (x.p > 0) {
       const yt = Math.min(y(x.p), B - 3);
       g += `<path d="M${cx - bw / 2},${B} V${yt + 3} q0,-3 3,-3 H${cx + bw / 2 - 3} q3,0 3,3 V${B} Z" fill="var(--accent)"/>`
-        + `<text x="${cx}" y="${yt - (i === mark ? 7 : 4)}" text-anchor="middle" font-size="${tight ? 8.5 : 10}" fill="var(--ink)">${Math.round(100 * x.p)}%</text>`;
+        + text(cx, yt - (i === mark ? 7 : 4), `${Math.round(100 * x.p)}%`, "var(--ink)");
     }
     // the projection's range: outlined in the highlight, around its bar (or its empty slot)
     if (i === mark) {
       const yt = x.p > 0 ? Math.min(y(x.p), B - 3) : B - 3;
       g += `<rect x="${cx - bw / 2 - 2.5}" y="${yt - 2.5}" width="${bw + 5}" height="${B - yt + 2.5}" rx="4" fill="none" stroke="var(--highlight)" stroke-width="2"/>`;
     }
-    if (!tight || i % 2 === 0) g += `<text x="${cx}" y="${B + 14}" text-anchor="middle" font-size="${b.whole && b.step === 1 ? 11 : 9.5}" fill="var(--muted)">${esc(x.label)}</text>`;
+    if (i % every === 0) g += text(cx, B + 16, labels[i], "var(--muted)");
   });
-  g += `<text x="${L + (n * slot) / 2}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--muted)">${esc(unit)} in a season${b.whole || b.step === 1 ? "" : " (each bar from its value up)"}</text>`;
-  return `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(unit)} in a season, share of simulated seasons">${g}</svg>`;
+  // the axis title stays short enough for a phone; "each bar from its value up" goes in the note below
+  g += text(L + (n * slot) / 2, H - 6, `${unit} in a season`, "var(--muted)");
+  return {
+    svg: `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(unit)} in a season, share of simulated seasons">${g}</svg>`,
+    upward: !ranges || (!b.whole && b.step !== 1),
+  };
 }
 // the tip's HTML for a stat cell; null when there's nothing to show
 function distTip(el) {
@@ -1168,7 +1189,8 @@ function distTip(el) {
     return `<small>Loading the simulated seasons…</small>`;
   }
   const [side, cat] = el.dataset.dist === "pts" ? [p.type, "pts"] : el.dataset.dist.split(":");
-  const draws = distDraws(p, side, cat), b = draws && distBins(draws, cat);
+  const maxW = Math.min(476, document.documentElement.clientWidth - 40);   // the tip's width, less its padding
+  const draws = distDraws(p, side, cat), b = draws && distBins(draws, cat, Math.floor((maxW - 52) / DIST_SLOT));
   if (!b) return plain;
   const proj = cat === "pts" ? p.points : statsOf(p, side)?.[cat];
   const mark = Number.isFinite(proj) ? Math.floor((proj - b.start) / b.step + 1e-9) : -1;
@@ -1179,10 +1201,11 @@ function distTip(el) {
   const unit = distName(side, cat), name = side === "p" && p.type === "h" && p.twoWay ? `${p.name} (pitching)` : p.name;
   const inRange = mark >= 0 && mark < b.bars.length;
   const share = 100 / risk.files[side].draws;
+  const chart = distSVG(b, inRange ? mark : -1, unit, maxW), nw = (t) => `<span class="nw">${t}</span>`;
   return `<b>${esc(name)} - ${esc(unit)}</b>`
-    + `<small>Projection: <strong class="proj">${esc(projText)}</strong> · median ${esc(show(q(0.5)))} · 10th-90th ${esc(show(q(0.1)))}-${esc(show(q(0.9)))}</small>`
-    + distSVG(b, inRange ? mark : -1, unit, Math.min(460, innerWidth - 40))
-    + `<small>Share of his ${draws.length} simulated seasons, one from each ${share % 1 ? share.toFixed(1) : share}% of his outcomes by value`
+    + `<small>${nw(`Projection: <strong class="proj">${esc(projText)}</strong>`)} · ${nw(`median ${esc(show(q(0.5)))}`)} · ${nw(`10th-90th ${esc(show(q(0.1)))}-${esc(show(q(0.9)))}`)}</small>`
+    + chart.svg
+    + `<small>${chart.upward ? "Each bar runs from its value up to the next. " : ""}Share of his ${draws.length} simulated seasons, one from each ${share % 1 ? share.toFixed(1) : share}% of his outcomes by value`
     + `${b.n < draws.length ? ` (${draws.length - b.n} with no ${side === "p" ? "innings" : "at bats"} left out)` : ""}${inRange ? "; outlined: the projection's" : ""}</small>`
     + (plain ? `<small class="also">${plain}</small>` : "");
 }
@@ -1205,8 +1228,11 @@ function showTip(el, pinned = false) {
     tipBox.innerHTML = html;
   } else tipBox.textContent = el.dataset.tip;
   tipBox.hidden = false;
+  // measured at the left edge: left where the last tip was, near the right edge, it would wrap narrower
+  tipBox.style.left = "0px";
+  tipBox.style.top = "0px";
   const r = el.getBoundingClientRect(), w = tipBox.offsetWidth, h = tipBox.offsetHeight;
-  const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - 8 - w);
+  const x = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), document.documentElement.clientWidth - 8 - w);
   const y = r.bottom + 6 + h > innerHeight - 8 ? r.top - 6 - h : r.bottom + 6;
   tipBox.style.left = `${x}px`;
   tipBox.style.top = `${Math.max(8, y)}px`;
